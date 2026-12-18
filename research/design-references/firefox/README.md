@@ -1,0 +1,3 @@
+# Firefox visual references
+
+Checked: 2026-12-17. Official [sidebar and vertical-tabs guide](https://support.mozilla.org/en-US/kb/use-sidebar-access-tools-and-vertical-tabs) contains screenshots of collapsed and expanded tabs, sidebar settings and tools. Official [tab-groups guide](https://support.mozilla.org/en-US/kb/tab-groups) shows group labels, color and collapse behavior. A stable direct image URL could not be verified from the help site's lazy-loaded assets; use the linked pages. Rights: reference-only, no Mozilla images or marks bundled. Firefox source is governed by MPL 2.0 where so marked.

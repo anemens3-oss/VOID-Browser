@@ -1,0 +1,8 @@
+body.profile-brave { --profile-radius:11px; --profile-tab-radius:8px; --profile-gap:4px; --profile-focus:#fb976c; --theme-bg:#1f1b28; --theme-bar:#29243a; --theme-card:#393248; --theme-ink:#f7f4fb; --theme-muted:#c5bfce; --theme-line:#5d506d; --theme-accent:#ff9a67; --theme-tab:#40374f; }
+body.profile-brave #strip { background:#1f1b28 !important; }
+body.profile-brave #strip .active { background:#40374f; border-top:2px solid #ff9a67; }
+body.profile-brave #nav { background:#29243a !important; }
+body.profile-brave #nav form { max-width:none; }
+body.profile-brave .home .brandWord { color:#ff9a67; letter-spacing:.14em; }
+body.profile-brave .suggestBox { background:#393248; border-color:#ff9a6777; }
+body.profile-brave .suggestRow.selected,body.profile-brave .suggestRow:hover { background:#ff9a672b; }

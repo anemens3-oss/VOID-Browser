@@ -1,0 +1,3 @@
+# Arc visual references
+
+Checked: 2026-12-17. Official [Arc feature map and sunset FAQ](https://resources.arc.net/hc/en-us/articles/44413577819159-Arc-Sunset-Frequently-Asked-Questions) documents sidebar, Spaces, icon-only Favorites, named pinned tabs and folders. [Windows release notes](https://resources.arc.net/hc/en-us/articles/22513842649623-Arc-for-Windows-2023-2026-Release-Notes) record sidebar/Peek behavior. A stable direct screenshot URL was not verified from these pages. Rights: reference-only; no Arc imagery or marks bundled. The official FAQ states Arc for Windows and macOS stops working on 2026-12-22; this is a historical design reference.

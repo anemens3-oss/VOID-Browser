@@ -1,0 +1,19 @@
+/* Shared geometry for design profiles. Each profile adds its own tokens and chrome. */
+.profileHomeLabel { display:none; }
+body[class*="profile-"] { --profile-radius:12px; --profile-tab-radius:9px; --profile-gap:5px; }
+body[class*="profile-"] #nav { gap:var(--profile-gap); }
+body[class*="profile-"] #nav form { border-radius:var(--profile-radius); }
+body[class*="profile-"] #strip .tab { border-radius:var(--profile-tab-radius) var(--profile-tab-radius) 0 0; }
+body[class*="profile-"] #rail .tab { border-radius:var(--profile-tab-radius); }
+body[class*="profile-"] .tab.active { transition:background .16s ease, box-shadow .16s ease; }
+body[class*="profile-"] :is(button,input,select):focus-visible { outline:2px solid var(--profile-focus,var(--accent)); outline-offset:2px; }
+#dock { width:44px; flex:0 0 44px; display:flex; flex-direction:column; padding:6px 3px; border-right:1px solid var(--border); background:var(--bar); }
+#dock .profileTools { display:flex; flex-direction:column; align-items:center; gap:5px; }
+#dock .profileTools button, #dock .dockFoot button { width:34px; min-width:34px; min-height:34px; padding:5px; }
+#dock .dockFoot { display:flex; flex-direction:column; align-items:center; gap:5px; margin-top:auto; }
+#dock button:hover { background:var(--sel); }
+body[class*="profile-"] .group { display:inline-flex; align-items:center; gap:5px; border:0; background:transparent; min-height:30px; flex:none; }
+body[class*="profile-"] .group svg { width:13px; height:13px; flex:none; }
+body[class*="profile-"] .group:hover { background:var(--sel); color:var(--ink); }
+body[class*="profile-"] .home { isolation:isolate; }
+@media (prefers-reduced-motion:reduce) { body[class*="profile-"] .tab.active { transition:none; } }

@@ -1,0 +1,12 @@
+body.profile-opera { --profile-radius:13px; --profile-tab-radius:10px; --profile-gap:5px; --profile-focus:#ff878b; --theme-bg:#17191d; --theme-bar:#25282e; --theme-card:#343840; --theme-ink:#f0f1f3; --theme-muted:#b6bcc5; --theme-line:#4c525d; --theme-accent:#f4757c; --theme-tab:#383c44; }
+body.profile-opera #strip { background:#1c1f24 !important; }
+body.profile-opera #strip .tab { margin:2px 3px 0; border:1px solid #666c7638; border-bottom:0; }
+body.profile-opera #strip .active { background:#383c44; border-top:2px solid #f4757c; }
+body.profile-opera #nav { background:#25282e !important; }
+body.profile-opera .profileTools { color:#f4757c; }
+body.profile-opera .home .profileHomeLabel { display:none; }
+body.profile-opera .home .brandWord { display:none; }
+body.profile-opera .home .search { max-width:510px; border-radius:12px; height:44px; }
+body.profile-opera .home .shortcuts { grid-template-columns:repeat(4,82px); gap:12px; }
+body.profile-opera .home .shortcuts button { width:82px; height:80px; border-radius:12px; }
+body.profile-opera #strip .group { color:#f4757c; border-left:3px solid #f4757c; padding-left:7px; }

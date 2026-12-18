@@ -1,0 +1,1 @@
+const style=document.createElement('style');style.id='void-contrast';style.textContent="img,video{filter:grayscale(1)!important}";document.documentElement.append(style);chrome.storage.local.get({paused:false}).then(x=>style.disabled=x.paused);chrome.storage.onChanged.addListener(ch=>{if(ch.paused)style.disabled=ch.paused.newValue})

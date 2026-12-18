@@ -1,0 +1,54 @@
+const { _electron } = require('playwright-core');
+const path = require('path');
+const fs = require('fs');
+const assert = require('node:assert/strict');
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+(async () => {
+  const packaged = process.argv[2];
+  const app = await _electron.launch({ executablePath: path.resolve(packaged || '.tools/electron/electron.exe'), args: [...(packaged ? [] : ['.']), '--user-data-dir=' + path.resolve('.tools/design05-' + Date.now())] });
+  try {
+    const page = await app.firstWindow();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    const shot = async name => page.screenshot({path: 'release/Build-Logs/' + name + '.png'});
+    const launch = page.locator('#launch');
+    assert.equal(await launch.count(), 1);
+    await wait(1400);
+    console.log('Launch video', await page.locator('#launchVideo').evaluate(el => ({readyState:el.readyState, currentTime:el.currentTime, error:el.error?.message})));
+    await shot('launch05');
+    await launch.waitFor({state:'detached', timeout:7000});
+    await page.locator('[data-act=welcome]').first().click();
+    await shot('zen05');
+    const fit = () => page.evaluate(() => ({width: innerWidth, height: innerHeight, docWidth:document.documentElement.scrollWidth, rail:document.querySelector('#rail').getBoundingClientRect().width, nav:document.querySelector('#nav').getBoundingClientRect().height}));
+    console.log('Zen', await fit());
+    await page.locator('[data-val=studio]').first().click();
+    await wait(350);
+    await shot('studio05');
+    const range = page.locator('input[type=range]').first();
+    const first = await range.inputValue();
+    await range.focus();
+    await page.keyboard.press('ArrowRight');
+    assert.notEqual(await range.inputValue(), first);
+    console.log('Range', first, await range.inputValue(), await range.locator('xpath=following-sibling::output').textContent());
+    await page.locator('[data-act=mode][data-val="0"]').first().click();
+    await page.locator('.wrap [data-act=panel][data-val=""]').first().click();
+    await wait(400);
+    await shot('classic05');
+    console.log('Classic', await fit());
+    await page.locator('#nav [data-val=menu]').click();
+    await page.locator('[data-val=settings]').last().click();
+    await wait(250);
+    await shot('settings05');
+    await page.locator('.sections [data-val=studio]').click();
+    await page.locator('[data-pref=theme]').selectOption('light');
+    await app.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows()[0].setSize(800, 600));
+    await wait(350);
+    await shot('light-small05');
+    const small = await fit();
+    console.log('Small light', small);
+    assert.ok(small.docWidth <= small.width);
+    console.log('Errors', errors);
+    assert.deepEqual(errors, []);
+  } finally { await app.close(); }
+})().catch(err => {console.error(err); process.exitCode = 1;});

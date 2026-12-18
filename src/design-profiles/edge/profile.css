@@ -1,0 +1,8 @@
+body.profile-edge { --profile-radius:14px; --profile-tab-radius:8px; --profile-gap:5px; --profile-focus:#82c3f5; --theme-bg:#21282d; --theme-bar:#2c363d; --theme-card:#36424a; --theme-ink:#f0f5f7; --theme-muted:#c1cbd0; --theme-line:#53646c; --theme-accent:#82c3f5; --theme-tab:#46545d; }
+body.profile-edge #rail { background:#2c363dec !important; border-right:1px solid #53646c; }
+body.profile-edge #rail .tab.active { background:#82c3f52a; border-left:2px solid #82c3f5; }
+body.profile-edge #nav { background:#2c363d !important; }
+body.profile-edge #nav form { background:#21282d; border:1px solid #53646c; }
+body.profile-edge .home .profileHomeLabel { display:block; font-size:11px; text-transform:uppercase; letter-spacing:.2em; color:#82c3f5; }
+body.profile-edge .home .search { max-width:560px; height:48px; border-radius:24px; }
+body.profile-edge .home .shortcuts { gap:16px; }

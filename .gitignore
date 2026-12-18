@@ -1,0 +1,69 @@
+# Dependencies, local runtimes and generated build output
+node_modules/
+.tools/
+dist/
+build/
+out/
+release/
+coverage/
+.cache/
+.gradle/
+android/app/build/
+android/.cxx/
+
+# Android emulators and machine-local SDK state
+.android/
+android/.android/
+**/.avd/
+**/avd/
+**/userdata-qemu.img
+**/userdata-qemu.img.qcow2
+**/ram.img
+**/snapshots/
+**/emulator-*.ini
+
+# Electron and browser runtime state
+**/Cache/
+**/Code Cache/
+**/GPUCache/
+**/ShaderCache/
+**/DawnGraphiteCache/
+**/DawnWebGPUCache/
+**/Partitions/*/Cache/
+**/Partitions/*/Code Cache/
+**/Partitions/*/GPUCache/
+*.asar
+*.blockmap
+*.exe
+*.msi
+*.dmg
+*.appimage
+
+# Archives, backups and generated reports/captures
+*.zip
+*.7z
+*.rar
+*.bak
+*.backup
+*.old
+*.orig
+*.patch
+*.log
+*.tmp
+*.temp
+*.trace
+*.har
+screenshots/
+captures/
+
+# Environment and local editor/system files
+.env
+.env.*
+!.env.example
+.vscode/
+.idea/
+*.user
+*.suo
+*.swp
+Thumbs.db
+desktop.ini

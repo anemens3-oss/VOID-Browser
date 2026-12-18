@@ -1,0 +1,1 @@
+{"name":"Маркер ссылок","version":"1.0.0","manifest_version":3,"permissions":["storage"],"content_scripts":[{"matches":["https://*/*","http://*/*"],"js":["page.js"]}],"action":{"default_popup":"options.html"},"options_page":"options.html","background":{"service_worker":"worker.js"}}

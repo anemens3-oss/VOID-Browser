@@ -1,0 +1,1 @@
+const input=document.querySelector('input'); chrome.storage.local.get({paused:false,worker:false}).then(x=>{input.checked=x.paused;input.dataset.worker=x.worker}); input.onchange=()=>chrome.storage.local.set({paused:input.checked})

@@ -1,0 +1,229 @@
+const hotkeys = {
+  address: "Ctrl+KeyL",
+  new: "Ctrl+KeyT",
+  close: "Ctrl+KeyW",
+  reload: "Ctrl+KeyR",
+  find: "Ctrl+KeyF",
+  downloads: "Ctrl+KeyJ",
+  history: "Ctrl+KeyH",
+  bookmark: "Ctrl+KeyD",
+  private: "Ctrl+Shift+KeyN",
+  undo: "Ctrl+Shift+KeyT",
+  tabs: "Ctrl+Shift+KeyA",
+  studio: "Ctrl+Comma",
+  next: "Ctrl+Tab",
+};
+const { designProfiles } = require("./design-profiles/profiles");
+const defaults = {
+  theme: "dark",
+  style: "Graphite",
+  zen: true,
+  designProfile: "void",
+  collapsed: false,
+  width: 236,
+  radius: 5,
+  density: 40,
+  alpha: 87,
+  blur: 0,
+  dim: 28,
+  fit: "cover",
+  accent: "#aeb4bc",
+  customBg: "#0b0c0e",
+  customBar: "#17191c",
+  customCard: "#22252a",
+  customInk: "#edf0f2",
+  customLine: "#44494f",
+  customAccent: "#b8bdc4",
+  motion: true,
+  engine: "Google",
+  secret: "DuckDuckGo",
+  custom: "",
+  start: "",
+  suggest: true,
+  network: false,
+  restore: true,
+  smooth: true,
+  scrollMs: 170,
+  scrollPower: 100,
+  glass: false,
+  tint: "#6a819b",
+  position: "center",
+  gestures: false,
+  tracking: true,
+  cookies: true,
+  clock: true,
+  clock24: true,
+  date: true,
+  weather: false,
+  weatherCity: "",
+  weatherUnit: "C",
+  widgetSize: "compact",
+  widgetOrder: "clock-first",
+  links: true,
+  recent: true,
+  downloads: true,
+  readSize: 20,
+  readWidth: 740,
+  font: 14,
+};
+const engines = {
+  Google: "https://www.google.com/search?q=",
+  DuckDuckGo: "https://duckduckgo.com/?q=",
+  Bing: "https://www.bing.com/search?q=",
+  Brave: "https://search.brave.com/search?q=",
+  Yahoo: "https://search.yahoo.com/search?p=",
+  Ecosia: "https://www.ecosia.org/search?q=",
+  Startpage: "https://www.startpage.com/sp/search?query=",
+};
+function safe(s) {
+  try {
+    let u = new URL(s);
+    return ["http:", "https:"].includes(u.protocol) &&
+      !u.username &&
+      !u.password &&
+      s.length < 32768
+      ? u.href
+      : "";
+  } catch {
+    return "";
+  }
+}
+function address(s, p, priv) {
+  s = s.trim();
+  if (!s) return "";
+  if (/^https?:\/\//i.test(s)) return safe(s);
+  if (/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?([/?#]|$)/i.test(s))
+    return safe("http://" + s);
+  if (/^[^\s/:]+\.[^\s/:]+(:\d+)?([/?#]|$)/.test(s))
+    return safe("https://" + s);
+  if (/^[\w+.-]+:/.test(s)) return "";
+  let engine = priv ? p.secret : p.engine;
+  let shortcut = s.match(/^!(\w+) (.+)$/);
+  if (shortcut) {
+    let name = Object.keys(engines).find((n) =>
+      n.toLowerCase().startsWith(shortcut[1].toLowerCase()),
+    );
+    if (name) {
+      engine = name;
+      s = shortcut[2];
+    }
+  }
+  let q = encodeURIComponent(s);
+  return safe(
+    engine === "Custom" ? p.custom.replace("%s", () => q) : engines[engine] + q,
+  );
+}
+function clean(p = {}) {
+  const obj = { ...defaults };
+  for (const [k, v] of Object.entries(defaults))
+    if (typeof p[k] === typeof v) obj[k] = p[k];
+  for (let [k, min, max] of [
+    ["scrollMs", 50, 450],
+    ["scrollPower", 40, 180],
+    ["width", 170, 340],
+    ["density", 32, 50],
+    ["radius", 0, 30],
+    ["dim", 0, 95],
+    ["blur", 0, 30],
+    ["alpha", 45, 100],
+    ["readWidth", 450, 1100],
+    ["readSize", 14, 36],
+    ["font", 12, 18],
+  ])
+    obj[k] = Math.max(min, Math.min(max, Math.round(obj[k])));
+  for (let [k, allowed] of Object.entries({
+    theme: ["system", "light", "dark"],
+    designProfile: Object.keys(designProfiles),
+    weatherUnit: ["C", "F"],
+    widgetSize: ["compact", "expanded"],
+    widgetOrder: ["clock-first", "weather-first"],
+    style: ["Dark", "Light", "Monochrome", "Graphite", "Custom", "Minimal", "Glass", "Loft", "Classic", "Night", "Paper"],
+    fit: ["cover", "contain", "auto"],
+    engine: [...Object.keys(engines), "Custom"],
+    secret: [...Object.keys(engines), "Custom"],
+  }))
+    if (!allowed.includes(obj[k])) obj[k] = defaults[k];
+  if (!/^#[a-f\d]{6}$/i.test(obj.accent)) obj.accent = defaults.accent;
+  for (const key of ["customBg", "customBar", "customCard", "customInk", "customLine", "customAccent"])
+    if (!/^#[a-f\d]{6}$/i.test(obj[key])) obj[key] = defaults[key];
+  if (
+    !obj.custom.startsWith("https://") ||
+    !obj.custom.includes("%s") ||
+    !safe(obj.custom)
+  )
+    obj.custom = "";
+  for (let k of ["engine", "secret"])
+    if (obj[k] === "Custom" && !obj.custom) obj[k] = defaults[k];
+  obj.start = safe(obj.start);
+  obj.weatherCity = /^[\p{L}\p{M} .'-]{2,60}$/u.test(obj.weatherCity.trim()) ? obj.weatherCity.trim() : "";
+  if (!/^#[a-f0-9]{6}$/i.test(obj.tint)) obj.tint = defaults.tint;
+  if (!["top", "center", "bottom", "left", "right"].includes(obj.position))
+    obj.position = "center";
+  obj.keys = { ...hotkeys };
+  if (
+    p.keys &&
+    Object.keys(hotkeys).every((k) =>
+      /^Ctrl\+(Shift\+)?(Key[A-Z]|Digit[0-9]|Comma|Tab)$/.test(p.keys[k]),
+    )
+  ) {
+    const pairs = Object.keys(hotkeys).map((k) => [k, p.keys[k]]);
+    if (new Set(pairs.map(([, v]) => v)).size === pairs.length)
+      obj.keys = Object.fromEntries(pairs);
+  }
+  return obj;
+}
+const items = (a) =>
+  Array.isArray(a)
+    ? a
+        .filter((t) => safe(t?.url))
+        .slice(0, 10000)
+        .map((t) => ({
+          url: safe(t.url),
+          title: String(t.title || t.url).slice(0, 300),
+        }))
+    : [];
+function profile(data = {}) {
+  let spaces = (Array.isArray(data.spaces) ? data.spaces : [])
+    .slice(0, 40)
+    .map((s) => ({
+      name: String(s.name).slice(0, 48),
+      wall: /^(?:art-(?:[0-9]|[1-3][0-9]|4[0-3])|#[0-9a-f]{6})$/.test(s.wall)
+        ? s.wall
+        : /^wall-[a-f0-9-]+\.png$/.test(s.wall)
+          ? s.wall
+          : "",
+      style: clean(s).style,
+    }));
+  if (!spaces.length)
+    spaces = [
+      { name: "Личное", wall: "art-0", style: "Graphite" },
+      { name: "Работа", style: "Graphite" },
+    ];
+  return {
+    recentWalls: Array.isArray(data.recentWalls)
+      ? data.recentWalls.filter(Number.isInteger)
+      : [],
+    favorites: Array.isArray(data.favorites)
+      ? data.favorites.filter(Number.isInteger)
+      : [],
+    prefs: clean(data.prefs || data),
+    spaces,
+    space: spaces[data.space] ? Number(data.space) : 0,
+    bookmarks: items(data.bookmarks),
+    history: items(data.history),
+    welcomed: !!data.welcomed,
+    tabs: (Array.isArray(data.tabs) ? data.tabs : [])
+      .slice(0, 300)
+      .map((t) => ({
+        url: safe(typeof t === "string" ? t : t?.url),
+        title: String(t?.title || "").slice(0, 300),
+        favicon: /^data:image\/png;base64,[A-Za-z0-9+/=]{1,20000}$/.test(t?.favicon || "") ? t.favicon : "",
+        space: spaces[t?.space] ? Number(t.space) : 0,
+        last: !!t?.last,
+        pin: !!t?.pin,
+        group: String(t?.group || "").slice(0, 30),
+        active: !!t?.active,
+      })),
+  };
+}
+module.exports = { profile, clean, safe, address, items, engines, hotkeys };

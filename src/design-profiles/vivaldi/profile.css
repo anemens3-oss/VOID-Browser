@@ -1,0 +1,9 @@
+body.profile-vivaldi { --profile-radius:6px; --profile-tab-radius:5px; --profile-gap:4px; --profile-focus:#fa7777; --theme-bg:#202427; --theme-bar:#333a3e; --theme-card:#3e474b; --theme-ink:#f2f5f4; --theme-muted:#c5cfcd; --theme-line:#657175; --theme-accent:#eb7777; --theme-tab:#4c575c; }
+body.profile-vivaldi #strip { background:#333a3e !important; }
+body.profile-vivaldi #strip .tab { margin:1px; border-top:2px solid transparent; }
+body.profile-vivaldi #strip .active { background:#4c575c; border-top-color:#eb7777; }
+body.profile-vivaldi #nav { background:#333a3e !important; }
+body.profile-vivaldi #nav form { max-width:none; }
+body.profile-vivaldi .profileTools { border-right:2px solid #eb7777; }
+body.profile-vivaldi .home .profileHomeLabel { display:none; }
+body.profile-vivaldi .home .brandWord { display:none; }

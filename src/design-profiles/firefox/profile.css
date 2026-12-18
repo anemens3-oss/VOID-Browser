@@ -1,0 +1,13 @@
+body.profile-firefox { --profile-radius:8px; --profile-tab-radius:8px; --profile-gap:4px; --profile-focus:#be8df8; --theme-bg:#202028; --theme-bar:#303039; --theme-card:#3c3b48; --theme-ink:#f4f2f8; --theme-muted:#c1becb; --theme-line:#545260; --theme-accent:#b9a1f2; --theme-tab:#4b4856; }
+body.profile-firefox #strip { background:#202028 !important; padding:3px 6px 0; }
+body.profile-firefox #strip .tab { margin-right:4px; border-radius:8px 8px 0 0; }
+body.profile-firefox #strip .active { background:#4b4856; border-top:2px solid #b9a1f2; }
+body.profile-firefox #nav { background:#303039 !important; }
+body.profile-firefox #nav form { max-width:none; background:#22222b; }
+body.profile-firefox .home .brandWord { font-weight:350; letter-spacing:.12em; }
+body.profile-firefox .home .search { max-width:540px; border-radius:8px; height:48px; }
+body.profile-firefox .home .shortcuts { grid-template-columns:repeat(4,92px); gap:12px; }
+body.profile-firefox .home .shortcuts button { width:92px; height:82px; border-radius:8px; }
+body.profile-firefox .suggestBox { width:min(760px,100%); border-radius:6px; background:#34343e; border-color:#777285; }
+body.profile-firefox .suggestRow { border-radius:3px; }
+body.profile-firefox .suggestRow.selected,body.profile-firefox .suggestRow:hover { background:#5c526b; }

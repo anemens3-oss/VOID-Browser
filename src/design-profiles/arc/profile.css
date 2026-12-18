@@ -1,0 +1,18 @@
+body.profile-arc { --profile-radius:13px; --profile-tab-radius:9px; --profile-gap:7px; --profile-focus:#f7d8ca; --theme-bg:#e8c9b9; --theme-bar:#b98284; --theme-card:#d4a3a0; --theme-ink:#231d25; --theme-muted:#55464d; --theme-line:#835f6e; --theme-accent:#fff0d9; --theme-tab:#efc0b5; }
+body.profile-arc #rail { background:linear-gradient(155deg,#bd828c,#b981a7 54%,#8075b5) !important; border-right:0; padding:9px; color:#fff7ef; }
+body.profile-arc #rail .tab.active { background:#ffffff56; border-left:0; box-shadow:0 2px 10px #38283725; }
+body.profile-arc #nav { background:#b98284 !important; }
+body.profile-arc #nav form { background:#f6ddd3; color:#271d25; border:0; }
+body.profile-arc .home .profileHomeLabel { display:block; font:italic 42px Georgia,serif; color:#392e39; }
+body.profile-arc #rail .tabs .tab[data-pin="true"] { display:inline-flex; width:42px; height:40px; margin:4px 3px; vertical-align:top; justify-content:center; }
+body.profile-arc #rail .tabs .tab[data-pin="true"] button:first-child { flex:0 0 auto; width:34px; padding:4px; justify-content:center; }
+body.profile-arc #rail .tabs .tab[data-pin="true"] button:first-child .cut,
+body.profile-arc #rail .tabs .tab[data-pin="true"] button:last-child { display:none; }
+body.profile-arc .home .clockWidget { display:none; }
+body.profile-arc .home { padding-top:clamp(90px,22vh,210px); }
+body.profile-arc .wall { opacity:0 !important; }
+body.profile-arc #surface { background:linear-gradient(145deg,#ecd4bf,#d6b7b7 50%,#b5aad0) !important; }
+body.profile-arc .home { color:#2b2431; text-shadow:none; }
+body.profile-arc .home .shortcuts span { color:#2b2431; }
+body.profile-arc .suggestBox { width:min(540px,100%); background:#f6ddd3; color:#271d25; border-color:#a87081; box-shadow:0 20px 38px #50324655; }
+body.profile-arc .suggestRow small { color:#705765; }

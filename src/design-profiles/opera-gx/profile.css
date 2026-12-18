@@ -1,0 +1,7 @@
+body.profile-opera-gx { --profile-radius:5px; --profile-tab-radius:3px; --profile-gap:4px; --profile-focus:#ff4268; --theme-bg:#111016; --theme-bar:#1b1921; --theme-card:#25222d; --theme-ink:#f4edf1; --theme-muted:#b8aeb9; --theme-line:#714052; --theme-accent:#ff4268; --theme-tab:#322630; }
+body.profile-opera-gx #strip { background:#141118 !important; border-bottom:1px solid #ff426855; }
+body.profile-opera-gx #strip .tab { margin:1px 2px 0; clip-path:polygon(0 0,95% 0,100% 20%,100% 100%,0 100%); }
+body.profile-opera-gx #strip .active { background:#322630; border-top:2px solid #ff4268; }
+body.profile-opera-gx #nav { background:#1b1921 !important; }
+body.profile-opera-gx .profileTools { color:#ff4268; border-right-color:#ff426866; }
+body.profile-opera-gx .home .profileHomeLabel { display:none; }

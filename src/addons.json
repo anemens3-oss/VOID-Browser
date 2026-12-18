@@ -1,0 +1,44 @@
+[
+  {
+    "id": "focus",
+    "name": "Фокус",
+    "cat": "Чтение",
+    "desc": "Убирает боковые блоки и навигацию внутри статей.",
+    "hashes": {
+      "manifest.json": "a45964108f8999807a0a66bb4c5a7ce706a29d03484febbd2d29ba879390335a",
+      "worker.js": "96907ca827e5bb9e366be353122b274bffd46d5c43a1925630af9df35f50f81e",
+      "page.js": "c146a3d39da70a6bec3a0a9018cbdd702dad60a81cb052cbeba8524ac3bca1c6",
+      "options.html": "96f8bd88d99a754d009554f41b766ae2b25446035b2e2add407d7997be5d4f3e",
+      "options.js": "67a6b0a1dd9f5588d4d40482e2c0229b00c5c903309ccd6344b5daa00b55dc8a"
+    },
+    "version": "1.0.0"
+  },
+  {
+    "id": "links",
+    "name": "Маркер ссылок",
+    "cat": "Доступность",
+    "desc": "Подчёркивает ссылки и увеличивает отступ под текстом.",
+    "hashes": {
+      "manifest.json": "37ce2cb0a96c4994f539c7c9894fff9426016351dec1b1abafad932840101a54",
+      "worker.js": "96907ca827e5bb9e366be353122b274bffd46d5c43a1925630af9df35f50f81e",
+      "page.js": "2be19002142ede1d3ca4d5593d51336412a1d90b29b284271c02aa5121a645a7",
+      "options.html": "43ee7e11d1c41fbe6775d91bd61fe9b9237b489cf7299c0e8bdcc02b3649d31c",
+      "options.js": "67a6b0a1dd9f5588d4d40482e2c0229b00c5c903309ccd6344b5daa00b55dc8a"
+    },
+    "version": "1.0.0"
+  },
+  {
+    "id": "contrast",
+    "name": "Монохром",
+    "cat": "Оформление",
+    "desc": "Переводит изображения и видео в оттенки серого.",
+    "hashes": {
+      "manifest.json": "6e68aca0cd93ebd12fd43a19d71b0fcfd991bc6f7409334b24548dc731ea354b",
+      "worker.js": "96907ca827e5bb9e366be353122b274bffd46d5c43a1925630af9df35f50f81e",
+      "page.js": "317b8846c4c190a58a057858affa3cab7059ad3b66b4ed155602bb53fcb960c0",
+      "options.html": "e9606ee3635e9d05f1444c94f939665360587d34893457faf254dd2054973bde",
+      "options.js": "67a6b0a1dd9f5588d4d40482e2c0229b00c5c903309ccd6344b5daa00b55dc8a"
+    },
+    "version": "1.0.0"
+  }
+]

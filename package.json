@@ -1,0 +1,54 @@
+{
+  "name": "void-browser",
+  "version": "0.7.0-alpha.1",
+  "private": true,
+  "productName": "VOID Browser",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder --win nsis portable --x64"
+  },
+  "devDependencies": {
+    "@mozilla/readability": "^0.6.0",
+    "electron": "45.7.0",
+    "electron-builder": "^26.18.0",
+    "gifenc": "^1.0.3",
+    "lucide-static": "^1.92.0",
+    "playwright-core": "^1.66.0",
+    "pngjs": "^7.0.0",
+    "prettier": "^3.10.3"
+  },
+  "build": {
+    "asarUnpack":["src/addons/**/*"],"appId": "space.void.browser",
+    "productName": "VOID Browser",
+    "directories": {
+      "output": ".tools/dist"
+    },
+    "files": [
+      "src/**/*","!src/walls/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "src/void.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "VOID-Browser-Setup.exe"
+    },
+    "portable": {
+      "artifactName": "VOID-Browser-Portable.exe"
+    },
+    "compression": "store"
+  },
+  "author": "VOID Browser",
+  "description": "Your web. Your space.",
+  "dependencies": {
+    "qrcode": "^1.5.4"
+  }
+}

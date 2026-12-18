@@ -1,0 +1,3 @@
+# Zen visual references
+
+Checked: 2026-12-17. Official [Compact Mode page](https://docs.zen-browser.app/user-manual/compact-mode); [original compact-mode image](https://docs.zen-browser.app/_next/static/media/enable-compact-mode.796558c0.png). The image shows the toolbar/sidebar compact control. Also see [Split View](https://docs.zen-browser.app/user-manual/split-view) for two or more page panes. Rights: Zen documentation artwork is reference-only here; no image downloaded or bundled. UI code in [Zen desktop](https://github.com/zen-browser/desktop) is MPL 2.0, but that does not grant use of the Zen trademark or all website images.

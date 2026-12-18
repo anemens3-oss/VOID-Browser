@@ -1,0 +1,81 @@
+body.profile-zen { --profile-radius:11px; --profile-tab-radius:8px; --profile-gap:7px; --profile-focus:#d8d2c4; --theme-bg:#1d1c1c; --theme-bar:#282725; --theme-card:#34312e; --theme-ink:#e7e2d6; --theme-muted:#b8b2a7; --theme-line:#544d45; --theme-accent:#e0d4c0; --theme-tab:#4a433a; }
+body.profile-zen #rail { background:linear-gradient(150deg,#474038e8,#282727e8 60%,#242323e8) !important; padding:8px; }
+body.profile-zen #rail .arrows { order:1; }
+body.profile-zen #rail .space { order:2; }
+body.profile-zen #rail .addTab { order:3; }
+body.profile-zen #rail .tabs { order:4; }
+body.profile-zen #rail .railFoot { order:8; }
+body.profile-zen #rail .tab.active { background:#eee2cb22; border-left:2px solid #e0d4c0; }
+body.profile-zen #nav { background:#2b2928db !important; }
+body.profile-zen #nav form { background:#1b1b1bcc; border:1px solid #6d675d; }
+body.profile-zen .home .profileHomeLabel { display:block; font:italic 38px Georgia,serif; color:#e7e2d6; margin-bottom:18px; }
+body.profile-zen .suggestBox { width:min(580px,100%); background:#34312e; border-color:#766e63; border-radius:11px; }
+body.profile-zen .suggestRow.selected,body.profile-zen .suggestRow:hover { background:#eee2cb22; }
+
+/* Measured against the supplied 1426×893 live Zen window capture. */
+body.profile-zen { --profile-radius:8px; --profile-tab-radius:6px; --profile-gap:5px; --profile-focus:#88b9d8; --theme-bg:#121013; --theme-bar:#2c2d2e; --theme-card:#404143; --theme-ink:#e7e7e7; --theme-muted:#afb0b2; --theme-line:#464749; --theme-accent:#88b9d8; --theme-tab:#4a4b4d; padding-top:0; background:#121013; }
+body.profile-zen #titlebar { display:block; left:var(--side); right:0; width:auto; height:32px; padding:0; background:#121013; }
+body.profile-zen #titlebar span { display:none; }
+body.profile-zen #rail { flex:none; min-width:0; width:var(--side); background:#2c2d2e !important; border-right:1px solid #47484a; padding:7px; gap:4px; position:relative; }
+body.profile-zen #rail > .flex { height:30px; flex:none; }
+body.profile-zen #rail .logo { width:29px; flex:none; font-size:0; letter-spacing:0; padding:0; justify-content:center; min-height:28px; color:#b8b8ba; }
+body.profile-zen #rail .logo img { display:none; }
+body.profile-zen #rail .logo::after { content:'···'; font-size:17px; line-height:1; letter-spacing:2px; }
+body.profile-zen #rail [data-act="collapse"] { width:27px; min-width:27px; height:28px; padding:4px; }
+body.profile-zen #rail .arrows { order:0; position:absolute; top:7px; left:91px; right:6px; display:flex; gap:1px; border:0; padding:0; }
+body.profile-zen #rail .arrows button { padding:5px; width:29px; min-width:29px; height:28px; color:#a5a6a8; }
+body.profile-zen #rail .arrows button[data-act="home"] { display:none; }
+body.profile-zen #rail .space { order:1; margin-top:51px; height:49px; padding:8px 7px 15px; border-top:0; border-bottom:1px solid #47484a; }
+body.profile-zen #rail .space select { font-size:13px; font-weight:550; color:#c2c3c4; }
+body.profile-zen #rail .space [data-val="spaces"] { display:none; }
+body.profile-zen #rail .addTab { order:2; height:34px; min-height:34px; margin-top:7px; padding:4px 10px; background:transparent; border-radius:6px; font-size:13px; text-align:left; }
+body.profile-zen #rail .tabs { order:3; padding-top:0; }
+body.profile-zen #rail .tab { height:36px; border-radius:6px; padding:2px 6px; }
+body.profile-zen #rail .tab.active { background:#4a4b4d; border-left:0; box-shadow:none; }
+body.profile-zen #rail .tab.active button:last-child { opacity:0; }
+body.profile-zen #rail .tab.active:hover button:last-child,body.profile-zen #rail .tab.active:focus-within button:last-child { opacity:1; }
+body.profile-zen #rail .railFoot { order:8; border:0; padding:0; justify-content:space-between; }
+body.profile-zen #rail .railFoot button { width:29px; min-width:29px; padding:5px; }
+body.profile-zen #rail .miniPlayer {
+  order:7; position:relative; flex:none; width:100%; min-width:0;
+  margin:0 0 3px; padding:7px 8px 5px; border:1px solid #3e4247;
+  border-radius:9px; background:#171b20; box-shadow:0 5px 16px #0005;
+  color:#e7eaed; backdrop-filter:none;
+}
+body.profile-zen #rail .miniHead { min-height:18px; gap:4px; }
+body.profile-zen #rail .miniHead img { display:none; }
+body.profile-zen #rail .miniHead strong { font-size:10px; font-weight:550; }
+body.profile-zen #rail .miniHead small { display:none; }
+body.profile-zen #rail .miniHead button { width:18px; height:18px; padding:1px; }
+body.profile-zen #rail .miniProgress { height:2px; margin:4px 0 0; }
+body.profile-zen #rail .miniLive { font-size:9px; color:#b5bec6; margin:5px 0 1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+body.profile-zen #rail .miniControls { justify-content:center; gap:18px; }
+body.profile-zen #rail .miniControls button { min-width:25px; width:25px; height:25px; padding:3px; border-radius:5px; }
+body.profile-zen #rail .miniControls button svg { width:16px; height:16px; }
+body.profile-zen #rail .miniSources { position:absolute; z-index:4; left:0; bottom:calc(100% + 5px); width:100%; margin:0; padding:4px; background:#171b20; border:1px solid #3e4247; box-shadow:0 8px 20px #0008; }
+body.profile-zen main { min-width:0; background:#121013; }
+body.profile-zen.zenWeb #surface { margin-top:32px; }
+body.profile-zen #nav { position:fixed; z-index:12; left:7px; top:42px; width:174px; height:38px; padding:0; border:0; background:transparent !important; }
+body.profile-zen #nav > button { display:none; }
+body.profile-zen #nav form { height:36px; max-width:none; border:0; background:#48494b; border-radius:7px; padding:0 10px; font-size:13px; }
+body.profile-zen #nav form #security { display:none; }
+body.profile-zen #nav form input { min-width:0; }
+body.profile-zen #nav .suggestBox { width:440px; background:#353638; border-color:#56575a; }
+body.profile-zen #surface { background:#121013; }
+body.profile-zen .landing .wall { opacity:0 !important; }
+body.profile-zen .landing .home { max-width:none; width:100%; padding:171px 18px 30px; color:#f5f5f5; text-shadow:none; }
+body.profile-zen .home .profileHomeLabel { display:flex; align-items:center; justify-content:center; gap:31px; font:700 56px/1.2 "Segoe UI",sans-serif; letter-spacing:-.045em; color:#fafafa; margin:0; }
+body.profile-zen .home .profileHomeLabel::before { content:""; width:38px; height:38px; border:3px double #f26545; border-radius:50%; box-shadow:inset 0 0 0 4px #121013,inset 0 0 0 6px #f26545,inset 0 0 0 9px #121013,inset 0 0 0 11px #f26545; }
+body.profile-zen .home .widgets { display:none; }
+body.profile-zen .home .search { width:min(852px,calc(100% - 40px)); max-width:none; height:53px; margin:80px auto 0; padding:0 18px; border:0; border-radius:28px; background:#242427; box-shadow:none; color:#aeb0b2; font-size:14px; }
+body.profile-zen #surface.landing { overflow:hidden; }
+body.profile-zen .home .search > svg { display:none; }
+body.profile-zen .home .search::before { content:"G"; font:700 21px Arial,sans-serif; color:#4285f4; }
+body.profile-zen .home .search button,body.profile-zen .home .shortcuts,body.profile-zen .home .recent,body.profile-zen .home .notice { display:none; }
+body.profile-zen .landing .customize { width:31px; height:31px; overflow:hidden; font-size:0; padding:5px; border:0; border-radius:8px; background:#8ec1e6; color:#101215; margin:-40px 10px 9px; }
+body.profile-zen.zenCompact #rail { position:fixed; z-index:50; top:0; bottom:0; left:-180px; width:188px; box-shadow:16px 0 40px #0008; transition:left .22s ease; }
+body.profile-zen.zenCompact #titlebar { left:0; }
+body.profile-zen.zenCompact #rail:hover,body.profile-zen.zenCompact #rail:focus-within { left:0; }
+body.profile-zen.zenCompact #nav { z-index:51; transform:translateX(-180px); transition:transform .22s ease; }
+body.profile-zen.zenCompact #rail:hover ~ main #nav,body.profile-zen.zenCompact #rail:focus-within ~ main #nav { transform:translateX(0); }
+@media (prefers-reduced-motion:reduce) { body.profile-zen.zenCompact #rail,body.profile-zen.zenCompact #nav { transition:none; } }

@@ -1,0 +1,19 @@
+plugins {
+ id 'com.android.application'
+}
+android {
+ namespace 'space.voidbrowser'
+ compileSdk { version = release(37) { minorApiLevel = 2 } }
+ defaultConfig {
+    applicationId 'space.voidbrowser'
+    minSdk 31
+    targetSdk 34
+    versionCode 5
+    versionName '0.4.1'
+ }
+ compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies {
+ implementation 'org.mozilla.geckoview:geckoview:162.0.20261214154921'
+ implementation 'androidx.activity:activity-ktx:1.9.3'
+}

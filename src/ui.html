@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>VOID Browser</title>
+    <link rel="stylesheet" href="ui.css" />
+    <link rel="stylesheet" href="design-profiles/base.css" />
+    <link id="designProfileStyle" rel="stylesheet" href="design-profiles/void/profile.css" />
+  </head>
+  <body>
+    <div id="titlebar" aria-hidden="true"></div>
+    <div id="launch" aria-label="Запуск VOID Browser">
+      <video id="launchVideo" autoplay muted playsinline preload="auto" aria-hidden="true"><source src="void-launch.mp4" type="video/mp4"></video>
+    </div>
+    <aside id="rail"></aside>
+    <aside id="dock" hidden></aside>
+    <main>
+      <div id="strip"></div>
+      <nav id="nav"></nav>
+      <section id="surface"></section>
+    </main>
+    <div id="welcome" hidden></div>
+    <script src="catalog.js"></script><script src="center.js"></script><script src="design-profiles/profiles.js"></script><script src="extras.js"></script><script src="icons.js"></script>
+    <script src="ui.js"></script>
+  </body>
+</html>
