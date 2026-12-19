@@ -198,16 +198,19 @@ function renderProfileStartPage(design, s, p, t, catalog) {
         `</div>${customBtn}`
       );
 
-    case "firefox":
+    case "firefox": {
+      const ffGlyph = /google/i.test(p.engine || "Google")
+        ? `<span class="ffSearchGlyph" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path fill="#4285F4" d="M21.6 12.23c0-.71-.06-1.4-.18-2.05H12v3.88h5.38a4.6 4.6 0 0 1-2 3.02v2.5h3.24c1.9-1.75 2.98-4.32 2.98-7.35Z"/><path fill="#34A853" d="M12 22c2.7 0 4.96-.9 6.62-2.42l-3.24-2.5c-.9.6-2.04.96-3.38.96-2.6 0-4.8-1.76-5.59-4.12H3.07v2.59A10 10 0 0 0 12 22Z"/><path fill="#FBBC05" d="M6.41 13.92a5.98 5.98 0 0 1 0-3.84V7.49H3.07a10 10 0 0 0 0 9.02l3.34-2.59Z"/><path fill="#EA4335" d="M12 5.96c1.47 0 2.79.5 3.83 1.5l2.87-2.87C16.95 2.98 14.7 2 12 2A10 10 0 0 0 3.07 7.49l3.34 2.59C7.2 7.72 9.4 5.96 12 5.96Z"/></svg></span>`
+        : `<span class="ffSearchGlyph ffSearchGlyphMono" aria-hidden="true">${icons.search}</span>`;
       return (
         `${wallDiv}<div class="home start-firefox ${bg ? "illustrated" : ""}">` +
-        `<div class="ffTopRow" style="justify-content:center">` +
-        `<div class="ffBrand"><img src="assets/brands/firefox_logo.svg" alt=""><span>Firefox</span></div>` +
+        `<div class="ffTopRow">` +
+        `<div class="ffBrand"><img src="assets/brands/firefox_logo.svg" alt="Firefox"></div>` +
         `</div>` +
-        `<form class="search box ffSearch">${icons.search}<input aria-label="Поиск" autocomplete="off" placeholder="Ищите в ${esc(p.engine)} или введите адрес"><button aria-label="Найти">${icons["arrow-right"]}</button></form>` +
+        `<form class="search box ffSearch">${ffGlyph}<input aria-label="Поиск" autocomplete="off" placeholder="Search with ${esc(p.engine)} or enter address"></form>` +
         (p.links
           ? `<div class="ffTiles">` +
-            shortcuts.slice(0, 7).map((x) =>
+            shortcuts.slice(0, 6).map((x) =>
               `<button type="button" data-act="go" data-val="${esc(x.url)}">${renderSiteLogo(x, "ffTileCard")}<span class="cut">${esc(x.title)}</span></button>`
             ).join("") +
             `<button type="button" data-act="quickAddBookmark"><span class="ffTileCard ffAddTile">${icons.plus}</span><span class="cut">Добавить</span></button>` +
@@ -215,6 +218,7 @@ function renderProfileStartPage(design, s, p, t, catalog) {
           : "") +
         `</div>${customBtn}`
       );
+    }
 
     case "edge":
       return (

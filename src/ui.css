@@ -1240,10 +1240,10 @@ body:is(.Dark,.Night,.Graphite,.Loft,.Monochrome,.Light,.Paper,.Custom).horizont
   --accent:var(--theme-accent) !important;
   --sel:color-mix(in srgb,var(--theme-accent) 15%,var(--theme-card));
 }
-body:is(.Dark,.Night,.Graphite,.Loft,.Monochrome,.Light,.Paper,.Custom).horizontal #strip,
-body:is(.Dark,.Night,.Graphite,.Loft,.Monochrome,.Light,.Paper,.Custom).horizontal #nav,
-body:is(.Dark,.Night,.Graphite,.Loft,.Monochrome,.Light,.Paper,.Custom).vertical #nav { background:var(--theme-bar); border-color:var(--theme-line); }
-body:is(.Dark,.Night,.Graphite,.Loft,.Monochrome,.Light,.Paper,.Custom).horizontal #strip .active { background:var(--theme-tab); border-top-color:var(--theme-accent); }
+body:is(.Dark,.Night,.Graphite,.Loft,.Monochrome,.Light,.Paper,.Custom).horizontal:not(.profile-firefox):not(.profile-opera-gx) #strip,
+body:is(.Dark,.Night,.Graphite,.Loft,.Monochrome,.Light,.Paper,.Custom).horizontal:not(.profile-firefox):not(.profile-opera-gx) #nav,
+body:is(.Dark,.Night,.Graphite,.Loft,.Monochrome,.Light,.Paper,.Custom).vertical:not(.profile-firefox):not(.profile-opera-gx) #nav { background:var(--theme-bar); border-color:var(--theme-line); }
+body:is(.Dark,.Night,.Graphite,.Loft,.Monochrome,.Light,.Paper,.Custom).horizontal:not(.profile-firefox):not(.profile-opera-gx) #strip .active { background:var(--theme-tab); border-top-color:var(--theme-accent); }
 body:is(.Dark,.Night,.Graphite,.Loft,.Monochrome,.Light,.Paper,.Custom).horizontal #surface { background:var(--theme-bg); }
 body:is(.Dark,.Night,.Graphite,.Loft,.Monochrome,.Light,.Paper,.Custom).vertical #rail { background:var(--theme-bar); border-color:var(--theme-line); }
 body.vertical.acrylic #rail { background:color-mix(in srgb,var(--theme-bar) var(--alpha),transparent) !important; }
@@ -1320,18 +1320,16 @@ body:is(.Dark,.Night,.Graphite,.Loft,.Monochrome,.Light,.Paper,.Custom) .player 
   text-shadow:0 2px 16px #0008;
   margin-bottom:22px;
 }
-nav form { position:relative; overflow:visible; z-index:12; }
+nav form { position:relative; overflow:visible; z-index:80; }
+#nav { position:relative; z-index:80; overflow:visible !important; }
 #nav form #address,#nav form #address:focus-visible { border:0; outline:0; box-shadow:none; background:transparent; }
 #nav form:focus-within { box-shadow:0 0 0 2px var(--profile-focus,var(--accent)); }
-nav.suggesting { height:calc(47px + var(--suggest-height)) !important; align-items:flex-start; }
-.horizontal nav.suggesting { height:calc(37px + var(--suggest-height)) !important; }
-.horizontal #nav.suggesting form { margin:2px auto 0; }
-.vertical #nav.suggesting form { margin-top:1px; }
+/* Float #suggest cleanly OVER content — NEVER expand #nav height or push #strip down! */
 .suggestBox {
-  position:absolute; top:calc(100% + 6px); left:0; z-index:30;
+  position:absolute; top:calc(100% + 6px); left:0; z-index:120;
   width:min(720px,100%); max-height:380px; overflow:auto;
   padding:7px; border:1px solid #ffffff27; border-radius:12px;
-  background:#2b2e37; color:#e9ebf2; box-shadow:0 22px 50px #0009;
+  background:#23262e; color:#e9ebf2; box-shadow:0 22px 50px #000a;
 }
 .suggestRow {
   display:flex; align-items:center; justify-content:flex-start; width:100%; height:46px;

@@ -24,6 +24,8 @@ body.profile-opera-gx #dock {
 }
 body.profile-opera-gx.Glass #dock {
   background: color-mix(in srgb, #0b090f var(--alpha, 62%), transparent) !important;
+}
+body.profile-opera-gx.Glass:not(.acrylic) #dock {
   backdrop-filter: blur(var(--blur, 16px)) saturate(145%) !important;
   -webkit-backdrop-filter: blur(var(--blur, 16px)) saturate(145%) !important;
 }
@@ -41,6 +43,8 @@ body.profile-opera-gx #strip {
 }
 body.profile-opera-gx.Glass #strip {
   background: color-mix(in srgb, #0c0b10 var(--alpha, 62%), transparent) !important;
+}
+body.profile-opera-gx.Glass:not(.acrylic) #strip {
   backdrop-filter: blur(var(--blur, 16px)) saturate(145%) !important;
   -webkit-backdrop-filter: blur(var(--blur, 16px)) saturate(145%) !important;
 }
@@ -102,6 +106,8 @@ body.profile-opera-gx #nav {
 }
 body.profile-opera-gx.Glass #nav {
   background: color-mix(in srgb, #141118 var(--alpha, 62%), transparent) !important;
+}
+body.profile-opera-gx.Glass:not(.acrylic) #nav {
   backdrop-filter: blur(var(--blur, 16px)) saturate(145%) !important;
   -webkit-backdrop-filter: blur(var(--blur, 16px)) saturate(145%) !important;
 }
@@ -125,7 +131,7 @@ body.profile-opera-gx #nav form::after {
 }
 body.profile-opera-gx #nav form::before {
   inset: 0;
-  background: rgba(250, 30, 78, 0.42);
+  background: rgba(250, 30, 78, 0.30);
   clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 7px 100%, 0 calc(100% - 7px));
 }
 body.profile-opera-gx #nav form::after {
@@ -133,7 +139,7 @@ body.profile-opera-gx #nav form::after {
   background: rgba(13, 12, 17, 0.88);
   clip-path: polygon(0 0, calc(100% - 6.4px) 0, 100% 6.4px, 100% 100%, 6.4px 100%, 0 calc(100% - 6.4px));
 }
-body.profile-opera-gx #nav form:focus-within::before { background: #fa1e4e; }
+body.profile-opera-gx #nav form:focus-within::before { background: rgba(250, 30, 78, 0.85); }
 body.profile-opera-gx #nav form:focus-within::after { background: rgba(18, 15, 24, 0.96); }
 
 /* GX Speed Dial — precision chamfered cards & buttons (matching 1px diagonal strokes!) */

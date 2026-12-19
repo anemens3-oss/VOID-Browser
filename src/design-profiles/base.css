@@ -793,7 +793,56 @@ body.Glass #surface.landing {
 body:not(.hasWall) #surface.landing > #wall {
   opacity: 0 !important;
 }
-/* Real Desktop Acrylic Glassmorphism — crisp frosted layers with inner hairline & balanced depth */
+/* Seamless tab interior across ALL 11 profiles (fixes two-tone box behind close × button!) */
+body[class*="profile-"] .tab {
+  overflow: hidden;
+  gap: 2px;
+}
+body[class*="profile-"] .tab > button:first-child {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: inherit !important;
+  min-width: 0;
+  flex: 1 1 auto;
+  padding: 0 4px 0 6px !important;
+  height: 100%;
+  border-radius: 0 !important;
+}
+body[class*="profile-"] .tab > button:first-child:hover {
+  background: transparent !important;
+}
+body[class*="profile-"] .tab > button:last-child {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: inherit !important;
+  width: 20px !important;
+  min-width: 20px !important;
+  height: 20px !important;
+  min-height: 20px !important;
+  padding: 0 !important;
+  margin-right: 3px;
+  border-radius: 5px !important;
+  display: inline-grid !important;
+  place-items: center !important;
+  flex: 0 0 20px;
+}
+body[class*="profile-"] .tab > button:last-child:hover {
+  background: rgba(255,255,255,0.16) !important;
+}
+body[class*="profile-"]:is(.Light, .Paper) .tab > button:last-child:hover {
+  background: rgba(0,0,0,0.10) !important;
+}
+body[class*="profile-"] .tab > button:last-child svg {
+  width: 12px !important;
+  height: 12px !important;
+}
+
+/* Real Desktop Acrylic Glassmorphism:
+ * CRITICAL Windows 11 Chromium fix: NEVER apply CSS backdrop-filter: blur() directly over a
+ * transparent #00000000 DWM Acrylic BrowserWindow — ANGLE/Chromium paints solid #000000 black
+ * as soon as blur > 0px or alpha changes from 0 -> 1! DWM Acrylic already blurs smoothly. */
 body.Glass #rail,
 body.Glass:is(.vertical, .horizontal, .unified, .Light, .Paper, .Dark, .Night, .Graphite, .Loft, .Monochrome, .Custom):not(.stealth) #rail,
 body.Glass #strip,
@@ -801,9 +850,28 @@ body.Glass #nav,
 body.Glass #bookmarksBar,
 body.Glass #dock,
 body.Glass #statusBar {
-  background: color-mix(in srgb, rgba(16, 18, 24, 1) var(--alpha, 58%), transparent) !important;
-  backdrop-filter: blur(var(--blur, 16px)) saturate(150%) !important;
-  -webkit-backdrop-filter: blur(var(--blur, 16px)) saturate(150%) !important;
+  background: color-mix(in srgb, rgba(20, 22, 28, 1) var(--alpha, 58%), transparent) !important;
+}
+body.Glass.acrylic #rail,
+body.Glass.acrylic:is(.vertical, .horizontal, .unified, .Light, .Paper, .Dark, .Night, .Graphite, .Loft, .Monochrome, .Custom):not(.stealth) #rail,
+body.Glass.acrylic #strip,
+body.Glass.acrylic #nav,
+body.Glass.acrylic #bookmarksBar,
+body.Glass.acrylic #dock,
+body.Glass.acrylic #statusBar,
+body.profile-zen.Glass.acrylic #rail,
+body.profile-opera-gx.Glass.acrylic :is(#strip, #nav, #dock) {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+body.Glass:not(.acrylic) #rail,
+body.Glass:not(.acrylic) #strip,
+body.Glass:not(.acrylic) #nav,
+body.Glass:not(.acrylic) #bookmarksBar,
+body.Glass:not(.acrylic) #dock,
+body.Glass:not(.acrylic) #statusBar {
+  backdrop-filter: blur(var(--blur, 16px)) saturate(145%) !important;
+  -webkit-backdrop-filter: blur(var(--blur, 16px)) saturate(145%) !important;
 }
 body.Glass:not(.zeroGlass):not(.Light):not(.Paper) :is(#nav, #bookmarksBar) {
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), inset 0 -1px 0 rgba(255,255,255,0.05);
@@ -1497,8 +1565,13 @@ body.profile-zen #splitBar button { -webkit-app-region: no-drag; }
 #storeBar .storeBarBtn:hover:not(:disabled) { background: #2563eb; }
 #storeBar .storeBarBtn:disabled { opacity: 0.65; }
 #storeBar .storeBarDone { color: #34d399; font-weight: 600; white-space: nowrap; flex: none; }
-body.profile-zen #storeBar { margin-top: 32px; padding-right: 16px; }
-body.profile-zen #storeBar button { -webkit-app-region: no-drag; }
+body.profile-zen #storeBar,
+body.profile-arc #storeBar {
+  margin-top: 0 !important;
+  padding-right: 156px !important;
+}
+body.profile-zen #storeBar button,
+body.profile-arc #storeBar button { -webkit-app-region: no-drag; }
 .cwsBox {
   background: var(--card);
   border: 1px solid var(--border);
