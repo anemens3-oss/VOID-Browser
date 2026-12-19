@@ -12,6 +12,11 @@ const hotkeys = {
   tabs: "Ctrl+Shift+KeyA",
   studio: "Ctrl+Comma",
   next: "Ctrl+Tab",
+  ai: "Ctrl+Shift+KeyI",
+  screenshot: "Ctrl+Shift+KeyS",
+  bossKey: "Ctrl+Shift+KeyB",
+  spacePrev: "Ctrl+Alt+ArrowLeft",
+  spaceNext: "Ctrl+Alt+ArrowRight",
 };
 const { designProfiles } = require("./design-profiles/profiles");
 const defaults = {
@@ -90,6 +95,55 @@ const defaults = {
   gxRamLimit: 0,
   gxNetLimit: 0,
   gxSounds: false,
+  launchSplash: false,
+  tabStyle: "standard",
+  tabRadius: 8,
+  tabCompact: false,
+  tabPosition: "top",
+  hideTabSearch: false,
+  hideTabSeparators: false,
+  tabWheelScroll: true,
+  tabRmbWheelScroll: true,
+  tabDoubleClickClose: false,
+  tabRightClickClose: false,
+  tabHoverSwitch: false,
+  tabAutoSleepMin: 0,
+  bmAutoHide: false,
+  bmAlign: "left",
+  bmIconsOnly: false,
+  bmMaxWidth: 160,
+  bmHideExtras: false,
+  bmHoverExpand: true,
+  bmOpenNewTab: false,
+  bmEdgeSidebar: false,
+  autoCopySelection: false,
+  middleClickPaste: false,
+  altClickSaveImage: true,
+  videoToolbar: true,
+  siteDarkMode: false,
+  siteDarkIntensity: 85,
+  siteDarkExclude: "",
+  eyeCareMode: false,
+  eyeCareStrength: 28,
+  userScriptsEnabled: false,
+  dlAutoRename: true,
+  dlSound: "none",
+  dlParallel: 4,
+  dlExternalPath: "",
+  superDrag: false,
+  superDragLinkDir: "right",
+  superDragTextDir: "left",
+  superDragImgAction: "open",
+  chromiumFlags: "",
+  launchArgs: "",
+  presetProfile: "custom",
+  aiEnabled: true,
+  aiProvider: "openai",
+  aiModel: "",
+  aiEndpoint: "",
+  aiAllowNav: true,
+  aiAllowPageRead: true,
+  aiConfirmRisky: true,
 };
 const engines = {
   Google: "https://www.google.com/search?q=",
@@ -158,6 +212,12 @@ function clean(p = {}) {
     ["gxCpuLimit", 0, 100],
     ["gxRamLimit", 0, 16],
     ["gxNetLimit", 0, 100],
+    ["tabRadius", 0, 18],
+    ["tabAutoSleepMin", 0, 120],
+    ["bmMaxWidth", 60, 280],
+    ["siteDarkIntensity", 20, 100],
+    ["eyeCareStrength", 5, 70],
+    ["dlParallel", 1, 8],
   ])
     obj[k] = Math.max(min, Math.min(max, Math.round(obj[k])));
   for (let [k, allowed] of Object.entries({
@@ -175,8 +235,23 @@ function clean(p = {}) {
     startupMode: ["restore", "home", "blank"],
     adblockLevel: ["standard", "aggressive"],
     sidebarSide: ["left", "right"],
+    tabStyle: ["standard", "floating"],
+    tabPosition: ["top", "bottom"],
+    bmAlign: ["left", "center", "right"],
+    dlSound: ["none", "chime", "ping", "soft", "crystal"],
+    superDragLinkDir: ["right", "left", "up", "down"],
+    superDragTextDir: ["left", "right", "up", "down"],
+    superDragImgAction: ["open", "save", "copy"],
+    presetProfile: ["custom", "minimal", "productivity", "privacy", "developer"],
+    aiProvider: ["openai", "openrouter", "deepseek", "groq", "ollama", "anthropic", "gemini", "custom"],
   }))
     if (!allowed.includes(obj[k])) obj[k] = defaults[k];
+  obj.siteDarkExclude = String(obj.siteDarkExclude || "").slice(0, 500);
+  obj.dlExternalPath = String(obj.dlExternalPath || "").slice(0, 260);
+  obj.chromiumFlags = String(obj.chromiumFlags || "").slice(0, 500);
+  obj.launchArgs = String(obj.launchArgs || "").slice(0, 500);
+  obj.aiModel = String(obj.aiModel || "").slice(0, 120);
+  obj.aiEndpoint = obj.aiEndpoint ? (safe(obj.aiEndpoint) || "") : "";
   if (!/^#[a-f\d]{6}$/i.test(obj.accent)) obj.accent = defaults.accent;
   for (const key of ["customBg", "customBar", "customCard", "customInk", "customLine", "customAccent"])
     if (!/^#[a-f\d]{6}$/i.test(obj[key])) obj[key] = defaults[key];
@@ -194,15 +269,14 @@ function clean(p = {}) {
   if (!["top", "center", "bottom", "left", "right"].includes(obj.position))
     obj.position = "center";
   obj.keys = { ...hotkeys };
-  if (
-    p.keys &&
-    Object.keys(hotkeys).every((k) =>
-      /^Ctrl\+(Shift\+)?(Key[A-Z]|Digit[0-9]|Comma|Tab)$/.test(p.keys[k]),
-    )
-  ) {
-    const pairs = Object.keys(hotkeys).map((k) => [k, p.keys[k]]);
-    if (new Set(pairs.map(([, v]) => v)).size === pairs.length)
-      obj.keys = Object.fromEntries(pairs);
+  const KEY_RE = /^(?:(?:Ctrl|Shift|Alt)\+)+(?:Key[A-Z]|Digit[0-9]|Comma|Tab|ArrowLeft|ArrowRight|ArrowUp|ArrowDown|F(?:[1-9]|1[0-2]))$|^F(?:[1-9]|1[0-2])$/;
+  if (p.keys && typeof p.keys === "object") {
+    const merged = { ...hotkeys };
+    for (const k of Object.keys(hotkeys)) {
+      if (typeof p.keys[k] === "string" && KEY_RE.test(p.keys[k])) merged[k] = p.keys[k];
+    }
+    const vals = Object.values(merged);
+    if (new Set(vals).size === vals.length) obj.keys = merged;
   }
   return obj;
 }
@@ -268,6 +342,20 @@ function profile(data = {}) {
     space: spaces[data.space] ? Number(data.space) : 0,
     bookmarks: items(data.bookmarks),
     history: items(data.history),
+    userStyles: Array.isArray(data.userStyles)
+      ? data.userStyles.slice(0, 50).filter((x) => x && typeof x.host === "string" && typeof x.css === "string").map((x) => ({
+          host: x.host.trim().toLowerCase().slice(0, 120),
+          css: x.css.slice(0, 20000),
+          enabled: x.enabled !== false,
+        }))
+      : [],
+    userScripts: Array.isArray(data.userScripts)
+      ? data.userScripts.slice(0, 30).filter((x) => x && typeof x.host === "string" && typeof x.js === "string").map((x) => ({
+          host: x.host.trim().toLowerCase().slice(0, 120),
+          js: x.js.slice(0, 20000),
+          enabled: !!x.enabled,
+        }))
+      : [],
     welcomed: !!data.welcomed,
     tabs: (Array.isArray(data.tabs) ? data.tabs : [])
       .slice(0, 300)

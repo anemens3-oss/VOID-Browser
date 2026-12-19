@@ -65,6 +65,9 @@ favicon-cache.json
 adblock-meta.json
 crx-extensions/
 VOID Profile/
+ai-secrets.bin
+ai-history.json
+backups/
 
 # Environment, secrets and local editor/system files
 .env

@@ -1,10 +1,9 @@
 const $ = (id) => document.getElementById(id),
   cmd = window.void.command;
-// The supplied animation is ten seconds long. Show its first three seconds on every launch.
+// Skip splash video by default for instant startup; play only when user opts in (prefs.launchSplash)
 const launch = $("launch"), launchVideo = $("launchVideo");
-const finishLaunch = () => { launch.remove(); };
-launchVideo.play().catch(finishLaunch);
-setTimeout(finishLaunch, 3000);
+const finishLaunch = () => { launch?.remove(); };
+let splashHandled = false;
 const esc = (v) =>
   String(v ?? "")
     .replaceAll("&", "&amp;")
@@ -299,7 +298,8 @@ function toolbarButton(key, design) {
     menu: ["panel", menuIcon, "Меню", "menu"],
     verticalToggle: ["toggleVertical", "panel-left", "Вертикальные вкладки"],
     split: ["splitToggle", "columns-2", "Разделить экран"],
-    copilot: ["panel", "sparkles", "Команды", "commands"],
+    copilot: ["aiToggleDrawer", "sparkles", "VOID AI"],
+    ai: ["aiToggleDrawer", "sparkles", "VOID AI (Ctrl+Shift+I)"],
     share: ["qr", "share", "Поделиться"],
     new: ["new", "plus", "Новая вкладка"],
     tabs: ["panel", "layout-grid", "Вкладки", "tabs"],
@@ -319,26 +319,35 @@ function renderBookmarksBar(side) {
   const show = !!(p.bookmarksBar && !s.panel && p.designProfile !== "zen");
   bar.hidden = !show;
   if (!show) { bar.innerHTML = ""; bar.dataset.sig = ""; return; }
+  bar.classList.toggle("bmAutoHide", !!p.bmAutoHide);
+  bar.classList.toggle("bmIconsOnly", !!p.bmIconsOnly);
+  bar.classList.toggle("bmHideExtras", !!p.bmHideExtras);
+  bar.classList.toggle("bmAlignCenter", p.bmAlign === "center");
+  bar.classList.toggle("bmAlignRight", p.bmAlign === "right");
+  bar.style.setProperty("--bm-max-w", (p.bmMaxWidth || 160) + "px");
   const bms = s.bookmarks || [];
-  const sig = bms.map((b) => b.url + "|" + (b.title || "") + "|" + (b.folder || "") + "|" + (b.favicon ? 1 : 0)).join(";;") + "::" + activeBmFolder;
+  const sig = bms.map((b) => b.url + "|" + (b.title || "") + "|" + (b.folder || "") + "|" + (b.favicon ? 1 : 0)).join(";;") + "::" + activeBmFolder + "::" + !!p.bmOpenNewTab + "::" + !!p.bmIconsOnly + "::" + !!p.bmHideExtras;
   if (bar.dataset.sig === sig) return;
   bar.dataset.sig = sig;
   const folders = [...new Set(bms.map((b) => b.folder || "").filter(Boolean))].sort();
   const visible = bms.filter((b) => !activeBmFolder || (b.folder || "") === activeBmFolder);
+  const bmAct = p.bmOpenNewTab ? "openUrlNewTab" : "go";
   bar.innerHTML =
     '<div class="bmScroll">' +
-    (folders.length
+    (folders.length && !p.bmHideExtras
       ? '<button type="button" class="bmChip bmFolderChip' + (!activeBmFolder ? " on" : "") + '" data-act="bmFolder" data-val="">' + (icons.folder || "") + '<span>Все</span></button>' +
         folders.map((f) => '<button type="button" class="bmChip bmFolderChip' + (activeBmFolder === f ? " on" : "") + '" data-act="bmFolder" data-val="' + esc(f) + '">' + (icons.folder || "") + '<span class="cut">' + esc(f) + '</span></button>').join("") +
         '<span class="bmSep"></span>'
       : '') +
-    visible.slice(0, 40).map((b) =>
-      '<button type="button" class="bmChip" draggable="true" data-bm-url="' + esc(b.url) + '" data-act="go" data-val="' + esc(b.url) + '" title="' + esc((b.title || b.url) + "\n" + b.url + "\nПКМ — меню") + '">' +
-      (typeof renderSiteLogo === "function" ? renderSiteLogo(b, "bmFav") : icons.globe) +
-      '<span class="cut">' + esc(b.title || b.url) + '</span></button>'
-    ).join("") +
+    (visible.length
+      ? visible.slice(0, 40).map((b) =>
+          '<button type="button" class="bmChip" draggable="true" data-bm-url="' + esc(b.url) + '" data-act="' + bmAct + '" data-val="' + esc(b.url) + '" title="' + esc((b.title || b.url) + "\n" + b.url + "\nПКМ — меню") + '">' +
+          (typeof renderSiteLogo === "function" ? renderSiteLogo(b, "bmFav") : icons.globe) +
+          (p.bmIconsOnly ? '' : '<span class="cut">' + esc(b.title || b.url) + '</span>') + '</button>'
+        ).join("")
+      : '<span class="bmEmptyHint">Нажмите + чтобы добавить закладку</span>') +
     '</div>' +
-    '<button type="button" class="bmAddBtn" data-act="quickAddBookmark" title="Добавить закладку" aria-label="Добавить закладку">' + (icons.plus || "+") + '</button>';
+    (p.bmHideExtras ? '' : '<button type="button" class="bmAddBtn" data-act="quickAddBookmark" title="Добавить закладку" aria-label="Добавить закладку">' + (icons.plus || "+") + '</button>');
 }
 function openEditBookmarkModal(url) {
   const bm = (s?.bookmarks || []).find((x) => x.url === url);
@@ -422,6 +431,16 @@ function render(next, force = false) {
   for (const id of hiddenMedia)
     if (!s.media?.some((m) => m.tabId === id)) hiddenMedia.delete(id);
   p = s.prefs;
+  if (!splashHandled) {
+    splashHandled = true;
+    if (p.launchSplash && launch) {
+      launch.hidden = false;
+      launchVideo?.play().catch(finishLaunch);
+      setTimeout(finishLaunch, 2400);
+    } else {
+      finishLaunch();
+    }
+  }
   t = s.tabs.find((x) => x.id === s.activeId);
   const design = currentDesignProfile(p), side = sideDesignProfile(p);
   const profileStyle = $("designProfileStyle");
@@ -479,6 +498,11 @@ function render(next, force = false) {
     p.highContrast ? "highContrast" : "",
     String(s.material || "").startsWith("Acrylic") ? "acrylic" : "",
     t.private ? "stealth" : "",
+    p.tabStyle === "floating" ? "tabStyle-floating" : "",
+    p.tabCompact ? "tabCompact" : "",
+    !side && p.tabPosition === "bottom" && p.designProfile === "void" ? "tabPosBottom" : "",
+    p.hideTabSearch ? "hideTabSearch" : "",
+    p.hideTabSeparators ? "hideTabSeparators" : "",
   ].filter(Boolean).join(" ");
   let css = {
     "--tint": p.tint,
@@ -486,6 +510,7 @@ function render(next, force = false) {
     "--side": (p.designProfile === "zen" ? (p.collapsed ? 0 : Math.min(p.width, 188)) : (mini ? 56 : p.width)) + "px",
     "--density": p.density + "px",
     "--r": p.radius + "px",
+    "--tab-radius": (p.tabRadius ?? 8) + "px",
     "--accent": p.accent,
     "--alpha": p.alpha + "%",
     "--fs": p.font + "px",
@@ -588,6 +613,7 @@ function render(next, force = false) {
         (mini
           ? btn("collapse", "panel-left-open", "Развернуть")
           : miniPlayer() + '<div class="railExtStrip" id="railExtStrip"></div><div class="railFoot">' +
+            btn("aiToggleDrawer", "sparkles", "VOID AI (Ctrl+Shift+I)") +
             btn("panel", "audio-lines", "Media Center", "", "media") +
             btn("panel", "history", "История", "", "history") +
             btn("panel", "bookmark", "Закладки", "", "bookmarks") +
@@ -830,6 +856,12 @@ function render(next, force = false) {
     if ($("gradCanvas") && typeof initGradientEditor === "function") initGradientEditor();
     if ($("settingsImportList")) loadBrowserImporter($("settingsImportList"));
     if ($("importPanelList")) loadBrowserImporter($("importPanelList"));
+    if (s.panel === "ai" && !window._aiLoadedOnce && typeof refreshAiStatus === "function") {
+      window._aiLoadedOnce = true;
+      refreshAiStatus().then(() => { if (s.panel === "ai") render(s, true); });
+    } else if (s.panel !== "ai") {
+      window._aiLoadedOnce = false;
+    }
     if ($("filter") || $("find")) ($("filter") || $("find")).focus();
     if ($("reader"))
       $("reader").textContent = article?.text || "Текст статьи не найден";
@@ -949,9 +981,60 @@ function panels() {
     profile: "Профиль",
     keys: tr("keys"),
     commands: "Команды",
+    ai: "VOID AI",
+    webtools: "Веб-инструменты и Super Drag",
+    sync: "Синхронизация и резервные копии",
   }[s.panel] || "VOID";
   let body = "";
   switch (s.panel) {
+    case "ai":
+      body = typeof renderAiSettingsPanel === "function" ? renderAiSettingsPanel() : "<p>VOID AI недоступен</p>";
+      break;
+    case "webtools":
+      body =
+        '<h3>Удобство веб-страниц</h3>' +
+        field("autoCopySelection", "Автокопирование выделенного текста (кроме паролей)") +
+        field("middleClickPaste", "Вставка текста средней кнопкой мыши") +
+        field("altClickSaveImage", "Сохранение изображения по Alt + клик") +
+        field("videoToolbar", "Плавающая панель HTML5-видео (PiP, скорость, полный экран, сохранение прямых видео)") +
+        '<h3>Тёмная тема сайтов и защита зрения</h3>' +
+        field("siteDarkMode", "Встроенная тёмная тема сайтов") +
+        field("siteDarkIntensity", "Интенсивность затемнения, %", [20, 100]) +
+        field("siteDarkExclude", "Исключения (домены через запятую)") +
+        field("eyeCareMode", "Режим защиты зрения (тёплый фильтр)") +
+        field("eyeCareStrength", "Сила тёплого фильтра, %", [5, 70]) +
+        '<h3>Суперперетаскивание (Super Drag & Drop)</h3>' +
+        '<p class="muted">Не жесты мышью: срабатывает при перетаскивании ссылки, выделенного текста или изображения внутри страницы.</p>' +
+        field("superDrag", "Включить Super Drag & Drop") +
+        field("superDragLinkDir", "Направление для ссылки → фоновая вкладка", ["right", "left", "up", "down"]) +
+        field("superDragTextDir", "Направление для текста → поиск", ["left", "right", "up", "down"]) +
+        field("superDragImgAction", "Действие для изображения", ["open", "save", "copy"]) +
+        '<h3>Пользовательские CSS-стили</h3>' +
+        '<div class="flex"><input id="usHost" placeholder="example.com или *"><input id="usCss" placeholder="body { font-size: 16px; }"><button type="button" class="btn" data-act="addUserStyle">Добавить CSS</button></div>' +
+        ((s.userStyles || []).map((st) => '<div class="row"><code class="grow cut">' + esc(st.host) + ' · ' + esc(st.css.slice(0, 60)) + '</code>' + action("toggleUserStyle", st.enabled !== false ? "Вкл" : "Выкл", "", st.host) + btn("removeUserStyle", "trash-2", "Удалить", "", st.host) + '</div>').join("") || '<p class="muted">Пользовательских стилей нет.</p>') +
+        '<h3>Пользовательские JS-скрипты (opt-in)</h3>' +
+        field("userScriptsEnabled", "Разрешить выполнение User Scripts в изолированном мире") +
+        '<div class="flex"><input id="ujsHost" placeholder="example.com"><input id="ujsCode" placeholder="console.log(location.hostname)"><button type="button" class="btn" data-act="addUserScript">Добавить JS</button></div>' +
+        ((s.userScripts || []).map((sc) => '<div class="row"><code class="grow cut">' + esc(sc.host) + ' · ' + esc(sc.js.slice(0, 60)) + '</code>' + action("toggleUserScript", sc.enabled ? "Вкл" : "Выкл", "", sc.host) + btn("removeUserScript", "trash-2", "Удалить", "", sc.host) + '</div>').join("") || '<p class="muted">Пользовательских скриптов нет.</p>') +
+        '<div class="actionRow" style="margin-top:10px">' + action("resetCat", "Сбросить раздел Web Tools", "rotate-cw", "webtools") + '</div>';
+      break;
+    case "sync":
+      body =
+        '<div class="adblockHero"><div><strong>Синхронизация профиля (локальные копии)</strong><br><small style="color:var(--muted)">Облачной учётной записи VOID пока нет — ваши данные никуда не отправляются. Используйте JSON-резервные копии, автокопии или импорт из других браузеров.</small></div></div>' +
+        '<div class="actionRow">' +
+        action("backup", "Сохранить настройки без вкладок", "download") +
+        action("backupTabs", "Сохранить полную копию с вкладками", "download", "", "primary") +
+        action("createRollingBackup", "Создать быструю автокопию", "rotate-cw") +
+        action("restore", "Восстановить из JSON", "folder-open") +
+        '</div>' +
+        '<h3>Импорт закладок и истории из браузеров</h3>' +
+        '<div id="importPanelList"></div>' +
+        '<div class="actionRow" style="margin-top:10px">' +
+        action("import", tr("importHtml"), "folder-open") +
+        action("export", tr("exportHtml"), "share") +
+        panel("bookmarks", "Открыть закладки", "bookmark") +
+        '</div>';
+      break;
     case "media":
       body = players();
       break;
@@ -976,13 +1059,29 @@ function panels() {
       break;
     case "tabPrefs":
       body =
+        field("tabStyle", "Стиль вкладок", ["standard", "floating"]) +
+        field("tabRadius", "Скругление вкладок, px", [0, 18]) +
+        field("tabCompact", "Компактный режим вкладок") +
+        field("tabPosition", "Положение полосы вкладок (VOID Classic)", ["top", "bottom"]) +
+        field("hideTabSearch", "Скрыть кнопку поиска вкладок") +
+        field("hideTabSeparators", "Скрыть разделители вкладок") +
         field("verticalTabs", "Вертикальные вкладки (Edge)") +
         field("tabPreview", "Предпросмотр вкладок при наведении") +
-        field("bookmarksBar", "Показывать панель закладок") +
+        '<h3>Управление мышью и памятью</h3>' +
+        field("tabWheelScroll", "Прокрутка вкладок колёсиком мыши") +
+        field("tabRmbWheelScroll", "Прокрутка/переключение при удержании ПКМ + колесо") +
+        field("tabDoubleClickClose", "Закрывать вкладку двойным кликом") +
+        field("tabRightClickClose", "Закрывать вкладку кликом ПКМ") +
+        field("tabHoverSwitch", "Переключать вкладку при наведении курсора") +
+        field("tabAutoSleepMin", "Автовыгрузка неактивных вкладок, мин (0 — выкл)", [0, 120]) +
         field("density", "Высота вкладок", [32, 50]) +
         field("width", "Ширина боковой панели", [170, 340]) +
         field("sidebarSide", "Сторона панели", ["left", "right"]) +
-        panel("tabs", "Управление открытыми вкладками", "layers");
+        '<div class="actionRow">' +
+        panel("tabs", "Управление открытыми вкладками", "layers") +
+        action("autoSleepNow", "Выгрузить фоновые вкладки", "clock-3") +
+        action("resetCat", "Сбросить раздел", "rotate-cw", "tabs") +
+        '</div>';
       break;
     case "startup":
       body =
@@ -1109,13 +1208,18 @@ function panels() {
         tabs: "Поиск по вкладкам",
         studio: "VOID Studio",
         next: "Следующая вкладка",
+        ai: "Открыть VOID AI",
+        screenshot: "Скриншот страницы",
+        bossKey: "Boss Key (скрыть окна и звук)",
+        spacePrev: "Предыдущее пространство",
+        spaceNext: "Следующее пространство",
       };
       body =
         field("smooth", "Плавное колесо") +
         field("scrollMs", "Длительность, мс", [50, 450]) +
         field("scrollPower", "Интенсивность, %", [40, 180]) +
-        field("gestures", "ПКМ влево и вправо на панелях — назад и вперёд") +
-        '<p>Выберите поле и нажмите Ctrl с буквой, цифрой, запятой или Tab. Можно добавить Shift.</p><div id="keyError" role="status"></div>' +
+        field("gestures", "ПКМ влево/вправо на панелях — назад/вперёд") +
+        '<p>Выберите поле и нажмите Ctrl/Alt/Shift с буквой, цифрой, стрелкой, запятой, Tab или F1–F12.</p><div id="keyError" role="status"></div>' +
         Object.entries(labels)
           .map(
             ([id, label]) =>
@@ -1124,14 +1228,14 @@ function panels() {
               '</span><input readonly data-bind="' +
               id +
               '" value="' +
-              p.keys[id]
-                .replace("Key", "")
-                .replace("Digit", "")
-                .replace("Comma", ",") +
+              esc((p.keys[id] || "")
+                .replaceAll("Key", "")
+                .replaceAll("Digit", "")
+                .replace("Comma", ",")) +
               '"></label>',
           )
           .join("") +
-        action("resetKeys", "По умолчанию");
+        '<div class="actionRow">' + action("resetKeys", "По умолчанию") + action("applyBossKey", "Проверить Boss Key") + '</div>';
       break;
     }
     case "studio": {
@@ -1230,20 +1334,52 @@ function panels() {
       break;
     case "advanced":
       body =
-        action("reset", "Сбросить параметры") +
+        '<div class="actionRow" style="margin-bottom:10px">' +
+        panel("keys", "Горячие клавиши и Boss Key", "keyboard") +
+        panel("search", "Поиск", "search") +
+        panel("startup", "Запуск", "app-window") +
+        panel("language", "Язык", "languages") +
+        panel("accessibility", "Доступность", "accessibility") +
+        panel("mediaPrefs", "Медиаплеер", "audio-lines") +
+        '</div>' +
+        field("launchSplash", "Показывать стартовое видео (может добавить ~2.4 с к запуску)") +
+        '<h3>Шрифты и DirectWrite</h3>' +
+        '<div class="adblockHero"><div><strong>DirectWrite (Chromium 156)</strong><br><small style="color:var(--muted)">В Chromium 156 отрисовка шрифтов DirectWrite жёстко встроена (GDI/<code>--disable-direct-write</code> удалены апстримом Chromium). Поэтому фиктивного переключателя здесь нет — используйте масштаб шрифта или реальные флаги ниже.</small></div></div>' +
+        '<h3>Пользовательские Chromium Flags и параметры запуска</h3>' +
+        '<small style="color:var(--muted);display:block;margin-bottom:6px">Применяются после перезапуска браузера. Опасные флаги (<code>--no-sandbox</code>, <code>--disable-web-security</code> и т. п.) автоматически игнорируются.</small>' +
+        field("chromiumFlags", "Chromium Flags (например: --disable-lcd-text)") +
+        field("launchArgs", "Доп. параметры запуска (например: --disable-gpu-vsync)") +
+        '<h3>Сброс отдельных категорий</h3>' +
+        '<div class="actionRow">' +
+        action("resetCat", "Внешний вид", "rotate-cw", "appearance") +
+        action("resetCat", "Вкладки", "rotate-cw", "tabs") +
+        action("resetCat", "Закладки", "rotate-cw", "bookmarks") +
+        action("resetCat", "Web Tools", "rotate-cw", "webtools") +
+        action("resetCat", "Загрузки", "rotate-cw", "downloads") +
+        action("resetCat", "Приватность", "rotate-cw", "privacy") +
+        action("resetCat", "VOID AI", "rotate-cw", "ai") +
+        '</div>' +
+        '<h3>Резервные копии и полный сброс</h3>' +
+        '<div class="actionRow">' +
         action("backup", "Сохранить без вкладок") +
         action("backupTabs", "Сохранить с вкладками") +
+        action("createRollingBackup", "Автокопия (до 5)") +
         action("restore", "Восстановить") +
-        "";
+        action("reset", "Сбросить все параметры") +
+        '</div>';
       break;
     case "privacy":
       body =
+        '<div class="actionRow" style="margin-bottom:10px">' +
+        panel("adblock", "Блокировка рекламы (253K+ правил)", "shield") +
+        panel("security", "Безопасность и HTTPS", "lock-keyhole") +
+        '</div>' +
         '<div id="siteInfo"></div>' +
         field("tracking", "Блокировать известные домены трекеров") +
         field("cookies", "Разрешить HTTP cookies") +
         "<p>За этот запуск заблокировано запросов в обычных вкладках — " +
         s.blocked +
-        "</p><h3>Разрешения до выхода</h3>" +
+        "</p><h3>Разрешения до выхода (камера/микрофон раздельно)</h3>" +
         (s.allowed
           .map((x) => action("revoke", "Отозвать · " + x, "", x))
           .join("") || "Нет разрешений") +
@@ -1314,41 +1450,41 @@ function panels() {
           )
           .join("");
       break;
-    case "downloads":
+    case "downloads": {
+      const q = (dlSearchQuery || "").toLowerCase();
+      const dlRows = (s.downloads || []).filter((d) => !q || (d.name + " " + (d.url || "")).toLowerCase().includes(q));
       body =
+        '<div class="actionRow">' +
         action("folder", s.folder || "Папка загрузок", "folder") +
-        s.downloads
-          .map((d) => {
-            let a = (op, l) => action("dl", l, "", d.id + " " + op);
-            return (
-              '<div class="row"><span class="cut">' +
-              esc(d.name) +
-              "<br><small>" +
-              esc(
-                {
-                  completed: "Завершено",
-                  cancelled: "Отменено",
-                  interrupted: "Прервано",
-                }[d.status] || d.status,
-              ) +
-              " · " +
-              d.bytes +
-              " / " +
-              (d.total > 0 ? d.total : "?") +
-              " Б " +
-              (d.speed && !d.path ? Math.round(d.speed / 1024) + " КБ/с" : "") +
-              "</small></span>" +
-              (d.path
-                ? a("show", "Папка")
-                : ["cancelled", "interrupted"].includes(d.status)
-                  ? a("retry", "Повторить")
-                  : a("pause", d.paused ? "Продолжить" : "Пауза")) +
-              a("remove", "Удалить") +
-              "</div>"
-            );
-          })
-          .join("");
+        action("pickExtDm", p.dlExternalPath ? "Внешний DM: выбран" : "Выбрать внешний DM", "external-link") +
+        action("testDlSound", "Тест звука", "volume-2") +
+        '</div>' +
+        '<div class="flex" style="margin:8px 0"><input id="dlUrlInput" placeholder="Параллельное скачивание прямой HTTPS ссылки…"><button type="button" class="primary" data-act="dlParallelStart">Скачать (' + (p.dlParallel || 4) + ' пот.)</button>' +
+        (p.dlExternalPath ? '<button type="button" class="btn" data-act="dlExternalStart">Во внешнем DM</button>' : '') + '</div>' +
+        '<input type="search" id="dlSearchInput" placeholder="Поиск по загрузкам…" value="' + esc(dlSearchQuery || "") + '" style="margin-bottom:8px">' +
+        '<div class="dlList">' +
+        (dlRows.map((d) => {
+          let a = (op, l) => action("dl", l, "", d.id + " " + op);
+          const pct = d.total > 0 ? Math.min(100, Math.round((d.bytes / d.total) * 100)) : (d.status === "completed" ? 100 : 0);
+          return (
+            '<div class="dlRow"><div class="grow" style="min-width:0"><strong class="cut">' + esc(d.name) + '</strong>' +
+            '<small>' + esc({ completed: "Завершено", cancelled: "Отменено", interrupted: "Прервано" }[d.status] || d.status) +
+            ' · ' + d.bytes + ' / ' + (d.total > 0 ? d.total : '?') + ' Б ' +
+            (d.speed && !d.path ? '· ' + Math.round(d.speed / 1024) + ' КБ/с' : '') + '</small>' +
+            '<div class="dlBar"><i style="width:' + pct + '%"></i></div></div>' +
+            (d.path ? a("show", "Папка") : ["cancelled", "interrupted"].includes(d.status) ? a("retry", "Повторить") : a("pause", d.paused ? "Продолжить" : "Пауза")) +
+            a("remove", "Удалить") + '</div>'
+          );
+        }).join("") || '<p class="muted">Загрузок нет.</p>') +
+        '</div>' +
+        '<h3>Настройки менеджера загрузок</h3>' +
+        field("askDownloadLocation", "Спрашивать место сохранения") +
+        field("dlAutoRename", "Автопереименование дубликатов (файл (1).ext)") +
+        field("dlParallel", "Параллельных соединений (Range), 1–8", [1, 8]) +
+        field("dlSound", "Звуковое уведомление", ["none", "chime", "ping", "soft", "crystal"]) +
+        field("dlExternalPath", "Путь к внешнему менеджеру загрузок (.exe)");
       break;
+    }
     case "history":
       body = action("clearHistory", "Очистить") + rows(s.history);
       break;
@@ -1356,6 +1492,16 @@ function panels() {
       const folders = [...new Set((s.bookmarks || []).map((b) => b.folder || "").filter(Boolean))].sort();
       const shown = (s.bookmarks || []).filter((b) => !activeBmFolder || (b.folder || "") === activeBmFolder);
       body =
+        '<h3>Панель и боковое меню закладок</h3>' +
+        field("bookmarksBar", "Показывать панель закладок") +
+        field("bmAutoHide", "Автоскрытие панели закладок (появляется при наведении)") +
+        field("bmAlign", "Выравнивание", ["left", "center", "right"]) +
+        field("bmIconsOnly", "Только значки сайтов") +
+        field("bmMaxWidth", "Макс. ширина закладки, px", [60, 280]) +
+        field("bmHideExtras", "Скрыть лишние элементы (папки и «+»)") +
+        field("bmHoverExpand", "Автораскрытие папок при наведении") +
+        field("bmOpenNewTab", "Открывать закладки в новой вкладке") +
+        field("bmEdgeSidebar", "Боковое меню закладок у левого края страницы") +
         '<div class="addBookmarkBox">' +
         '<h3>' + tr("addBookmark") + '</h3>' +
         '<div class="flex"><input id="bmTitle" placeholder="' + tr("bookmarkTitle") + '" aria-label="Название"><input id="bmUrl" placeholder="' + tr("bookmarkUrl") + '" aria-label="Ссылка"><input id="bmFolderInput" placeholder="Папка (необязательно)" aria-label="Папка" value="' + esc(activeBmFolder) + '"><button type="button" class="primary" data-act="addBookmarkForm">' + tr("add") + '</button></div>' +
@@ -1405,7 +1551,7 @@ function panels() {
       body = '<img src="' + esc(qr) + '">';
       break;
   }
-  if (sections.some((x) => x[0] === s.panel) || s.panel === "amo")
+  if (sections.some((x) => x[0] === s.panel) || ["amo", "adblock", "security", "keys", "search", "startup", "language", "accessibility", "mediaPrefs", "settings", "import"].includes(s.panel))
     return control(title, body);
   return (
     '<div class="wrap"><div class="flex"><h2 class="grow">' +
@@ -1423,6 +1569,63 @@ document.onclick = async (e) => {
   if (!b) return;
   let { act: a, val: v } = b.dataset;
   if (a === "metrics") return updateMetrics();
+  if (a === "aiToggleDrawer") { if (typeof toggleAiDrawer === "function") toggleAiDrawer(); return; }
+  if (a === "aiOpenSettings") { if (typeof toggleAiDrawer === "function") toggleAiDrawer(false); cmd("panel", "ai"); return; }
+  if (a === "aiCloseDrawer") { if (typeof toggleAiDrawer === "function") toggleAiDrawer(false); return; }
+  if (a === "aiQuick") { if (typeof sendAiPrompt === "function") sendAiPrompt(v); return; }
+  if (a === "aiStopRun") { await cmd("aiStop"); if (typeof refreshAiStatus === "function") { await refreshAiStatus(); renderAiDrawer(); } return; }
+  if (a === "aiClearHist") { await cmd("aiClear"); if (typeof refreshAiStatus === "function") { await refreshAiStatus(); renderAiDrawer(); } if (s.panel === "ai") render(s, true); return; }
+  if (a === "aiSaveKey") {
+    const inp = $("aiKeyInput");
+    if (!inp?.value?.trim()) return;
+    await cmd("aiSetKey", { provider: p.aiProvider || "openai", key: inp.value.trim() });
+    inp.value = "";
+    await refreshAiStatus();
+    render(s, true);
+    return;
+  }
+  if (a === "aiDelKey") { await cmd("aiSetKey", { provider: p.aiProvider || "openai", key: "" }); await refreshAiStatus(); render(s, true); return; }
+  if (a === "aiSaveYtKey") {
+    const inp = $("aiYtKeyInput");
+    if (!inp?.value?.trim()) return;
+    await cmd("aiSetYtKey", { key: inp.value.trim() });
+    inp.value = "";
+    await refreshAiStatus();
+    render(s, true);
+    return;
+  }
+  if (a === "aiDelYtKey") { await cmd("aiSetYtKey", { key: "" }); await refreshAiStatus(); render(s, true); return; }
+  if (a === "aiTestConn") {
+    const out = $("aiTestResult");
+    if (out) out.textContent = "Проверка соединения…";
+    const r = await cmd("aiTest");
+    if (out) out.textContent = r?.ok ? `✓ Подключено (${r.provider} · ${r.model}): ${r.reply}` : `✕ Ошибка: ${r?.error || "нет ответа"}`;
+    return;
+  }
+  if (a === "resetCat") { await cmd("resetCategory", v); render(await cmd("state"), true); return; }
+  if (a === "applyPreset") { await cmd("applyPreset", v); render(await cmd("state"), true); return; }
+  if (a === "createRollingBackup") { const r = await cmd("createRollingBackup"); alert(r?.ok ? `Создана автокопия (${r.count}/5): ${r.path}` : (r?.error || "Ошибка")); return; }
+  if (a === "autoSleepNow") { const r = await cmd("autoSleepNow"); alert(`Выгружено неактивных вкладок: ${r?.slept || 0}`); render(await cmd("state"), true); return; }
+  if (a === "applyBossKey") { await cmd("applyBossKey"); return; }
+  if (a === "pickExtDm") { await cmd("pickExe"); render(await cmd("state"), true); return; }
+  if (a === "testDlSound") { if (typeof playDownloadSound === "function") playDownloadSound(p.dlSound && p.dlSound !== "none" ? p.dlSound : "chime"); return; }
+  if (a === "dlParallelStart") { const u = $("dlUrlInput")?.value?.trim(); if (u) { await cmd("dlParallel", { url: u }); $("dlUrlInput").value = ""; } return; }
+  if (a === "dlExternalStart") { const u = $("dlUrlInput")?.value?.trim(); if (u) { const r = await cmd("dlExternal", u); if (!r?.ok) alert(r?.error || "Не удалось запустить менеджер"); } return; }
+  if (a === "addUserStyle") {
+    const h = $("usHost")?.value?.trim(), c = $("usCss")?.value?.trim();
+    if (h && c) { await cmd("addUserStyle", { host: h, css: c }); render(await cmd("state"), true); }
+    return;
+  }
+  if (a === "toggleUserStyle") { await cmd("toggleUserStyle", v); render(await cmd("state"), true); return; }
+  if (a === "removeUserStyle") { await cmd("removeUserStyle", v); render(await cmd("state"), true); return; }
+  if (a === "addUserScript") {
+    const h = $("ujsHost")?.value?.trim(), j = $("ujsCode")?.value?.trim();
+    if (h && j) { await cmd("addUserScript", { host: h, js: j }); render(await cmd("state"), true); }
+    return;
+  }
+  if (a === "toggleUserScript") { await cmd("toggleUserScript", v); render(await cmd("state"), true); return; }
+  if (a === "removeUserScript") { await cmd("removeUserScript", v); render(await cmd("state"), true); return; }
+  if (a === "openUrlNewTab") { await cmd("openUrlNewTab", v); return; }
   if (a === "toggleGroup") {
     if (collapsedGroups.has(v)) collapsedGroups.delete(v);
     else collapsedGroups.add(v);
@@ -1773,15 +1976,14 @@ document.onkeydown = (e) => {
   const id = e.target.dataset.bind;
   if (
     !id ||
-    !e.ctrlKey ||
-    e.altKey ||
     e.metaKey ||
-    !/^(Key[A-Z]|Digit[0-9]|Comma|Tab)$/.test(e.code)
+    !/^(Key[A-Z]|Digit[0-9]|Comma|Tab|ArrowLeft|ArrowRight|ArrowUp|ArrowDown|F(?:[1-9]|1[0-2]))$/.test(e.code) ||
+    (!e.ctrlKey && !e.altKey && !/^F(?:[1-9]|1[0-2])$/.test(e.code))
   )
     return;
   e.preventDefault();
-  let key = "Ctrl+" + (e.shiftKey ? "Shift+" : "") + e.code;
-  if (Object.values(p.keys).includes(key)) {
+  let key = (e.ctrlKey ? "Ctrl+" : "") + (e.altKey ? "Alt+" : "") + (e.shiftKey ? "Shift+" : "") + e.code;
+  if (Object.entries(p.keys).some(([k, v]) => k !== id && v === key)) {
     $("keyError").textContent = "Сочетание уже используется";
     return;
   }
@@ -1822,6 +2024,12 @@ document.onchange = (e) => {
 document.onsubmit = (e) => {
   e.preventDefault();
   let i = e.target.querySelector("input");
+  if (e.target.id === "aiForm") {
+    const q = i?.value || "";
+    if (i) i.value = "";
+    if (typeof sendAiPrompt === "function") sendAiPrompt(q);
+    return;
+  }
   if (e.target.id === "amoForm") return amo(i.value);
   if (i.id === "address") closeSuggest();
   i.blur();
@@ -1874,6 +2082,12 @@ document.oninput = (e) => {
     query = e.target.value;
     filterTiles();
   }
+  if (e.target.id === "dlSearchInput") {
+    dlSearchQuery = e.target.value;
+    render(s, true);
+    const inp = $("dlSearchInput");
+    if (inp) { inp.focus(); inp.setSelectionRange(dlSearchQuery.length, dlSearchQuery.length); }
+  }
   if (e.target.id === "filter")
     for (let x of document.querySelectorAll("[data-text]"))
       x.hidden = !x.dataset.text
@@ -1906,9 +2120,31 @@ document.oncontextmenu = (e) => {
   }
   if (tab(e)) {
     e.preventDefault();
+    if (p?.tabRightClickClose) { cmd("close", tab(e)); return; }
     cmd("context", { id: tab(e), x: e.clientX, y: e.clientY });
   }
 };
+document.addEventListener("dblclick", (e) => {
+  if (!p?.tabDoubleClickClose) return;
+  const tid = tab(e);
+  if (tid) cmd("close", tid);
+});
+let tabHoverTimer = null;
+document.addEventListener("mouseover", (e) => {
+  if (!p?.tabHoverSwitch) return;
+  const el = e.target.closest("[data-tab]");
+  if (!el) return;
+  const tid = Number(el.dataset.tab);
+  if (!tid || tid === t?.id) return;
+  clearTimeout(tabHoverTimer);
+  tabHoverTimer = setTimeout(() => { if (el.matches(":hover")) cmd("select", tid); }, 220);
+});
+document.addEventListener("mouseout", (e) => {
+  if (e.target.closest("[data-tab]")) clearTimeout(tabHoverTimer);
+});
+let rmbHeld = false;
+document.addEventListener("mousedown", (e) => { if (e.button === 2) rmbHeld = true; });
+document.addEventListener("mouseup", (e) => { if (e.button === 2) rmbHeld = false; });
 let dragDropped = false;
 document.ondragstart = (e) => {
   const bmEl = e.target.closest("[data-bm-url]");
@@ -1955,11 +2191,34 @@ document.ondragend = (e) => {
 };
 document.addEventListener("wheel", (e) => {
   const stripTabs = e.target.closest("#strip .tabs");
-  if (stripTabs && Math.abs(e.deltaY) > 0) {
+  if (rmbHeld && p?.tabRmbWheelScroll && (stripTabs || e.target.closest("#strip, #rail"))) {
+    e.preventDefault();
+    const list = (s?.tabs || []).filter((x) => x.space === s.space);
+    if (list.length > 1) {
+      const idx = list.findIndex((x) => x.id === t?.id);
+      const nextIdx = (idx + (e.deltaY > 0 ? 1 : -1) + list.length) % list.length;
+      cmd("select", list[nextIdx].id);
+    }
+    return;
+  }
+  if (stripTabs && p?.tabWheelScroll !== false && Math.abs(e.deltaY) > 0) {
     e.preventDefault();
     stripTabs.scrollLeft += e.deltaY;
   }
 }, { passive: false });
+window.void.onUiAction?.((payload) => {
+  if (!payload) return;
+  if (payload.op === "editBm") openEditBookmarkModal(payload.value);
+  if (payload.op === "extManage") { detail = payload.value || ""; render(s, true); }
+});
+window.void.onPlaySound?.((kind) => {
+  if (typeof playDownloadSound === "function") playDownloadSound(kind);
+});
+window.void.onAiLog?.((entry) => {
+  if (typeof aiState !== "undefined" && entry) {
+    aiState.actionLog = [...(aiState.actionLog || []), entry].slice(-40);
+  }
+});
 window.void.onFocus(() => {
   $("address")?.focus();
   $("address")?.select();
@@ -1982,6 +2241,13 @@ function isInsideZenBar(el, clientX) {
   return false;
 }
 document.addEventListener("mousemove", (e) => {
+  if (p?.bmEdgeSidebar && !sideDesignProfile(p)) {
+    const inside = e.clientX <= 8 || e.target?.closest?.("#bmEdgeDrawer");
+    if (inside) { clearTimeout(bmEdgeTimer); renderBmEdgeDrawer(true); }
+    else if (!$("bmEdgeDrawer")?.hidden && !bmEdgeTimer) {
+      bmEdgeTimer = setTimeout(() => { bmEdgeTimer = null; renderBmEdgeDrawer(false); }, 320);
+    }
+  }
   if (p?.designProfile !== "zen" || !p?.collapsed) return;
   if (isInsideZenBar(e.target, e.clientX)) {
     clearTimeout(zenHideTimer);

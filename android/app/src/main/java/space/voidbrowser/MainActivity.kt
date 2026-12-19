@@ -1,6 +1,7 @@
 package space.voidbrowser
 
 import android.app.AlertDialog
+import android.app.PictureInPictureParams
 import android.content.*
 import android.content.res.Configuration
 import android.graphics.Color
@@ -8,6 +9,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
 import android.text.InputType
+import android.util.Rational
 import android.view.*
 import android.view.inputmethod.*
 import android.widget.*
@@ -31,6 +33,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var backButton: Button
     private lateinit var nextButton: Button
     private lateinit var status: TextView
+    private lateinit var bottomBar: LinearLayout
+    private var darkMode = true
     private var chooseFile: ((Uri?)->Unit)?=null
     private val picker=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->
         val result=chooseFile
@@ -219,11 +223,13 @@ class MainActivity : ComponentActivity() {
     private fun mobileSettings(){
         val actions=linkedMapOf<String,()->Unit>(
             "Поисковая система" to {choices("Поиск",engines.keys.toList()){prefs.edit().putString("engine",engines.keys.elementAt(it)).apply()}},
+            "Тема (Система / Тёмная / Светлая)" to {choices("Тема",listOf("Система","Тёмная","Светлая")){prefs.edit().putInt("themeMode",it).apply();recreate()}},
             "Сменить обои" to {choices("Обои",listOf("Альмзе · Isiwal","Хунань · chensiyuan","Утро · Kuhnmi")){prefs.edit().putInt("wall",listOf(0,1,6)[it]).apply();drawHome()}},
             "Показать или скрыть часы" to {prefs.edit().putBoolean("clock",!prefs.getBoolean("clock",true)).apply();drawHome()},
             "Приватность и данные" to {privacy()},
             "Очистить историю" to {save("history",emptyList());drawHome()},
             "Расширения Mozilla" to {addons()},
+            "Картинка в картинке (PiP)" to {enterPip()},
             "Лицензии фотографий" to {AlertDialog.Builder(this).setMessage(assets.open("LICENSES.md").bufferedReader().use{it.readText()}).setPositiveButton("Закрыть",null).show()}
         )
         val box=row(true).apply{setPadding(dp(16),dp(8),dp(16),dp(12))}
@@ -276,6 +282,7 @@ class MainActivity : ComponentActivity() {
             "Закладки" to {library("marks")},
             "История" to {library("history")},
             "Загрузки" to {startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS))},
+            "Картинка в картинке (PiP)" to {enterPip()},
             "Поисковик" to {choices("Поиск",engines.keys.toList()){prefs.edit().putString("engine",engines.keys.elementAt(it)).apply()}},
             "Приватность" to {privacy()},
             "Очистить историю" to {save("history",emptyList());toast("История очищена")}
@@ -340,6 +347,26 @@ class MainActivity : ComponentActivity() {
                     {toast("Данные сайтов очищены")},{toast("Ошибка очистки")})
             }.show()
     }
+    private fun enterPip(){
+        try{
+            val params=PictureInPictureParams.Builder().setAspectRatio(Rational(16,9)).build()
+            enterPictureInPictureMode(params)
+        }catch(e:Exception){toast("PiP недоступен на этом устройстве")}
+    }
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode:Boolean,newConfig:Configuration){
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode,newConfig)
+        val hide=if(isInPictureInPictureMode)View.GONE else View.VISIBLE
+        if(::address.isInitialized)address.visibility=hide
+        if(::bottomBar.isInitialized)bottomBar.visibility=hide
+        if(::status.isInitialized&&isInPictureInPictureMode)status.visibility=View.GONE
+    }
+    override fun onTrimMemory(level:Int){
+        super.onTrimMemory(level)
+        if(level>=ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW){
+            savedShots.entries.removeIf{it.key!==active}
+            if(::active.isInitialized)tabs.filter{it!==active&&it.session.isOpen}.forEach{it.session.setActive(false)}
+        }
+    }
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
         actionBar?.hide()
@@ -347,7 +374,9 @@ class MainActivity : ComponentActivity() {
         configureExtensions()
         val root=row(true)
         root.isFocusableInTouchMode=true
-        val dark=resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        val mode=prefs.getInt("themeMode",0)
+        darkMode=when(mode){1->true;2->false;else->(resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES}
+        val dark=darkMode
         window.insetsController?.setSystemBarsAppearance(
             if(dark) 0 else WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS,
             WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS)
@@ -377,8 +406,11 @@ class MainActivity : ComponentActivity() {
         count=button("1"){tabGrid()}
         count.contentDescription="Вкладки"
         val bar=row()
+        bottomBar=bar
         listOf(backButton,nextButton,button("Поиск"){focusAddress()},count,button("⋮"){menu()}).forEach{bar.addView(it,LinearLayout.LayoutParams(0,dp(52),1f))}
-        root.addView(bar,-1,dp(54))
+        val tablet=resources.configuration.screenWidthDp>=600
+        val barLp=LinearLayout.LayoutParams(if(tablet)dp(560) else -1,dp(54)).apply{gravity=Gravity.CENTER_HORIZONTAL}
+        root.addView(bar,barLp)
         setContentView(root)
         root.requestFocus()
         val labels=list("groups")

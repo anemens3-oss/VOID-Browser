@@ -105,32 +105,57 @@ function players() {
 }
 
 const sections = [
-  ["settings", "Основные", "house", "general запуск start"],
-  ["studio", "Внешний вид", "palette", "appearance blur glass zen classic обои шрифт тема режимы"],
-  ["tabPrefs", "Вкладки", "layers", "tabs вертикальные закреплённые группы"],
-  ["startup", "Запуск", "app-window", "startup восстановление стартовая"],
-  ["search", "Поиск", "search", "search подсказки Google DuckDuckGo"],
-  ["privacy", "Конфиденциальность", "shield-check", "privacy cookie камера история"],
-  ["adblock", "Блокировка рекламы", "shield", "adblock реклама трекеры фильтры easylist"],
-  ["security", "Безопасность", "lock-keyhole", "security https popups safe"],
-  ["store", "Расширения", "puzzle", "extensions xpi crx mozilla"],
-  ["downloads", "Загрузки", "download", "downloads файлы папка"],
-  ["language", "Язык", "languages", "language русский english проверка"],
-  ["accessibility", "Доступность", "accessibility", "accessibility контраст масштаб анимации"],
-  ["mediaPrefs", "Медиаплеер", "audio-lines", "media zen player pip звук"],
-  ["keys", "Клавиши и мышь", "keyboard", "mouse wheel scroll жесты прокрутка"],
-  ["perf", "Производительность", "cpu", "performance память ram gpu cpu gx"],
-  ["advanced", "Дополнительно", "settings", "advanced копия импорт экспорт сброс"],
+  ["studio", "Appearance", "palette", "appearance внешний вид blur glass zen classic обои шрифт тема режимы splash"],
+  ["tabPrefs", "Tabs", "layers", "tabs вкладки вертикальные закреплённые группы плавающие скругление компактные прокрутка сон память"],
+  ["bookmarks", "Bookmarks", "bookmark", "bookmarks закладки панель автоскрытие папки выравнивание иконки край"],
+  ["spaces", "Workspace", "folder", "workspace пространства группы работа личное"],
+  ["downloads", "Downloads", "download", "downloads загрузки файлы папка звук дубликаты параллельно менеджер"],
+  ["webtools", "Web Tools", "zap", "web tools инструменты тёмная тема защита зрения видео pip суперперетаскивание drag автокопирование css js"],
+  ["store", "Extensions", "puzzle", "extensions расширения xpi crx mozilla chrome web store mv2 mv3"],
+  ["ai", "VOID AI", "sparkles", "ai ии ассистент openai claude gemini ollama deepseek youtube ключ api"],
+  ["perf", "Performance", "cpu", "performance производительность память ram gpu cpu gx сон вкладок"],
+  ["privacy", "Privacy & Security", "shield-check", "privacy security приватность безопасность adblock реклама трекеры cookie камера микрофон https popups"],
+  ["advanced", "Advanced", "settings", "advanced дополнительно клавиши hotkeys boss key chromium flags directwrite сброс"],
+  ["sync", "Sync", "rotate-cw", "sync синхронизация резервная копия backup restore импорт экспорт html json"],
 ];
+function detectSettingConflicts() {
+  const issues = [];
+  if (typeof p === "undefined" || !p) return issues;
+  const exts = (typeof s !== "undefined" && Array.isArray(s?.extensions)) ? s.extensions : [];
+  if (p.siteDarkMode && exts.some((x) => x.enabled && /darkmode|dark reader/i.test(x.id + " " + x.name))) {
+    issues.push("Встроенная тёмная тема сайтов и расширение Dark Mode включены одновременно — возможна двойная инверсия.");
+  }
+  if (p.glass && p.alpha === 0 && p.highContrast) {
+    issues.push("Высокий контраст включён при нулевой непрозрачности стекла (alpha = 0%).");
+  }
+  if (p.userScriptsEnabled && p.presetProfile === "privacy") {
+    issues.push("User Scripts разрешены при профиле «Privacy» — запускайте только проверенные скрипты.");
+  }
+  if (p.tabRightClickClose && p.gestures) {
+    issues.push("«Закрытие вкладки ПКМ» может конфликтовать с контекстным меню или жестами на панели.");
+  }
+  const keyVals = Object.values(p.keys || {});
+  if (keyVals.length !== new Set(keyVals).size) {
+    issues.push("Обнаружен конфликт горячих клавиш — две команды назначены на одно сочетание.");
+  }
+  return issues;
+}
 function control(title, body) {
   const dp = typeof currentDesignProfile === "function" ? currentDesignProfile(p) : { name: "VOID", brandLogo: "void-mark.png" };
-  const labelMap = {
-    settings: "settings", studio: "appearance", tabPrefs: "tabs", startup: "startup",
-    search: "search", privacy: "privacy", adblock: "adblock", security: "security",
-    store: "extensions", downloads: "downloads", language: "language",
-    accessibility: "accessibility", mediaPrefs: "media", keys: "keys",
-    perf: "perf", advanced: "advanced",
+  const presets = [
+    ["minimal", "Minimal"],
+    ["productivity", "Productivity"],
+    ["privacy", "Privacy"],
+    ["developer", "Developer"],
+    ["custom", "Custom"],
+  ];
+  const conflicts = detectSettingConflicts();
+  const labelRu = {
+    studio: "Внешний вид", tabPrefs: "Вкладки", bookmarks: "Закладки", spaces: "Пространства",
+    downloads: "Загрузки", webtools: "Веб-инструменты", store: "Расширения", ai: "VOID AI",
+    perf: "Производительность", privacy: "Приватность", advanced: "Дополнительно", sync: "Синхронизация",
   };
+  const isEn = typeof p !== "undefined" && p?.language === "en";
   return (
     '<div class="control"><section class="sections">' +
     '<div style="display:flex;align-items:center;gap:8px;padding:4px 10px 10px">' +
@@ -138,16 +163,15 @@ function control(title, body) {
     '<b style="padding:0">' + esc(dp.name) + '</b></div>' +
     '<input type="search" id="settingsSearch" aria-label="Поиск по настройкам" placeholder="' + (typeof tr === "function" ? tr("findSettings") : "Найти настройку") + '">' +
     sections
-      .map(
-        ([key, label, icon, tags]) => {
-          const text = typeof tr === "function" && labelMap[key] ? tr(labelMap[key]) : label;
-          return '<div data-keywords="' +
-            (label + " " + text + " " + tags).toLowerCase() +
-            '">' +
-            action("panel", text, icon, key, s.panel === key ? "on" : "") +
-            "</div>";
-        },
-      )
+      .map(([key, label, icon, tags]) => {
+        const text = isEn ? label : (labelRu[key] || label);
+        const on = s.panel === key || (key === "privacy" && ["adblock", "security"].includes(s.panel)) || (key === "advanced" && ["keys", "language", "accessibility", "search", "startup", "settings"].includes(s.panel)) || (key === "sync" && s.panel === "import");
+        return '<div data-keywords="' +
+          (label + " " + text + " " + tags).toLowerCase() +
+          '">' +
+          action("panel", text, icon, key, on ? "on" : "") +
+          "</div>";
+      })
       .join("") +
     '</section><div class="wrap"><div class="flex"><h2 class="grow">' +
     esc(title) +
@@ -155,6 +179,14 @@ function control(title, body) {
     btn("panel", "ellipsis", "Меню", "", "menu") +
     btn("panel", "x", typeof tr === "function" ? tr("close") : "Закрыть") +
     "</div>" +
+    '<div class="presetStrip" aria-label="Профили конфигурации">' +
+    presets.map(([id, label]) =>
+      '<button type="button" class="presetChip' + ((p.presetProfile || "custom") === id ? " on" : "") + '" data-act="applyPreset" data-val="' + id + '">' + label + '</button>'
+    ).join("") +
+    '</div>' +
+    (conflicts.length
+      ? '<div class="conflictBanner" role="status"><strong>' + (icons["triangle-alert"] || "") + ' Проверка конфликтов:</strong> ' + conflicts.map(esc).join(" · ") + '</div>'
+      : "") +
     body +
     "</div></div>"
   );

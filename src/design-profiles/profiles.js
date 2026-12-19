@@ -22,7 +22,7 @@ const designProfiles = Object.freeze({
     activeTabLight: "#ffffff",
     brandLogo: "assets/brands/chrome_logo.svg",
     privateName: "Инкогнито",
-    toolbar: ["bookmark", "downloads", "store", "profile", "menu"],
+    toolbar: ["bookmark", "downloads", "store", "ai", "profile", "menu"],
     homeOrder: ["brand", "search", "shortcuts", "download"],
   },
   firefox: {
@@ -238,7 +238,7 @@ const designProfiles = Object.freeze({
     activeTabLight: "#00000014",
     brandLogo: "assets/brands/zen_logo.svg",
     privateName: "Приватный режим",
-    toolbar: ["split", "bookmark", "media", "downloads", "menu"],
+    toolbar: ["split", "bookmark", "media", "downloads", "ai", "menu"],
     homeOrder: ["brand", "search"],
   },
   void: {
@@ -262,7 +262,7 @@ const designProfiles = Object.freeze({
     activeTabLight: "#ffffff",
     brandLogo: "void-mark.png",
     privateName: "Stealth Mode",
-    toolbar: ["shield", "bookmark", "media", "private", "downloads", "store", "profile", "menu"],
+    toolbar: ["shield", "bookmark", "media", "private", "downloads", "store", "ai", "profile", "menu"],
     homeOrder: ["brand", "widgets", "search", "notice", "shortcuts", "recent", "download"],
   },
 });
