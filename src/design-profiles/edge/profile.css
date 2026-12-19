@@ -1,8 +1,69 @@
-body.profile-edge { --profile-radius:14px; --profile-tab-radius:8px; --profile-gap:5px; --profile-focus:#82c3f5; --theme-bg:#21282d; --theme-bar:#2c363d; --theme-card:#36424a; --theme-ink:#f0f5f7; --theme-muted:#c1cbd0; --theme-line:#53646c; --theme-accent:#82c3f5; --theme-tab:#46545d; }
-body.profile-edge #rail { background:#2c363dec !important; border-right:1px solid #53646c; }
-body.profile-edge #rail .tab.active { background:#82c3f52a; border-left:2px solid #82c3f5; }
-body.profile-edge #nav { background:#2c363d !important; }
-body.profile-edge #nav form { background:#21282d; border:1px solid #53646c; }
-body.profile-edge .home .profileHomeLabel { display:block; font-size:11px; text-transform:uppercase; letter-spacing:.2em; color:#82c3f5; }
-body.profile-edge .home .search { max-width:560px; height:48px; border-radius:24px; }
-body.profile-edge .home .shortcuts { gap:16px; }
+/* Microsoft Edge — Fluent dark, optional vertical tabs, Copilot accent & clean NTP */
+body.profile-edge {
+  --profile-radius: 8px;
+  --profile-tab-radius: 8px;
+  --profile-gap: 4px;
+  --profile-focus: #4cc2ff;
+  --bg: #2b2b2b;
+  --bar: #202020;
+  --card: #333333;
+  --ink: #f3f3f3;
+  --muted: #b0b0b0;
+  --border: rgba(255,255,255,0.10);
+  --sel: rgba(76,194,255,0.18);
+  --accent: #4cc2ff;
+}
+body.profile-edge #titlebar { display: none; }
+body.profile-edge #strip {
+  height: 38px;
+  background: #202020 !important;
+  padding: 5px 145px 0 8px;
+  -webkit-app-region: drag;
+  border-bottom: 0;
+}
+body.profile-edge #strip button,
+body.profile-edge #strip .tab { -webkit-app-region: no-drag; }
+body.profile-edge #strip .tab {
+  height: 32px;
+  border-radius: 8px 8px 0 0 !important;
+  margin-right: 2px;
+  color: #b8b8b8;
+}
+body.profile-edge #strip .tab.active {
+  background: #333333;
+  color: #fff;
+}
+body.profile-edge #rail { background: #202020 !important; border-right: 1px solid var(--border); }
+body.profile-edge #rail .tab.active { background: rgba(76,194,255,0.16); border-left: 3px solid #4cc2ff; }
+body.profile-edge #nav {
+  height: 42px;
+  background: #333333 !important;
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+  padding: 4px 8px;
+}
+body.profile-edge #nav form {
+  height: 32px;
+  background: #242424;
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 99px;
+}
+body.profile-edge #dock { background: #202020; border-right: 1px solid var(--border); }
+
+/* Edge NTP */
+body.profile-edge .start-edge { max-width: 780px; width: 100%; padding: 64px 24px; margin: 0 auto; text-align: center; }
+body.profile-edge .edgeTopMeta { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 22px; font-weight: 600; color: #e2e8f0; }
+body.profile-edge .edgeTopMeta img { width: 26px; height: 26px; }
+body.profile-edge .edgeClock,
+body.profile-edge .edgeClock time { display: inline !important; margin-left: 10px; font-size: 13px; color: #4cc2ff; }
+body.profile-edge .edgeSearch { width: 100%; max-width: 620px; margin: 0 auto 28px; height: 46px; border-radius: 99px !important; background: #383838 !important; border: 1px solid rgba(255,255,255,0.14) !important; box-shadow: 0 8px 24px rgba(0,0,0,0.35); }
+body.profile-edge .edgeTiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 12px; max-width: 660px; margin: 0 auto; }
+body.profile-edge .edgeTiles button { flex-direction: column; gap: 7px; padding: 10px 6px; border-radius: 8px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06); }
+body.profile-edge .edgeTiles button:hover { background: rgba(255,255,255,0.10); }
+body.profile-edge .edgeTileIco { width: 38px; height: 38px; border-radius: 8px; display: grid; place-items: center; color: #fff; font-weight: 700; }
+body.profile-edge .edgePlus { background: rgba(255,255,255,0.10); }
+
+/* Edge Settings */
+body.profile-edge .control { background: #262626; }
+body.profile-edge .control .sections { background: #202020; border-right: 1px solid var(--border); }
+body.profile-edge .control .sections button.on { background: rgba(255,255,255,0.08); border-left: 3px solid #4cc2ff; border-radius: 4px; color: #4cc2ff; }
+body.profile-edge .control .wrap .row { background: #333333; border: 1px solid rgba(255,255,255,0.07); border-radius: 6px; padding: 10px 14px; margin-bottom: 5px; }

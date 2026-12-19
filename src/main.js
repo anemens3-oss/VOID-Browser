@@ -19,16 +19,29 @@ const {
   profile,
   items,
   clean,
+  cleanGradient,
   engines,
   hotkeys,
 } = require("./profile");
-const { sideDesignProfile, dockDesignProfile } = require("./design-profiles/profiles");
+const {
+  designProfiles,
+  sideDesignProfile,
+  dockDesignProfile,
+  unifiedDesignProfile,
+  statusBarDesignProfile,
+} = require("./design-profiles/profiles");
+const VoidAdBlocker = require("./adblock");
+const importer = require("./importer");
 const fs = require("node:fs"),
   path = require("node:path"),
   os = require("node:os"),
   { spawn } = require("node:child_process"),
   { randomUUID } = require("node:crypto");
 const privateProcess = process.argv.includes("--void-private");
+const detachedProcess = process.argv.includes("--void-detached");
+const argUrl = (process.argv.find((a) => a.startsWith("--void-url=")) || "").slice(11);
+const argProfile = (process.argv.find((a) => a.startsWith("--void-profile=")) || "").slice(15);
+const argScheme = (process.argv.find((a) => a.startsWith("--void-scheme=")) || "").slice(14);
 const privateDataRoot = privateProcess ? fs.mkdtempSync(path.join(os.tmpdir(), "void-stealth-")) : "";
 if (privateProcess) app.setPath("userData", privateDataRoot);
 if (process.env.PORTABLE_EXECUTABLE_DIR) {
@@ -38,16 +51,28 @@ if (process.env.PORTABLE_EXECUTABLE_DIR) {
 }
 app.enableSandbox();
 app.commandLine.appendSwitch("site-per-process");
+app.commandLine.appendSwitch("enable-transparent-visuals");
+// Performance optimizations for YouTube & heavy media sites (zero security weakened)
+app.commandLine.appendSwitch("enable-quic");
+app.commandLine.appendSwitch("enable-gpu-rasterization");
+app.commandLine.appendSwitch("enable-zero-copy");
+app.commandLine.appendSwitch("ignore-gpu-blocklist");
+app.commandLine.appendSwitch("enable-parallel-downloading");
+app.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion");
+app.commandLine.appendSwitch("enable-features", "BackForwardCache");
 const file = (n) => path.join(app.getPath("userData"), n);
 const stateFile = file("state.json");
 let data,
   win,
+  popupWin,
+  adblocker,
   active,
   split,
   panel = "",
   next = 0,
   timer,
   quitting = false,
+  zenPeeking = false,
   privateSession,
   blocked = 0,
   chromePopupHeight = 0,
@@ -84,6 +109,7 @@ function backup() {
 }
 function persist() {
   clearTimeout(timer);
+  if (detachedProcess) return;
   try {
     fs.writeFileSync(
       stateFile + ".tmp",
@@ -102,8 +128,47 @@ function persist() {
     console.error(e.message);
   }
 }
-let lastHistory, lastBookmarks, pendingFrame, wallCache, remoteSearch;
+let lastHistory, lastBookmarks, pendingFrame, wallCache, remoteSearch, lastTitlebarKey = "";
 const faviconCache = new Map();
+const getFaviconCacheFile = () => path.join(app.getPath("userData"), "favicon-cache.json");
+let favSaveTimer = null;
+function loadFaviconCache() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(getFaviconCacheFile(), "utf8"));
+    if (raw && typeof raw === "object") {
+      for (const [k, v] of Object.entries(raw).slice(0, 300)) {
+        if (typeof v === "string" && v.startsWith("data:image/")) faviconCache.set(k, v);
+      }
+    }
+  } catch {}
+}
+function saveFaviconCache() {
+  if (favSaveTimer) return;
+  favSaveTimer = setTimeout(() => {
+    favSaveTimer = null;
+    try {
+      const obj = {};
+      for (const [k, v] of [...faviconCache.entries()].slice(-300)) obj[k] = v;
+      fs.writeFileSync(getFaviconCacheFile(), JSON.stringify(obj));
+    } catch {}
+  }, 1500);
+}
+function applyCachedFavicon(url, dataUrl) {
+  if (!url || !dataUrl || !safe(url)) return;
+  const origin = new URL(url).origin;
+  faviconCache.set(origin, dataUrl);
+  if (faviconCache.size > 300) faviconCache.delete(faviconCache.keys().next().value);
+  saveFaviconCache();
+  let changedBm = false, changedHist = false;
+  for (const bm of data.bookmarks) {
+    if (!bm.favicon && safe(bm.url) && new URL(bm.url).origin === origin) { bm.favicon = dataUrl; changedBm = true; }
+  }
+  for (const h of data.history) {
+    if (!h.favicon && safe(h.url) && new URL(h.url).origin === origin) { h.favicon = dataUrl; changedHist = true; }
+  }
+  if (changedBm) lastBookmarks = null;
+  if (changedHist) lastHistory = null;
+}
 const media = new (require("./media"))(
   () => tabs,
   () => emit(),
@@ -114,6 +179,8 @@ function snapshot() {
     ...data,
     material: services.material(),
     media: media.list(active.private),
+    adblock: adblocker ? adblocker.info(active?.url || "") : { blockedTotal: blocked, blockedSession: blocked, enabled: data.prefs.tracking },
+    zoom: Math.round((web(active)?.getZoomFactor() || 1) * 100),
     extensions: store.list(),
     activeId: active.id,
     split: split?.id,
@@ -143,7 +210,7 @@ function emit(save = false) {
       lastBookmarks = data.bookmarks;
       win.webContents.send("state", frame);
     }
-  }, 12);
+  }, 48);
   if (save) {
     clearTimeout(timer);
     timer = setTimeout(persist, 350);
@@ -152,10 +219,25 @@ function emit(save = false) {
 function layout() {
   if (quitting || !win || !active) return;
   const p = data.prefs,
+    id = p.designProfile,
     [width, height] = win.getContentSize(),
     side = sideDesignProfile(p),
-    left = side ? (p.designProfile === "zen" ? (p.collapsed ? 0 : Math.min(p.width, 188)) : (p.collapsed ? 56 : p.width)) : (dockDesignProfile(p) ? 44 : 0),
-    top = (p.designProfile === "zen" ? (active?.url && !panel && !active.error ? 32 : 0) : (side ? 47 : 32 + 37)) + chromePopupHeight;
+    left = side
+      ? (id === "zen" ? (p.collapsed ? (zenPeeking ? Math.min(p.width, 188) : 6) : Math.min(p.width, 188)) : (p.collapsed ? 56 : p.width))
+      : (dockDesignProfile(p) ? 44 : 0),
+    topHeights = {
+      chrome: 76, firefox: 82, edge: side ? 42 : 80, safari: 76,
+      opera: 80, "opera-gx": 80, brave: 82, vivaldi: 74,
+      arc: 44, zen: active?.url && !panel && !active.error ? 32 : 0,
+      void: side ? 47 : 92,
+    };
+  const cwsMatch = /^https:\/\/(?:chromewebstore\.google\.com|chrome\.google\.com\/webstore)\/detail\/[^?#]*\/([a-p]{32})(?:[/?#]|$)/i.exec(active?.url || "");
+  const storeBarH = cwsMatch && !panel ? 38 : 0;
+  const top = (id === "zen"
+      ? ((split || storeBarH) && !panel ? 32 : topHeights.zen) + storeBarH
+      : (topHeights[id] ?? 80) + (split && !panel ? 32 : 0) + storeBarH) + chromePopupHeight,
+    bottom = statusBarDesignProfile(p) ? 24 : (id === "arc" ? 8 : (id === "zen" && active?.url && !panel ? 6 : 0)),
+    insetRight = id === "arc" ? 8 : (id === "zen" && active?.url && !panel ? 6 : 0);
   const visible =
     panel || !data.welcomed || active.error
       ? []
@@ -176,17 +258,22 @@ function layout() {
   visible.forEach((t, i) => {
     if (!win.contentView.children.includes(t.view))
       win.contentView.addChildView(t.view);
-    let w = Math.floor((width - left) / visible.length);
-    t.view.setBounds(
-      fullPage === t
-        ? { x: 0, y: 0, width, height }
-        : {
-            x: left + i * w,
-            y: top,
-            width: w - (i === 0 && split ? 2 : 0),
-            height: height - top,
-          },
-    );
+    const availW = Math.max(100, width - left - insetRight);
+    const availH = Math.max(100, height - top - bottom);
+    let w = Math.floor(availW / visible.length);
+    const nextBounds = fullPage === t
+      ? { x: 0, y: 0, width, height }
+      : {
+          x: left + i * w,
+          y: top,
+          width: w - (i === 0 && split ? 2 : 0),
+          height: availH,
+        };
+    const bKey = `${nextBounds.x},${nextBounds.y},${nextBounds.width},${nextBounds.height}`;
+    if (t._boundsKey !== bKey) {
+      t._boundsKey = bKey;
+      t.view.setBounds(nextBounds);
+    }
   });
 }
 function add(url = "", priv = false, meta = {}) {
@@ -247,7 +334,7 @@ function close(t) {
   }
   tabs = tabs.filter((x) => x !== t);
   dispose(t);
-  if (privateProcess && !tabs.length) { win.close(); return; }
+  if ((privateProcess || detachedProcess) && !tabs.length) { win.close(); return; }
   if (t === split) split = null;
   if (t.private && !tabs.some((x) => x.private)) {
     clearPrivate();
@@ -258,154 +345,193 @@ function close(t) {
     emit(true);
   }
 }
+async function fetchBookmarkFavicon(url) {
+  try {
+    if (!safe(url) || !normal) return "";
+    const host = new URL(url).hostname;
+    const candidates = [
+      `https://www.google.com/s2/favicons?sz=64&domain=${encodeURIComponent(host)}`,
+      new URL("/favicon.ico", url).href,
+    ];
+    for (const iconUrl of candidates) {
+      try {
+        const res = await normal.fetch(iconUrl, {
+          credentials: "omit",
+          referrerPolicy: "no-referrer",
+          signal: AbortSignal.timeout(4000),
+        });
+        if (!res.ok) continue;
+        const buf = Buffer.from(await res.arrayBuffer());
+        if (!buf.length || buf.length > 262144) continue;
+        const img = nativeImage.createFromBuffer(buf);
+        if (img.isEmpty()) continue;
+        return img.resize({ width: 32, height: 32 }).toDataURL();
+      } catch {}
+    }
+  } catch {}
+  return "";
+}
+function ensureBookmarkFavicons() {
+  for (const bm of data.bookmarks) {
+    if (!bm.favicon && safe(bm.url)) {
+      fetchBookmarkFavicon(bm.url).then((icon) => {
+        if (icon && data.bookmarks.includes(bm) && !bm.favicon) {
+          bm.favicon = icon;
+          lastBookmarks = null;
+          emit(true);
+        }
+      }).catch(() => {});
+    }
+  }
+}
 function show(name) {
   panel = name;
   layout();
   emit();
   if (name) win.webContents.focus();
 }
+const isGlassActive = () => Boolean(data?.prefs?.glass || data?.spaces?.[data.space]?.style === "Glass");
 function updateTitlebar() {
+  const glassOn = isGlassActive();
   const light = data.prefs.theme === "light" ||
     (data.prefs.theme === "system" && !nativeTheme.shouldUseDarkColors) ||
     ["Light","Paper"].includes(data.prefs.style);
   const chromeColors = {
-    zen:"#121013", chrome:"#292c35", firefox:"#202028", brave:"#1f1b28",
-    opera:"#1c1f24", "opera-gx":"#141118", vivaldi:"#333a3e",
-    edge:"#2c363d", arc:"#b98284"
+    zen: "#121013", chrome: "#1f2228", firefox: "#1c1b22", brave: "#17181c",
+    opera: "#1a1c22", "opera-gx": "#0d0c11", vivaldi: "#232429",
+    edge: "#202020", arc: "#a97387", safari: light ? "#eef0f3" : "#262629",
+    void: light ? "#ebeef3" : "#0f1218",
   };
   const styleColors = {Dark:"#121416",Night:"#121416",Graphite:"#252a2e",Loft:"#252a2e",Monochrome:"#101010",Light:"#e5e7e8",Paper:"#e5e7e8"};
-  const color = chromeColors[data.prefs.designProfile] ||
-    (data.prefs.style === "Custom" ? data.prefs.customBar : styleColors[data.prefs.style]) ||
-    (light ? "#e5e7e8" : "#20242b");
-  win?.setTitleBarOverlay({
-    color,
-    symbolColor:light ? "#252b32" : "#e9edf4",
-    height:32
+  const color = glassOn
+    ? "#00000000"
+    : chromeColors[data.prefs.designProfile] ||
+      (data.prefs.style === "Custom" ? data.prefs.customBar : styleColors[data.prefs.style]) ||
+      (light ? "#e5e7e8" : "#20242b");
+  const symbolColor = light ? "#1f242b" : "#e9edf4";
+  const tbKey = `${color}|${symbolColor}|${glassOn ? 1 : 0}`;
+  if (lastTitlebarKey === tbKey) return;
+  lastTitlebarKey = tbKey;
+  win?.setTitleBarOverlay({ color, symbolColor, height: 32 });
+}
+let lastPopupKind = "";
+let lastPopupClosedAt = 0;
+let popupAnchor = null;
+function closePopup() {
+  if (popupWin && !popupWin.isDestroyed() && popupWin.isVisible()) {
+    lastPopupClosedAt = Date.now();
+    popupWin.hide();
+  }
+}
+function ensurePopup() {
+  if (popupWin && !popupWin.isDestroyed()) return popupWin;
+  popupWin = new BrowserWindow({
+    parent: win,
+    show: false,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    skipTaskbar: true,
+    hasShadow: false,
+    roundedCorners: false,
+    thickFrame: false,
+    paintWhenInitiallyHidden: true,
+    backgroundColor: "#00000000",
+    width: 320,
+    height: 460,
+    webPreferences: {
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      preload: path.join(__dirname, "popup-preload.js"),
+    },
   });
+  popupWin.on("blur", () => {
+    if (popupWin && !popupWin.isDestroyed() && popupWin.isVisible()) {
+      lastPopupClosedAt = Date.now();
+      popupWin.hide();
+    }
+  });
+  popupWin.loadFile(path.join(__dirname, "popup.html"));
+  return popupWin;
+}
+function buildPopupPayload(kind, extra = {}) {
+  const w = web(active);
+  const light = data.prefs.theme === "light" ||
+    (data.prefs.theme === "system" && !nativeTheme.shouldUseDarkColors) ||
+    ["Light", "Paper"].includes(data.prefs.style);
+  return {
+    kind,
+    profile: data.prefs.designProfile,
+    light,
+    isPrivate: !!active?.private,
+    activeUrl: active?.url || "",
+    spaceName: data.spaces[data.space]?.name || "Space",
+    collapsed: !!data.prefs.collapsed,
+    verticalTabs: !!data.prefs.verticalTabs,
+    zoom: Math.round((w?.getZoomFactor() || 1) * 100),
+    prefs: data.prefs,
+    metrics: kind === "gxcontrol" ? services.stats() : undefined,
+    adblock: adblocker ? adblocker.info(active?.url || "") : { blockedTotal: blocked, blockedSession: blocked, enabled: true },
+    media: media.list(active.private),
+    extensions: store.list(),
+    history: data.history.slice(0, 60),
+    bookmarks: data.bookmarks.slice(0, 80),
+    downloads: downloads.filter((d) => d.private === active.private).slice(0, 30).map(({ item, ...d }) => d),
+    tabs: tabs.filter((x) => x.private === active.private).map(({ view, ...t }) => ({ ...t, active: t.id === active.id })),
+    ...extra,
+  };
+}
+function openPopup(kind, pos = {}, extra = {}) {
+  if (!win || win.isDestroyed() || !active) return;
+  const pw = ensurePopup();
+  // Clicking the same button while open — OR immediately after blur fired from that same click — toggles CLOSED!
+  if (pw.isVisible() && lastPopupKind === kind) {
+    closePopup();
+    return;
+  }
+  if (!pw.isVisible() && lastPopupKind === kind && Date.now() - lastPopupClosedAt < 380) {
+    lastPopupClosedAt = 0;
+    return;
+  }
+  lastPopupKind = kind;
+  const bounds = win.getContentBounds();
+  const estW = kind === "context" ? 255 : kind === "menu" ? 310 : 330;
+  const estH = kind === "menu" ? 620 : 420;
+  const hasPos = Number.isFinite(pos.x) && Number.isFinite(pos.y);
+  const rawX = hasPos ? Math.round(pos.x) : bounds.width - estW - 10;
+  const rawY = hasPos ? Math.round(pos.y) : 48;
+  const btnH = Number.isFinite(pos.height) ? Math.round(pos.height) : 0;
+  const btnW = Number.isFinite(pos.width) ? Math.round(pos.width) : 0;
+  popupAnchor = { rawX, rawY, btnW, btnH, kind, hasPos };
+  const openUp = rawY > bounds.height * 0.55;
+  const x = bounds.x + Math.max(6, Math.min(rawX, bounds.width - estW - 6));
+  const y = bounds.y + (openUp
+    ? Math.max(6, rawY - estH - 8)
+    : Math.max(6, Math.min(rawY + btnH + 4, bounds.height - estH - 6)));
+  pw.setBounds({ x, y, width: estW, height: estH });
+  const send = () => {
+    if (!pw.isDestroyed()) {
+      pw.webContents.send("popup-init", buildPopupPayload(kind, extra));
+      pw.show();
+      pw.focus();
+    }
+  };
+  if (pw.webContents.isLoading()) pw.webContents.once("did-finish-load", send);
+  else send();
 }
 function showCompactMenu(position = {}) {
-  const action = (label, run, accelerator) => ({ label, accelerator, click: run });
-  const section = (label, key) => action(label, () => show(key));
-  const w = web(active);
-  const zoom = Math.round((w?.getZoomFactor() || 1) * 100);
-  const designNames = {
-    void: "VOID Original", zen: "Zen", chrome: "Chrome", firefox: "Firefox",
-    opera: "Opera", "opera-gx": "Opera GX", vivaldi: "Vivaldi",
-    arc: "Arc", brave: "Brave", edge: "Edge"
-  };
-  const profile = data.prefs.designProfile;
-  const signature = {
-    zen: [section("Пространства", "spaces"), action("Разделить экран", () => split ? command("split") : show("tabs"))],
-    chrome: [section("Группы и вкладки", "tabs")],
-    firefox: [section("Библиотека", "bookmarks"), section("История", "history")],
-    opera: [section("Пространства", "spaces")],
-    "opera-gx": [section("Пространства", "spaces"), section("Производительность", "perf")],
-    vivaldi: [section("Команды", "commands"), section("Группы вкладок", "tabs")],
-    arc: [section("Пространства", "spaces"), section("Закреплённые вкладки", "tabs")],
-    brave: [section("Privacy Center", "privacy")],
-    edge: [section("Пространства", "spaces"), action("Разделить экран", () => split ? command("split") : show("tabs"))],
-  }[profile] || [];
-  const template = [
-    action("Новая вкладка", () => select(add(data.prefs.start, active.private)), "CmdOrCtrl+T"),
-    action("Инкогнито", () => command("private")),
-    ...signature,
-    { type:"separator" },
-    section("История", "history"), section("Загрузки", "downloads"),
-    section("Закладки", "bookmarks"), section("Расширения", "store"),
-    section("Приватность и данные", "privacy"),
-    { type:"separator" },
-    { label:"Масштаб", submenu:[
-      action("−", () => w?.setZoomFactor(Math.max(.5, (w.getZoomFactor() || 1) - .1))),
-      {label:zoom + "%", enabled:false},
-      action("+", () => w?.setZoomFactor(Math.min(3, (w.getZoomFactor() || 1) + .1))),
-      action("100 %", () => w?.setZoomFactor(1))
-    ]},
-    action("Полный экран", () => win.setFullScreen(!win.isFullScreen())),
-    action("Печать", () => w?.print(), "CmdOrCtrl+P"),
-    section("Найти на странице", "find"),
-    section("VOID Studio", "studio"),
-    { label:"Дизайн браузера", submenu:Object.entries(designNames).map(([id,label]) => ({
-      label, type:"radio", checked:profile === id,
-      click:()=>command("prefs", {designProfile:id}).catch(console.error)
-    })) },
-    { type:"separator" },
-    section("Настройки", "settings"), section("Справка", "keys")
-  ];
-  const width = win.getContentBounds().width;
-  const x = Number.isFinite(position.x) ? Math.max(0, Math.min(Math.round(position.x), width - 220)) : Math.max(0, width - 220);
-  const y = Number.isFinite(position.y) ? Math.max(0, Math.round(position.y)) : 60;
-  Menu.buildFromTemplate(template).popup({ window:win, x, y });
+  openPopup("menu", { x: position.x, y: position.y, width: position.width || 0, height: position.height || 0 });
 }
 function showMediaMenu(pos = {}) {
-  const rows = media.list(active.private);
-  const items = rows.length ? rows.slice(0,8).map((m) => ({
-    label: (m.playing ? "▶ " : "Ⅱ ") + (m.title || m.site || m.source).slice(0,65),
-    submenu: [
-      {label:"Перейти к вкладке",click:()=>select(tabs.find(t=>t.id===m.tabId))},
-      {label:m.playing?"Пауза":"Играть",click:()=>media.act({id:m.tabId,op:"toggle"},active.private)},
-      {label:m.muted?"Включить звук":"Выключить звук",click:()=>media.act({id:m.tabId,op:"mute"},active.private)},
-      {label:"Звук только здесь",click:()=>media.act({id:m.tabId,op:"solo"},active.private)},
-    ]
-  })) : [{label:"Нет активных источников",enabled:false}];
-  const x = Number.isFinite(pos.x) ? Math.max(0,Math.round(pos.x)) : 18;
-  const y = Number.isFinite(pos.y) ? Math.max(0,Math.round(pos.y + (pos.height || 0))) : 60;
-  Menu.buildFromTemplate(items).popup({window:win,x,y});
+  openPopup("media", { x: pos.x, y: pos.y, width: pos.width || 0, height: pos.height || 0 });
 }
-function showQuickPanel({ name, x, y, height } = {}) {
-  const open = (label, key) => ({label,click:()=>show(key)});
-  const go = (item) => ({
-    label:(item.title || item.url || "Страница").slice(0,65),
-    click:()=>{ if (safe(item.url)) select(add(item.url,active.private)); }
-  });
-  let items;
-  switch (name) {
-    case "history":
-      items = data.history.slice(0,8).map(go);
-      break;
-    case "bookmarks":
-      items = data.bookmarks.slice(0,8).map(go);
-      break;
-    case "downloads":
-      items = downloads.filter(d=>d.private===active.private).slice(0,6).map(d=>({
-        label:(d.name || "Загрузка").slice(0,55) + " · " + (d.status || ""),
-        click:()=>{ if(d.path) shell.showItemInFolder(d.path); }
-      }));
-      break;
-    case "tabs":
-      items = tabs.filter(t=>t.private===active.private).slice(-12).map(t=>({
-        label:(t.title || t.url || "Новая вкладка").slice(0,60),
-        click:()=>select(t)
-      }));
-      break;
-    case "studio":
-      items = ["Dark","Light","Graphite","Monochrome"].map(style=>({
-        label:style, type:"radio", checked:data.prefs.style===style,
-        click:()=>command("prefs",{style})
-      }));
-      break;
-    case "settings":
-      items = ["settings","studio","search","privacy","perf"].map(key=>open({
-        settings:"Основные",studio:"Внешний вид",search:"Поиск",
-        privacy:"Приватность",perf:"Быстродействие"
-      }[key],key));
-      break;
-    case "profile":
-      items = [open("Пространства","spaces"),open("Резервные копии","advanced"),{label:"Инкогнито",click:()=>command("private")}];
-      break;
-    case "store":
-      items = store.list().filter(a=>a.enabled).slice(0,5).map(a=>({label:a.name,enabled:false}));
-      break;
-    default:
-      show(name || "");
-      return;
+function showQuickPanel({ name, x, y, width, height } = {}) {
+  if (["history", "bookmarks", "downloads", "tabs", "store", "shield", "gxcontrol", "media"].includes(name)) {
+    openPopup(name, { x, y, width: width || 0, height: height || 0 });
+    return;
   }
-  if (!items.length) items=[{label:"Пока пусто",enabled:false}];
-  items.push({type:"separator"},open("Открыть раздел",name));
-  Menu.buildFromTemplate(items).popup({
-    window:win,
-    x:Number.isFinite(x)?Math.max(0,Math.round(x)):18,
-    y:Number.isFinite(y)?Math.max(0,Math.round(y+(height||0))):60
-  });
+  show(name || "");
 }
 function permissionKey(url, perm) {
   return safe(url) ? new URL(url).origin + " · " + perm : "";
@@ -458,15 +584,19 @@ function configure(s, priv) {
   });
   s.webRequest.onBeforeRequest((d, cb) => {
     let cancel = false;
-    if (data.prefs.tracking && d.resourceType !== "mainFrame" && safe(d.url))
-      cancel =
-        /(^|\.)(doubleclick\.net|google-analytics\.com|googletagmanager\.com|mc\.yandex\.ru|connect\.facebook\.net)$/i.test(
-          new URL(d.url).hostname,
-        );
+    if (adblocker && adblocker.shouldBlock(d)) {
+      cancel = true;
+      adblocker.recordBlock(d);
+    } else if (data.prefs.tracking && d.resourceType !== "mainFrame" && safe(d.url)) {
+      cancel = /(^|\.)(doubleclick\.net|google-analytics\.com|googletagmanager\.com|mc\.yandex\.ru|connect\.facebook\.net)$/i.test(
+        new URL(d.url).hostname,
+      );
+    }
     if (cancel && !priv) blocked++;
     cb({ cancel });
   });
   s.webRequest.onBeforeSendHeaders((d, cb) => {
+    if (data.prefs.doNotTrack) d.requestHeaders["DNT"] = "1";
     if (!data.prefs.cookies)
       for (let k in d.requestHeaders)
         if (k.toLowerCase() === "cookie") delete d.requestHeaders[k];
@@ -566,34 +696,68 @@ function navigate(t, url) {
       });
     const updateFavicon = async (_, urls) => {
       const page = wc.getURL();
-      for (const iconUrl of [...new Set(urls || [])]) try {
-        if (!safe(iconUrl) || !(iconUrl.startsWith("https:") || (safe(page) && new URL(iconUrl).origin === new URL(page).origin))) continue;
-        let cached = faviconCache.get(iconUrl);
+      if (!safe(page)) return;
+      const origin = new URL(page).origin;
+      const pageHost = new URL(page).hostname.replace(/^www\./i, "").toLowerCase();
+      const originCached = faviconCache.get(origin);
+      if (originCached && !t.favicon) {
+        t.favicon = originCached;
+        emit(false);
+      }
+      const cleanUrls = (urls || []).filter((u) => {
+        try {
+          const h = new URL(u).hostname.replace(/^www\./i, "").toLowerCase();
+          // Guard against YouTube/other sites accidentally picking up Google's "G" favicon during consent/auth redirects
+          if (pageHost.endsWith("youtube.com") && (h === "google.com" || h === "accounts.google.com")) return false;
+          return true;
+        } catch { return false; }
+      });
+      const candidates = [...new Set([
+        ...cleanUrls,
+        origin + "/favicon.ico",
+      ])];
+      if (!t.private) candidates.push(`https://www.google.com/s2/favicons?sz=64&domain=${encodeURIComponent(pageHost)}`);
+      for (const iconUrl of candidates) try {
+        if (!safe(iconUrl)) continue;
+        let cached = faviconCache.get(origin + "::" + iconUrl);
         if (cached) {
-          if (!wc.isDestroyed() && wc.getURL() === page) { t.favicon = cached; emit(true); }
+          if (!wc.isDestroyed() && wc.getURL() === page) {
+            t.favicon = cached;
+            applyCachedFavicon(page, cached);
+            emit(true);
+          }
           return;
         }
         const img = await wc.session.fetch(iconUrl, {
           credentials: "omit",
-          redirect: "error",
+          redirect: "follow",
           referrerPolicy: "no-referrer",
-          signal: AbortSignal.timeout(3500),
+          signal: AbortSignal.timeout(4000),
         });
-        if (!img.ok || Number(img.headers.get("content-length")) > 262144)
-          continue;
-        let parts = [],
-          n = 0;
+        if (!img.ok || Number(img.headers.get("content-length")) > 262144) continue;
+        const ct = (img.headers.get("content-type") || "").toLowerCase();
+        let parts = [], n = 0;
         for await (let chunk of img.body) {
           n += chunk.length;
           if (n > 262144) { parts = []; break; }
           parts.push(chunk);
         }
         if (!parts.length) continue;
-        const icon = nativeImage.createFromBuffer(Buffer.concat(parts));
-        if (!wc.isDestroyed() && wc.getURL() === page && !icon.isEmpty()) {
-          t.favicon = icon.resize({ width: 16, height: 16 }).toDataURL();
-          faviconCache.set(iconUrl, t.favicon);
-          if (faviconCache.size > 150) faviconCache.delete(faviconCache.keys().next().value);
+        const buf = Buffer.concat(parts);
+        let dataUrl = "";
+        if (ct.includes("svg") || iconUrl.toLowerCase().endsWith(".svg")) {
+          const txt = buf.toString("utf8");
+          if (txt.includes("<svg") && !/<script|on\w+\s*=/i.test(txt)) {
+            dataUrl = "data:image/svg+xml;base64," + buf.toString("base64");
+          }
+        } else {
+          const icon = nativeImage.createFromBuffer(buf);
+          if (!icon.isEmpty()) dataUrl = icon.resize({ width: 32, height: 32 }).toDataURL();
+        }
+        if (dataUrl && !wc.isDestroyed() && wc.getURL() === page) {
+          t.favicon = dataUrl;
+          faviconCache.set(origin + "::" + iconUrl, dataUrl);
+          applyCachedFavicon(page, dataUrl);
           emit(true);
           return;
         }
@@ -626,21 +790,43 @@ function navigate(t, url) {
       }
     });
     wc.on("before-input-event", shortcut);
-    wc.on("context-menu", (_, p) => {
-      let menu = [{ role: "copy" }, { role: "paste" }, { role: "selectAll" }];
-      if (safe(p.linkURL))
-        menu.unshift(
-          {
-            label: "Открыть ссылку в новой вкладке",
-            click: () => select(add(p.linkURL, t.private)),
-          },
-          {
-            label: "Копировать ссылку",
-            click: () => clipboard.writeText(p.linkURL),
-          },
-        );
-      Menu.buildFromTemplate(menu).popup({ window: win });
+    wc.on("context-menu", (_, params) => {
+      const items = [];
+      if (safe(params.linkURL)) {
+        items.push({ label: "Открыть ссылку в новой вкладке", icon: "plus", op: "openLink", val: params.linkURL });
+        items.push({ label: "Копировать адрес ссылки", icon: "copy", op: "copyText", val: params.linkURL });
+        items.push({ type: "separator" });
+      }
+      if (params.selectionText) {
+        items.push({ label: "Копировать", icon: "copy", op: "copyText", val: params.selectionText, key: "Ctrl+C" });
+        items.push({ label: "Искать выделенное", icon: "search", op: "searchText", val: params.selectionText });
+        items.push({ type: "separator" });
+      }
+      if (params.hasImageContents && safe(params.srcURL)) {
+        items.push({ label: "Открыть изображение", icon: "image", op: "openLink", val: params.srcURL });
+        items.push({ label: "Копировать адрес изображения", icon: "copy", op: "copyText", val: params.srcURL });
+        items.push({ type: "separator" });
+      }
+      items.push({ label: "Назад", icon: "arrow-left", op: "back", disabled: !wc.navigationHistory.canGoBack() });
+      items.push({ label: "Вперёд", icon: "arrow-right", op: "forward", disabled: !wc.navigationHistory.canGoForward() });
+      items.push({ label: "Обновить", icon: "rotate-cw", op: "reload", key: "Ctrl+R" });
+      items.push({ type: "separator" });
+      items.push({ label: "Печать…", icon: "printer", op: "print", key: "Ctrl+P" });
+      items.push({ label: "Снимок страницы", icon: "camera", op: "snapshot" });
+      items.push({ label: "Инструменты разработчика", icon: "code", op: "devtools" });
+      const b = t.view.getBounds();
+      openPopup("context", { x: b.x + params.x, y: b.y + params.y }, { items });
     });
+    const injectAdblockCSS = () => {
+      const cur = wc.getURL();
+      if (!adblocker || !data.prefs.adblockEnabled || !safe(cur) || t._lastCssUrl === cur) return;
+      const css = adblocker.getCosmeticCSS(cur);
+      if (css) {
+        t._lastCssUrl = cur;
+        wc.insertCSS(css, { cssOrigin: "user" }).catch(() => {});
+      }
+    };
+    wc.on("dom-ready", injectAdblockCSS);
     wc.on("did-start-loading", () => {
       t.loading = true;
       t.error = "";
@@ -649,6 +835,7 @@ function navigate(t, url) {
     wc.on("did-stop-loading", () => {
       t.loading = false;
       emit();
+      injectAdblockCSS();
       setTimeout(() => {
         if (wc.isDestroyed() || t.favicon || !safe(wc.getURL())) return;
         wc.executeJavaScriptInIsolatedWorld(1003, [{
@@ -657,7 +844,7 @@ function navigate(t, url) {
           if (!wc.isDestroyed() && !t.favicon)
             updateFavicon(null, [...(Array.isArray(found) ? found : []), new URL("/favicon.ico", wc.getURL()).href]);
         }).catch(() => updateFavicon(null, [new URL("/favicon.ico", wc.getURL()).href]));
-      }, 1100);
+      }, 600);
     });
     wc.on("page-title-updated", (_, title) => {
       t.title = title.slice(0, 250);
@@ -669,15 +856,21 @@ function navigate(t, url) {
     });
     function visited(_, url, main = true) {
       if (main === false || !safe(url)) return;
-      if (safe(t.url) && new URL(t.url).origin !== new URL(url).origin) t.favicon = "";
+      const newOrigin = new URL(url).origin;
+      if (safe(t.url) && new URL(t.url).origin !== newOrigin) {
+        t.favicon = faviconCache.get(newOrigin) || "";
+        t._lastCssUrl = "";
+      } else if (!t.favicon && faviconCache.has(newOrigin)) {
+        t.favicon = faviconCache.get(newOrigin);
+      }
       t.url = url;
       t.error = "";
       t.title = wc.getTitle() || new URL(url).hostname;
       if (!t.private) {
         data.history = [
-          { url, title: t.title },
+          { url, title: t.title, favicon: t.favicon || "" },
           ...data.history.filter((x) => x.url !== url),
-        ].slice(0, 500);
+        ].slice(0, 1000);
       }
       layout();
       emit(true);
@@ -767,6 +960,11 @@ function shortcut(e, k) {
 }
 function init() {
   if (privateProcess) { select(add("", true)); return; }
+  if (detachedProcess) {
+    nativeTheme.themeSource = data.prefs.theme;
+    select(add(safe(argUrl) || data.prefs.start, false));
+    return;
+  }
   tabs = data.tabs.map((t) => ({ ...t, id: ++next, private: false }));
   let selected = local().find((t) => t.active) || local()[0] || add();
   for (let t of tabs) delete t.active;
@@ -868,8 +1066,13 @@ async function command(c, v) {
     case "private":
       if (privateProcess) select(add("", true));
       else {
-        const args = app.isPackaged ? ["--void-private"] : [app.getAppPath(), "--void-private"];
-        const child = spawn(process.execPath, args, { detached:true, stdio:"ignore", windowsHide:true });
+        const flags = [
+          "--void-private",
+          "--void-profile=" + data.prefs.designProfile,
+          "--void-scheme=" + (data.prefs.colorScheme || "default"),
+        ];
+        const args = app.isPackaged ? flags : [app.getAppPath(), ...flags];
+        const child = spawn(process.execPath, args, { detached: true, stdio: "ignore" });
         child.unref();
       }
       break;
@@ -935,59 +1138,52 @@ async function command(c, v) {
       break;
     }
     case "context": {
+      const tabId = typeof v === "object" ? v.id : v;
+      const cx = typeof v === "object" ? v.x : undefined;
+      const cy = typeof v === "object" ? v.y : undefined;
+      const tgt = tabs.find((x) => x.id === tabId) || t;
       const designId = data.prefs.designProfile;
-      const page = web(target);
-      const extras = [];
-      if (["zen", "opera-gx", "edge"].includes(designId)) extras.push({
-        label: "Разделить экран с этой вкладкой",
-        enabled: target !== active && !!target.url && target.space === active.space,
-        click: () => command("split", target.id),
-      });
-      if (["chrome", "firefox", "opera", "opera-gx", "vivaldi", "brave", "edge"].includes(designId)) extras.push({
-        label: "Копировать адрес вкладки", enabled: !!target.url,
-        click: () => clipboard.writeText(target.url),
-      });
-      if (["firefox", "opera", "opera-gx", "vivaldi", "brave"].includes(designId)) extras.push({
-        label: page?.isAudioMuted() ? "Включить звук вкладки" : "Отключить звук вкладки",
-        enabled: !!page, click: () => page.setAudioMuted(!page.isAudioMuted()),
-      });
-      Menu.buildFromTemplate([
-        {
-          label: target.pin ? "Открепить" : (designId === "arc" ? "Закрепить в избранном" : "Закрепить"),
-          click: () => command("pin", v),
-        },
-        {
-          label: "Дублировать",
-          click: () => select(add(target.url, target.private)),
-        },
-        {
-          label: "Группа вкладок…",
-          click: () => {
-            select(target);
-            show("group");
-          },
-        },
-        {
-          label: "Переместить в",
-          submenu: data.spaces.map((sp, i) => ({
-            label: sp.name,
-            enabled: i !== target.space,
-            click: () => {
-              target.space = i;
-              select(target);
-            },
-          })),
-        },
-        ...extras,
-        {
-          label: "Вернуть закрытую вкладку",
-          enabled: !!closed.length,
-          click: () => command("undo"),
-        },
-        { label: "Закрыть", click: () => close(target) },
-      ]).popup({ window: win });
+      const page = web(tgt);
+      const items = [
+        { label: tgt.pin ? "Открепить вкладку" : (designId === "arc" ? "В избранное" : "Закрепить вкладку"), icon: "pin", op: "tabPin", val: tgt.id },
+        { label: "Дублировать вкладку", icon: "copy", op: "tabDup", val: tgt.id },
+        { label: "Вынести в новое окно", icon: "external-link", op: "detachTab", val: tgt.id, disabled: tabs.length < 2 },
+        { label: "Группа вкладок…", icon: "layers", op: "tabGroup", val: tgt.id },
+        { label: split === tgt ? "Выйти из разделения" : "Разделить экран", icon: "columns-2", op: "tabSplit", val: tgt.id, disabled: tgt === active || !tgt.url || tgt.space !== active.space },
+      ];
+      if (tgt.url) items.push({ label: "Копировать адрес", icon: "copy", op: "copyText", val: tgt.url });
+      if (page) items.push({ label: page.isAudioMuted() ? "Включить звук" : "Отключить звук", icon: page.isAudioMuted() ? "volume-2" : "volume-x", op: "tabMute", val: tgt.id });
+      items.push({ type: "separator" });
+      items.push({ label: "Вернуть закрытую", icon: "rotate-cw", op: "undo", disabled: !closed.length });
+      items.push({ label: "Закрыть вкладку", icon: "x", op: "closeTab", val: tgt.id, danger: true });
+      openPopup("context", { x: cx, y: cy }, { items });
       break;
     }
+    case "detachTab": {
+      if (tabs.length < 2) return { ok: false };
+      const tgt = tabs.find((x) => x.id === v) || t;
+      const flags = [
+        "--void-detached",
+        "--void-url=" + (tgt.url || ""),
+        "--void-profile=" + data.prefs.designProfile,
+        "--void-scheme=" + (data.prefs.colorScheme || "default"),
+      ];
+      if (tgt.private) flags.push("--void-private");
+      const args = app.isPackaged ? flags : [app.getAppPath(), ...flags];
+      const child = spawn(process.execPath, args, { detached: true, stdio: "ignore" });
+      child.unref();
+      close(tgt);
+      return { ok: true, url: tgt.url || "" };
+    }
+    case "swapSplit":
+      if (split && active) {
+        const prev = active;
+        active = split;
+        split = prev;
+        layout();
+        emit();
+      }
+      return;
     case "split":
       if (split) {
         split = null;
@@ -1008,6 +1204,8 @@ async function command(c, v) {
     case "space":
       if (data.spaces[v]) {
         data.space = v;
+        services.backdrop(win, { ...data.prefs, glass: isGlassActive() });
+        updateTitlebar();
         select(local().find((x) => x.last) || local()[0] || add());
       }
       break;
@@ -1075,12 +1273,79 @@ async function command(c, v) {
         let i = data.bookmarks.findIndex((x) => x.url === t.url);
         if (i < 0)
           data.bookmarks = [
-            { url: t.url, title: t.title || t.url },
+            { url: t.url, title: t.title || t.url, favicon: t.favicon || "" },
             ...data.bookmarks,
           ];
         else data.bookmarks = data.bookmarks.filter((_, index) => index !== i);
       }
       break;
+    case "addBookmark": {
+      const url = safe(v?.url || "");
+      const title = String(v?.title || "").trim().slice(0, 200) || url;
+      if (!url) return { ok: false, error: "Введите корректную ссылку (https://…)" };
+      if (!data.bookmarks.some((b) => b.url === url)) {
+        const entry = { url, title, favicon: "" };
+        data.bookmarks = [entry, ...data.bookmarks];
+        lastBookmarks = null;
+        fetchBookmarkFavicon(url).then((icon) => {
+          if (icon && data.bookmarks.includes(entry)) {
+            entry.favicon = icon;
+            lastBookmarks = null;
+            emit(true);
+          }
+        }).catch(() => {});
+      }
+      break;
+    }
+    case "detectBrowsers":
+      return importer.detectBrowsers();
+    case "importBrowser": {
+      const browserId = typeof v === "object" ? v.id : v;
+      const cats = typeof v === "object" ? (v.categories || {}) : {};
+      const res = importer.importFromBrowser(browserId, cats);
+      if (!res.ok) return res;
+      const seenBm = new Set(data.bookmarks.map((b) => b.url));
+      const added = (res.bookmarks || []).filter((b) => !seenBm.has(b.url) && seenBm.add(b.url));
+      data.bookmarks = [...added, ...data.bookmarks].slice(0, 10000);
+      const seenH = new Set(data.history.map((h) => h.url));
+      const histAdded = (res.history || []).filter((h) => !seenH.has(h.url) && seenH.add(h.url));
+      data.history = [...histAdded, ...data.history].slice(0, 1000);
+      let settingsApplied = false;
+      if (cats.settings && res.settings) {
+        const patch = {};
+        if (res.settings.engine && engines[res.settings.engine]) patch.engine = res.settings.engine;
+        if (res.settings.homepage && safe(res.settings.homepage)) patch.start = res.settings.homepage;
+        if (Object.keys(patch).length) {
+          data.prefs = clean({ ...data.prefs, ...patch });
+          settingsApplied = true;
+        }
+      }
+      lastBookmarks = null;
+      lastHistory = null;
+      ensureBookmarkFavicons();
+      emit(true);
+      return {
+        ok: true,
+        name: res.name,
+        added: added.length,
+        total: (res.bookmarks || []).length,
+        histAdded: histAdded.length,
+        histTotal: (res.history || []).length,
+        settingsApplied,
+        warnings: res.warnings || [],
+      };
+    }
+    case "zenPeek":
+      zenPeeking = !!v;
+      layout();
+      return;
+    case "translatePage": {
+      if (!t.url || !safe(t.url)) return { ok: false };
+      const lang = data.prefs.language === "en" ? "en" : "ru";
+      const translateUrl = `https://translate.google.com/translate?sl=auto&tl=${lang}&u=${encodeURIComponent(t.url)}`;
+      select(add(translateUrl, t.private, { space: t.space }));
+      return { ok: true };
+    }
     case "remove":
       data.bookmarks = data.bookmarks.filter((b) => b.url !== v);
       break;
@@ -1152,23 +1417,86 @@ async function command(c, v) {
       show("");
       break;
     case "prefs":
+      if (v.designProfile && v.designProfile !== data.prefs.designProfile) closePopup();
       data.prefs = clean({ ...p, ...v });
+      if (adblocker) adblocker.configure({ enabled: data.prefs.adblockEnabled, level: data.prefs.adblockLevel });
       if (v.style === "Light") data.prefs.theme = "light";
       else if (["Dark", "Graphite", "Monochrome"].includes(v.style)) data.prefs.theme = "dark";
-      services.backdrop(win, data.prefs);
+      if (v.style === "Glass") data.prefs.glass = true;
+      if (v.style) data.spaces[data.space].style = data.prefs.style;
+      services.backdrop(win, { ...data.prefs, glass: isGlassActive() });
       updateTitlebar();
       nativeTheme.themeSource = data.prefs.theme;
-      if (v.style) data.spaces[data.space].style = data.prefs.style;
       break;
-    case "addon":
-      await store.manage(win, v);
+    case "adblockUpdate":
+      return adblocker ? await adblocker.updateLists() : { ok: false, error: "AdBlock недоступен" };
+    case "adblockToggleSite":
+      if (adblocker) adblocker.toggleSite(v || t.url);
       break;
+    case "adblockAddRule":
+      if (adblocker) adblocker.addCustomRule(v);
+      break;
+    case "adblockRemoveRule":
+      if (adblocker) adblocker.removeCustomRule(v);
+      break;
+    case "zoomIn":
+      if (w) w.setZoomFactor(Math.min(3, (w.getZoomFactor() || 1) + 0.1));
+      break;
+    case "zoomOut":
+      if (w) w.setZoomFactor(Math.max(0.5, (w.getZoomFactor() || 1) - 0.1));
+      break;
+    case "snapshot": {
+      const targetWin = w || win.webContents;
+      const img = await targetWin.capturePage();
+      const savePath = path.join(folder || app.getPath("downloads"), `VOID-snap-${Date.now()}.png`);
+      fs.writeFileSync(savePath, img.toPNG());
+      shell.showItemInFolder(savePath);
+      return { path: savePath };
+    }
+    case "debugPopup":
+      openPopup(v?.kind || "menu", v?.pos || {}, v?.extra || {});
+      return;
+    case "addon": {
+      const r = await store.manage(win, v);
+      if (v?.op === "popup" || v?.op === "options") return r;
+      break;
+    }
+    case "extContextMenu": {
+      const ex = store.list().find((x) => x.id === v?.id);
+      if (!ex) return;
+      const items = [
+        { type: "label", label: ex.name },
+        ...(ex.enabled && ex.popup ? [{ op: "extOpenPopup", val: ex.id, icon: "external-link", label: "Открыть панель" }] : []),
+        ...(ex.enabled && ex.optionsPage ? [{ op: "extOptions", val: ex.id, icon: "settings", label: "Настройки расширения" }] : []),
+        { op: "extManage", val: ex.id, icon: "shield-check", label: "Управление и разрешения" },
+        { op: "extPin", val: ex.id, icon: "pin", label: ex.pinned !== false ? "Открепить с панели" : "Закрепить на панели" },
+        ...(ex.source === "cws" ? [{ op: "extUpdateCws", val: ex.id, icon: "rotate-cw", label: "Обновить из CWS" }] : []),
+        { type: "separator" },
+        { op: "extToggle", val: ex.id, icon: ex.enabled ? "pause" : "play", label: ex.enabled ? "Отключить" : "Включить" },
+        { op: "extRemove", val: ex.id, icon: "trash-2", label: "Удалить", danger: true },
+      ];
+      openPopup("context", { x: v.x, y: v.y, width: v.width || 0, height: v.height || 0 }, { items });
+      return;
+    }
+    case "installCws": {
+      const res = await store.installFromWebStore(win, v?.url || v);
+      layout();
+      emit(true);
+      return res;
+    }
     case "favorite":
       if (Number.isInteger(v) && v >= 0 && v < 44)
         data.favorites = data.favorites.includes(v)
           ? data.favorites.filter((i) => i !== v)
           : [...data.favorites, v];
       break;
+    case "setGradient": {
+      const cleaned = cleanGradient(v);
+      if (!cleaned) return { ok: false };
+      data.spaces[data.space].gradient = cleaned;
+      data.spaces[data.space].wall = "gradient";
+      break;
+    }
     case "background":
       if (/^art-([0-9]|[1-3][0-9]|4[0-3])$|^#[0-9a-f]{6}$/.test(v)) {
         data.spaces[data.space].wall = v;
@@ -1195,6 +1523,7 @@ async function command(c, v) {
     }
     case "noWall":
       data.spaces[data.space].wall = "";
+      panel = "";
       break;
     case "wallData": {
       let name = data.spaces[data.space].wall;
@@ -1352,7 +1681,7 @@ async function command(c, v) {
   layout();
   emit(true);
 }
-if (!app.requestSingleInstanceLock()) app.quit();
+if (!privateProcess && !detachedProcess && !app.requestSingleInstanceLock()) app.quit();
 else
   app.whenReady().then(async () => {
     app.configureHostResolver({
@@ -1393,26 +1722,51 @@ else
     if (privateProcess) {
       data = profile();
       data.welcomed = true;
+      data.prefs.designProfile = argProfile && designProfiles[argProfile] ? argProfile : "void";
+      data.prefs.colorScheme = argScheme || "default";
       data.prefs.theme = "dark";
-      data.prefs.style = "Monochrome";
+      data.prefs.style = "Dark";
       data.prefs.network = false;
       data.prefs.restore = false;
     }
+    if (detachedProcess) {
+      data.welcomed = true;
+      if (argProfile && designProfiles[argProfile]) data.prefs.designProfile = argProfile;
+      if (argScheme) data.prefs.colorScheme = argScheme;
+    }
     if (!data.prefs.restore) data.tabs = data.tabs.filter((t) => t.pin);
+    adblocker = new VoidAdBlocker(app.getPath("userData"), () => emit());
+    await adblocker.init();
+    adblocker.configure({ enabled: data.prefs.adblockEnabled, level: data.prefs.adblockLevel });
     normal = configure(session.fromPartition("persist:void"), false);
+    // Warm up DNS/TLS connections for YouTube & Google media so video thumbnails & pages load faster
+    for (const host of [
+      "https://www.youtube.com",
+      "https://i.ytimg.com",
+      "https://www.gstatic.com",
+      "https://yt3.ggpht.com",
+      "https://music.youtube.com",
+      "https://fonts.gstatic.com",
+      "https://www.google.com",
+    ]) {
+      try { normal.preconnect({ url: host, numSockets: 4 }); } catch {}
+    }
+    loadFaviconCache();
     await store.init(normal);
+    ensureBookmarkFavicons();
     win = new BrowserWindow({
       width: 1260,
       height: 810,
       minWidth: 790,
       minHeight: 520,
-      backgroundColor: "#1a2021",
+      backgroundColor: isGlassActive() ? "#00000000" : "#111318",
+      backgroundMaterial: isGlassActive() && process.platform === "win32" ? "acrylic" : "none",
       titleBarStyle: "hidden",
-      titleBarOverlay: { color:"#20242b", symbolColor:"#e9edf4", height:32 },
+      titleBarOverlay: { color: isGlassActive() ? "#00000000" : "#20242b", symbolColor:"#e9edf4", height:32 },
       icon: path.join(__dirname, "void.ico"),
       webPreferences: { ...prefs, preload: path.join(__dirname, "preload.js") },
     });
-    services.backdrop(win, data.prefs);
+    services.backdrop(win, { ...data.prefs, glass: isGlassActive() });
     updateTitlebar();
     win.removeMenu();
     win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
@@ -1438,10 +1792,157 @@ else
         await message(err.message);
       }
     });
-    win.on("resize", layout);
+    ipcMain.on("cws-page-install", async (e, extId) => {
+      try {
+        const senderUrl = e.sender.getURL() || "";
+        if (
+          typeof extId !== "string" ||
+          !/^[a-p]{32}$/.test(extId) ||
+          !/^https:\/\/(?:chromewebstore\.google\.com|chrome\.google\.com\/webstore)\/detail\//i.test(senderUrl)
+        ) return;
+        const res = await store.installFromWebStore(win, extId);
+        e.sender.send("cws-install-done", !!res?.ok, !!res?.already);
+        emit(true);
+      } catch (err) {
+        e.sender.send("cws-install-done", false, false);
+        await message(err.message || String(err));
+      }
+    });
+    ipcMain.on("popup-close", () => closePopup());
+    ipcMain.on("popup-resize", (_, size) => {
+      if (!popupWin || popupWin.isDestroyed() || !size) return;
+      const b = popupWin.getBounds();
+      const wb = win.getContentBounds();
+      const w = Math.max(200, Math.min(440, Math.round(size.width || b.width)));
+      const h = Math.max(80, Math.min(wb.height - 16, Math.round(size.height || b.height)));
+      let x = b.x;
+      let y = b.y;
+      if (popupAnchor) {
+        const { rawX, rawY, btnH } = popupAnchor;
+        const openUp = rawY > wb.height * 0.55;
+        x = wb.x + Math.max(6, Math.min(rawX, wb.width - w - 6));
+        y = wb.y + (openUp
+          ? Math.max(6, Math.min(rawY - h - 8, wb.height - h - 6))
+          : Math.max(6, Math.min(rawY + btnH + 4, wb.height - h - 6)));
+      } else {
+        x = Math.max(wb.x + 6, Math.min(b.x, wb.x + wb.width - w - 6));
+        y = Math.max(wb.y + 6, Math.min(b.y, wb.y + wb.height - h - 6));
+      }
+      popupWin.setBounds({ x, y, width: w, height: h });
+    });
+    ipcMain.handle("popup-action", async (_, { op, value } = {}) => {
+      const w = web(active);
+      switch (op) {
+        case "new": select(add(data.prefs.start, active.private)); break;
+        case "private": await command("private"); break;
+        case "panel": show(value || ""); break;
+        case "go": if (safe(value)) { panel = ""; navigate(active, value); } break;
+        case "bookmark": await command("bookmark"); return { state: buildPopupPayload("bookmarks") };
+        case "addBookmark": await command("addBookmark", value); return { state: buildPopupPayload("bookmarks") };
+        case "removeBookmark": await command("remove", value); return { state: buildPopupPayload("bookmarks") };
+        case "clearHistory": await command("clearHistory"); return { state: buildPopupPayload("history") };
+        case "selectTab": { const tgt = tabs.find((x) => x.id === Number(value)); if (tgt) select(tgt); break; }
+        case "closeTab": { const tgt = tabs.find((x) => x.id === Number(value)); if (tgt) close(tgt); return { state: buildPopupPayload("tabs") }; }
+        case "tabPin": await command("pin", Number(value)); break;
+        case "tabDup": { const tgt = tabs.find((x) => x.id === Number(value)); if (tgt) select(add(tgt.url, tgt.private)); break; }
+        case "detachTab": await command("detachTab", Number(value)); break;
+        case "tabGroup": { const tgt = tabs.find((x) => x.id === Number(value)); if (tgt) { select(tgt); show("group"); } break; }
+        case "tabSplit": await command("split", Number(value)); break;
+        case "tabMute": { const tgt = tabs.find((x) => x.id === Number(value)); const pw = web(tgt); if (pw) pw.setAudioMuted(!pw.isAudioMuted()); break; }
+        case "undo": await command("undo"); break;
+        case "openLink": if (safe(value)) select(add(value, active.private)); break;
+        case "copyText": if (value) clipboard.writeText(String(value)); break;
+        case "searchText": if (value) { const u = address(String(value), data.prefs, active.private); if (u) select(add(u, active.private)); } break;
+        case "back": await command("back"); break;
+        case "forward": await command("forward"); break;
+        case "reload": await command("reload"); break;
+        case "zoom":
+          if (w) {
+            const nz = Math.max(0.5, Math.min(3, (w.getZoomFactor() || 1) + Number(value || 0)));
+            w.setZoomFactor(nz);
+            emit();
+            return { zoom: Math.round(nz * 100) };
+          }
+          break;
+        case "fullscreen": win.setFullScreen(!win.isFullScreen()); break;
+        case "print": w?.print(); break;
+        case "devtools": w?.openDevTools({ mode: "detach" }); break;
+        case "read": { const art = await command("read"); if (art) show("reader"); break; }
+        case "qr": show("qr"); break;
+        case "translatePage": await command("translatePage"); break;
+        case "snapshot": await command("snapshot"); break;
+        case "toggleVertical": await command("prefs", { verticalTabs: !data.prefs.verticalTabs }); break;
+        case "toggleCollapsed": await command("prefs", { collapsed: !data.prefs.collapsed }); break;
+        case "setCollapsed": await command("prefs", { collapsed: value === "true" }); return { state: buildPopupPayload("menu") };
+        case "splitToggle": {
+          const other = tabs.find((x) => x.space === data.space && x.id !== active.id && x.url);
+          await command("split", other?.id || 0);
+          break;
+        }
+        case "toggleAdblock": await command("prefs", { adblockEnabled: !data.prefs.adblockEnabled }); return { state: buildPopupPayload("shield") };
+        case "toggleSiteAdblock": if (adblocker) adblocker.toggleSite(value || active.url); emit(); return { state: buildPopupPayload("shield") };
+        case "adblockLevel": await command("prefs", { adblockLevel: value }); return { state: buildPopupPayload("shield") };
+        case "updateAdblock": if (adblocker) await adblocker.updateLists(); emit(); break;
+        case "extToggle": {
+          const ex = store.list().find((x) => x.id === value);
+          if (ex) await store.manage(win, { id: value, op: ex.enabled ? "disable" : "enable" });
+          emit();
+          return { state: buildPopupPayload("store") };
+        }
+        case "extPin":
+          await store.manage(win, { id: value, op: "pin" });
+          emit();
+          return { state: buildPopupPayload("store") };
+        case "extOpenPopup":
+          await store.manage(win, { id: value, op: "popup" });
+          break;
+        case "extOptions":
+          await store.manage(win, { id: value, op: "options" });
+          break;
+        case "extManage":
+          show("store");
+          win.webContents.executeJavaScript(`detail=${JSON.stringify(String(value || ""))};render(s,true);`).catch(() => {});
+          break;
+        case "extUpdateCws":
+          await store.manage(win, { id: value, op: "updateCws" });
+          emit();
+          break;
+        case "extRemove":
+          await store.manage(win, { id: value, op: "remove" });
+          emit();
+          return { state: buildPopupPayload("store") };
+        case "extInstall":
+          await store.manage(win, { id: value, op: "install" });
+          emit();
+          break;
+        case "dlShow": { const d = downloads.find((x) => x.id === Number(value)); if (d?.path) shell.showItemInFolder(d.path); break; }
+        case "dlPause": await command("download", { id: Number(value), op: "pause" }); return { state: buildPopupPayload("downloads") };
+        case "dlRemove": await command("download", { id: Number(value), op: "remove" }); return { state: buildPopupPayload("downloads") };
+        case "openFolder": shell.openPath(folder || app.getPath("downloads")); break;
+        case "mediaCmd": {
+          const [id, mop, mv] = String(value || "").split("|");
+          media.act({ id: Number(id), op: mop, value: Number(mv) }, active.private);
+          return { state: buildPopupPayload("media") };
+        }
+        case "pref": if (value && typeof value === "object") await command("prefs", value); break;
+        case "quit": app.quit(); break;
+      }
+      emit(true);
+    });
+    win.on("resize", () => { closePopup(); layout(); });
+    win.on("move", closePopup);
     nativeTheme.on("updated", () => { updateTitlebar(); emit(); });
     win.on("close", () => {
       quitting = true;
+      closePopup();
+      if (popupWin && !popupWin.isDestroyed()) popupWin.destroy();
+      adblocker?.saveMeta();
+      try {
+        const obj = {};
+        for (const [k, v] of [...faviconCache.entries()].slice(-300)) obj[k] = v;
+        fs.writeFileSync(getFaviconCacheFile(), JSON.stringify(obj));
+      } catch {}
+      if (data.prefs.clearOnExit) normal?.clearCache().catch(() => {});
       persist();
       for (let t of tabs) dispose(t);
     });

@@ -1,5 +1,49 @@
 [
   {
+    "id": "darkmode",
+    "name": "Dark Mode — Тёмная тема",
+    "cat": "Оформление",
+    "desc": "Переводит светлые сайты в комфортную тёмную тему (аналог Dark Reader).",
+    "hashes": {
+      "manifest.json": "3058bf6299c4c6ec42076949c06fa59537c2f1e5e2a868184d3d2a34531a3fa1",
+      "page.js": "e1fb0eaf492b3f7c982e29a8433d143d94eea1d5f2c98a7b1ec70d3637d00cb5"
+    },
+    "version": "1.0.0"
+  },
+  {
+    "id": "clearurls",
+    "name": "ClearURLs — Очистка ссылок",
+    "cat": "Приватность",
+    "desc": "Автоматически удаляет utm_*, yclid, fbclid, gclid трекеры из ссылок.",
+    "hashes": {
+      "manifest.json": "765a74148292764f461a52208d20b588a3c6fed3efd5454896de7168f1fafac9",
+      "page.js": "0b1e2ddf2b50984666580bad8b2a03c8ea88afd3618dfebd440992871a81c4dd"
+    },
+    "version": "1.0.0"
+  },
+  {
+    "id": "speedcontrol",
+    "name": "Video Speed — Скорость видео",
+    "cat": "Медиа",
+    "desc": "Управление скоростью YouTube и HTML5 видео клавишами [ , ] и \\\\ .",
+    "hashes": {
+      "manifest.json": "c7e569ac542cdf2e39fb0dc2b587e90217c656e62d757b2109c3fa7843dbe1f9",
+      "page.js": "303fa3416ab230b7c8699a0fafd65a87ca1f039dcd23ee59d0f324d993ad3d5b"
+    },
+    "version": "1.0.0"
+  },
+  {
+    "id": "anticookie",
+    "name": "Cookie Shield — Анти-баннеры",
+    "cat": "Приватность",
+    "desc": "Скрывает навязчивые баннеры согласия с cookie и всплывающие окна.",
+    "hashes": {
+      "manifest.json": "dc4c688e5b38b196a1708be192446ca542b15ccf07d103c41072c1721db7b283",
+      "page.js": "1d0207ab31df9500029eca6f48218c937f582b2768931c53bbaf933a89cc3fca"
+    },
+    "version": "1.0.0"
+  },
+  {
     "id": "focus",
     "name": "Фокус",
     "cat": "Чтение",

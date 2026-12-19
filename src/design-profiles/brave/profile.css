@@ -1,8 +1,65 @@
-body.profile-brave { --profile-radius:11px; --profile-tab-radius:8px; --profile-gap:4px; --profile-focus:#fb976c; --theme-bg:#1f1b28; --theme-bar:#29243a; --theme-card:#393248; --theme-ink:#f7f4fb; --theme-muted:#c5bfce; --theme-line:#5d506d; --theme-accent:#ff9a67; --theme-tab:#40374f; }
-body.profile-brave #strip { background:#1f1b28 !important; }
-body.profile-brave #strip .active { background:#40374f; border-top:2px solid #ff9a67; }
-body.profile-brave #nav { background:#29243a !important; }
-body.profile-brave #nav form { max-width:none; }
-body.profile-brave .home .brandWord { color:#ff9a67; letter-spacing:.14em; }
-body.profile-brave .suggestBox { background:#393248; border-color:#ff9a6777; }
-body.profile-brave .suggestRow.selected,body.profile-brave .suggestRow:hover { background:#ff9a672b; }
+/* Brave — Orange lion Shields accent, scenic NTP with real AdBlock stats widget */
+body.profile-brave {
+  --profile-radius: 10px;
+  --profile-tab-radius: 9px;
+  --profile-gap: 4px;
+  --profile-focus: #fb542b;
+  --bg: #17181c;
+  --bar: #1e1f24;
+  --card: #282a32;
+  --ink: #f3f3f7;
+  --muted: #a5a6b5;
+  --border: rgba(255,255,255,0.10);
+  --sel: rgba(251,84,43,0.18);
+  --accent: #fb542b;
+}
+body.profile-brave #titlebar { display: none; }
+body.profile-brave #strip {
+  height: 38px;
+  background: #17181c !important;
+  padding: 5px 145px 0 8px;
+  -webkit-app-region: drag;
+}
+body.profile-brave #strip button, body.profile-brave #strip .tab { -webkit-app-region: no-drag; }
+body.profile-brave #strip .tab { height: 31px; border-radius: 8px 8px 0 0 !important; margin-right: 2px; }
+body.profile-brave #strip .tab.active { background: #30313a; border-top: 2px solid #fb542b; color: #fff; }
+body.profile-brave #nav { height: 44px; background: #30313a !important; padding: 5px 10px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+body.profile-brave #nav form { height: 32px; background: #17181c; border-radius: 99px; border: 1px solid rgba(255,255,255,0.10); }
+body.profile-brave #nav [data-act="shield"] { color: #fb542b; }
+
+/* Brave NTP */
+body.profile-brave .start-brave {
+  max-width: 820px; width: 100%; padding: 80px 28px 110px; margin: 0 auto;
+  display: flex; flex-direction: column; align-items: center;
+}
+body.profile-brave .braveSearch {
+  width: 100%; max-width: 560px; height: 48px; border-radius: 14px !important;
+  background: rgba(23,24,28,0.84) !important; backdrop-filter: blur(18px);
+  border: 1px solid rgba(255,255,255,0.16) !important; margin-bottom: 24px;
+}
+body.profile-brave .braveTiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+body.profile-brave .braveTiles button {
+  flex-direction: column; gap: 6px; padding: 10px 8px; border-radius: 12px; width: 78px;
+  background: rgba(23,24,28,0.72); backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,0.10);
+}
+body.profile-brave .braveTileIco { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; color: #fff; font-weight: 700; }
+body.profile-brave .braveStats {
+  position: fixed; left: 22px; bottom: 20px; display: flex; gap: 18px;
+  padding: 12px 18px; border-radius: 14px;
+  background: rgba(23,24,28,0.80); backdrop-filter: blur(18px); border: 1px solid rgba(255,255,255,0.12);
+}
+body.profile-brave .braveStats b { display: block; font-size: 20px; color: #fb542b; font-variant-numeric: tabular-nums; }
+body.profile-brave .braveStats span { font-size: 10.5px; color: #c5c6d4; }
+
+/* Brave Private */
+body.profile-brave .priv-brave {
+  background: linear-gradient(155deg, #241438, #14121d); border-radius: 18px; padding: 48px 36px;
+  border: 1px solid rgba(251,84,43,0.22); max-width: 780px; width: 100%;
+}
+body.profile-brave .privCards3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 26px; text-align: left; }
+body.profile-brave .privCards3 > div { background: rgba(255,255,255,0.06); padding: 14px; border-radius: 12px; display: flex; flex-direction: column; gap: 6px; }
+body.profile-brave .privCards3 svg { color: #fb542b; }
+
+/* Brave Settings */
+body.profile-brave .control .sections button.on { background: rgba(251,84,43,0.16); color: #fb542b; border-radius: 8px; }
+body.profile-brave .control .wrap .row { background: #23242b; border-radius: 8px; padding: 10px 14px; margin-bottom: 6px; }

@@ -1,3 +1,67 @@
-body.profile-void { --profile-radius:5px; --profile-tab-radius:4px; --profile-gap:4px; --profile-focus:#d7dce2; }
-body.profile-void.vertical #rail { background:linear-gradient(155deg,#30343bdc,#1c2028eb 55%,#16191fef) !important; backdrop-filter:blur(22px) saturate(115%); }
-body.profile-void .home .profileHomeLabel { display:none; }
+/* VOID Original — Signature obsidian & luminous slate-blue original aesthetic (NOT Chrome!) */
+body.profile-void {
+  --profile-radius: 12px;
+  --profile-tab-radius: 8px;
+  --profile-gap: 5px;
+  --profile-focus: #8aa4ff;
+  --bg: #0b0d11;
+  --bar: #12151c;
+  --card: #1a1f29;
+  --ink: #edf0f7;
+  --muted: #8f98a8;
+  --border: rgba(255,255,255,0.09);
+  --sel: rgba(138,164,255,0.16);
+  --accent: #8aa4ff;
+}
+body.profile-void #titlebar { display: none; }
+body.profile-void.vertical #rail {
+  background: linear-gradient(170deg, #161a24, #0f1218 65%, #0c0e13) !important;
+  border-right: 1px solid rgba(255,255,255,0.08);
+}
+body.profile-void #strip {
+  height: 40px;
+  background: #0f1218 !important;
+  padding: 5px 145px 0 10px;
+  -webkit-app-region: drag;
+}
+body.profile-void #strip button, body.profile-void #strip .tab { -webkit-app-region: no-drag; }
+body.profile-void #strip .tab.active {
+  background: #1a1f29;
+  border: 1px solid rgba(138,164,255,0.28);
+  border-bottom: 0;
+  color: #fff;
+}
+body.profile-void #nav {
+  background: #12151c !important;
+  border-bottom: 1px solid rgba(255,255,255,0.07);
+  padding: 6px 145px 6px 12px;
+}
+body.profile-void.horizontal #nav { padding-right: 12px; }
+body.profile-void #nav form {
+  background: #1a1f29;
+  border: 1px solid rgba(255,255,255,0.10);
+  border-radius: 12px;
+}
+body.profile-void #nav form:focus-within { border-color: #8aa4ff; box-shadow: 0 0 0 3px rgba(138,164,255,0.16); }
+
+/* VOID Start Page */
+body.profile-void .start-void { width: 100%; max-width: 760px; margin: 0 auto; padding: 56px 24px; }
+body.profile-void .voidHero { display: flex; flex-direction: column; align-items: center; gap: 18px; width: 100%; }
+body.profile-void .voidHero .brandWord { font-size: 62px; font-weight: 300; letter-spacing: 0.28em; color: #eef1f7; padding-left: 0.28em; }
+body.profile-void .voidSearch {
+  width: 100%; max-width: 580px; height: 50px; border-radius: 16px !important;
+  background: rgba(26,31,41,0.88) !important; backdrop-filter: blur(20px);
+  border: 1px solid rgba(138,164,255,0.22) !important;
+  box-shadow: 0 14px 40px rgba(0,0,0,0.42);
+}
+body.profile-void .voidShortcuts button {
+  background: rgba(26,31,41,0.75); border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 12px; padding: 10px 8px;
+}
+body.profile-void .voidShortcuts button:hover { border-color: rgba(138,164,255,0.4); transform: translateY(-2px); }
+
+/* VOID Settings */
+body.profile-void .control { background: #0d1016; }
+body.profile-void .control .sections { background: #12151c; border-right: 1px solid rgba(255,255,255,0.08); }
+body.profile-void .control .sections button.on { background: rgba(138,164,255,0.16); color: #8aa4ff; border-radius: 9px; }
+body.profile-void .control .wrap .row { background: #161a23; border: 1px solid rgba(255,255,255,0.07); border-radius: 10px; padding: 10px 14px; margin-bottom: 6px; }

@@ -7,20 +7,32 @@ const weatherCache = new Map();
 const weatherPending = new Map();
 const weatherDescriptions = (code) => code === 0 ? "Ясно" : code <= 3 ? "Облачно" : code <= 48 ? "Туман" : code <= 67 ? "Дождь" : code <= 77 ? "Снег" : code <= 82 ? "Ливень" : code <= 86 ? "Снегопад" : "Гроза";
 exports.backdrop = (win, p) => {
-  const wanted = native && p.glass;
-  if (wanted !== applied)
-    try {
-      win.setBackgroundMaterial(wanted ? "acrylic" : "none");
-      win.setBackgroundColor(wanted ? "#00000000" : "#19212a");
-      applied = wanted;
-    } catch {
-      applied = false;
-      win.setBackgroundColor("#19212a");
+  // Real Windows 11 Desktop Acrylic glass when p.glass is enabled so the PC desktop
+  // actually shows through glass sidebars/tab bars (not just the in-app wallpaper!).
+  const wantAcrylic = Boolean(native && p && p.glass);
+  const light = Boolean(
+    p && (p.theme === "light" || ["Light", "Paper"].includes(p.style)),
+  );
+  try {
+    if (wantAcrylic) {
+      win.setBackgroundColor("#00000000");
+      win.setBackgroundMaterial("acrylic");
+      applied = true;
+    } else {
+      if (applied) {
+        win.setBackgroundMaterial("none");
+        applied = false;
+      }
+      win.setBackgroundColor(light ? "#e5e7e8" : "#111318");
     }
+  } catch {
+    applied = false;
+    try { win.setBackgroundColor(light ? "#e5e7e8" : "#111318"); } catch {}
+  }
 };
 exports.material = () =>
   applied
-    ? "Acrylic"
+    ? "Acrylic (рабочий стол)"
     : native
       ? "Solid"
       : "Solid · Acrylic требует Windows 11 22H2+";

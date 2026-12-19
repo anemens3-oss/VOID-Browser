@@ -1,81 +1,312 @@
-body.profile-zen { --profile-radius:11px; --profile-tab-radius:8px; --profile-gap:7px; --profile-focus:#d8d2c4; --theme-bg:#1d1c1c; --theme-bar:#282725; --theme-card:#34312e; --theme-ink:#e7e2d6; --theme-muted:#b8b2a7; --theme-line:#544d45; --theme-accent:#e0d4c0; --theme-tab:#4a433a; }
-body.profile-zen #rail { background:linear-gradient(150deg,#474038e8,#282727e8 60%,#242323e8) !important; padding:8px; }
-body.profile-zen #rail .arrows { order:1; }
-body.profile-zen #rail .space { order:2; }
-body.profile-zen #rail .addTab { order:3; }
-body.profile-zen #rail .tabs { order:4; }
-body.profile-zen #rail .railFoot { order:8; }
-body.profile-zen #rail .tab.active { background:#eee2cb22; border-left:2px solid #e0d4c0; }
-body.profile-zen #nav { background:#2b2928db !important; }
-body.profile-zen #nav form { background:#1b1b1bcc; border:1px solid #6d675d; }
-body.profile-zen .home .profileHomeLabel { display:block; font:italic 38px Georgia,serif; color:#e7e2d6; margin-bottom:18px; }
-body.profile-zen .suggestBox { width:min(580px,100%); background:#34312e; border-color:#766e63; border-radius:11px; }
-body.profile-zen .suggestRow.selected,body.profile-zen .suggestRow:hover { background:#eee2cb22; }
-
-/* Measured against the supplied 1426×893 live Zen window capture. */
-body.profile-zen { --profile-radius:8px; --profile-tab-radius:6px; --profile-gap:5px; --profile-focus:#88b9d8; --theme-bg:#121013; --theme-bar:#2c2d2e; --theme-card:#404143; --theme-ink:#e7e7e7; --theme-muted:#afb0b2; --theme-line:#464749; --theme-accent:#88b9d8; --theme-tab:#4a4b4d; padding-top:0; background:#121013; }
-body.profile-zen #titlebar { display:block; left:var(--side); right:0; width:auto; height:32px; padding:0; background:#121013; }
-body.profile-zen #titlebar span { display:none; }
-body.profile-zen #rail { flex:none; min-width:0; width:var(--side); background:#2c2d2e !important; border-right:1px solid #47484a; padding:7px; gap:4px; position:relative; }
-body.profile-zen #rail > .flex { height:30px; flex:none; }
-body.profile-zen #rail .logo { width:29px; flex:none; font-size:0; letter-spacing:0; padding:0; justify-content:center; min-height:28px; color:#b8b8ba; }
-body.profile-zen #rail .logo img { display:none; }
-body.profile-zen #rail .logo::after { content:'···'; font-size:17px; line-height:1; letter-spacing:2px; }
-body.profile-zen #rail [data-act="collapse"] { width:27px; min-width:27px; height:28px; padding:4px; }
-body.profile-zen #rail .arrows { order:0; position:absolute; top:7px; left:91px; right:6px; display:flex; gap:1px; border:0; padding:0; }
-body.profile-zen #rail .arrows button { padding:5px; width:29px; min-width:29px; height:28px; color:#a5a6a8; }
-body.profile-zen #rail .arrows button[data-act="home"] { display:none; }
-body.profile-zen #rail .space { order:1; margin-top:51px; height:49px; padding:8px 7px 15px; border-top:0; border-bottom:1px solid #47484a; }
-body.profile-zen #rail .space select { font-size:13px; font-weight:550; color:#c2c3c4; }
-body.profile-zen #rail .space [data-val="spaces"] { display:none; }
-body.profile-zen #rail .addTab { order:2; height:34px; min-height:34px; margin-top:7px; padding:4px 10px; background:transparent; border-radius:6px; font-size:13px; text-align:left; }
-body.profile-zen #rail .tabs { order:3; padding-top:0; }
-body.profile-zen #rail .tab { height:36px; border-radius:6px; padding:2px 6px; }
-body.profile-zen #rail .tab.active { background:#4a4b4d; border-left:0; box-shadow:none; }
-body.profile-zen #rail .tab.active button:last-child { opacity:0; }
-body.profile-zen #rail .tab.active:hover button:last-child,body.profile-zen #rail .tab.active:focus-within button:last-child { opacity:1; }
-body.profile-zen #rail .railFoot { order:8; border:0; padding:0; justify-content:space-between; }
-body.profile-zen #rail .railFoot button { width:29px; min-width:29px; padding:5px; }
-body.profile-zen #rail .miniPlayer {
-  order:7; position:relative; flex:none; width:100%; min-width:0;
-  margin:0 0 3px; padding:7px 8px 5px; border:1px solid #3e4247;
-  border-radius:9px; background:#171b20; box-shadow:0 5px 16px #0005;
-  color:#e7eaed; backdrop-filter:none;
+/* Zen Browser — Faithful to original Zen live captures (zen_orig_main.png & zen_audio.png) */
+body.profile-zen {
+  --profile-radius: 8px;
+  --profile-tab-radius: 7px;
+  --profile-gap: 4px;
+  --profile-focus: #88b9d8;
+  --bg: #111113;
+  --bar: #1a1a1d;
+  --card: #28282c;
+  --ink: #ebebee;
+  --muted: #9898a0;
+  --border: rgba(255,255,255,0.08);
+  --sel: rgba(255,255,255,0.11);
+  --accent: #f26545;
+  background: #111113;
 }
-body.profile-zen #rail .miniHead { min-height:18px; gap:4px; }
-body.profile-zen #rail .miniHead img { display:none; }
-body.profile-zen #rail .miniHead strong { font-size:10px; font-weight:550; }
-body.profile-zen #rail .miniHead small { display:none; }
-body.profile-zen #rail .miniHead button { width:18px; height:18px; padding:1px; }
-body.profile-zen #rail .miniProgress { height:2px; margin:4px 0 0; }
-body.profile-zen #rail .miniLive { font-size:9px; color:#b5bec6; margin:5px 0 1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-body.profile-zen #rail .miniControls { justify-content:center; gap:18px; }
-body.profile-zen #rail .miniControls button { min-width:25px; width:25px; height:25px; padding:3px; border-radius:5px; }
-body.profile-zen #rail .miniControls button svg { width:16px; height:16px; }
-body.profile-zen #rail .miniSources { position:absolute; z-index:4; left:0; bottom:calc(100% + 5px); width:100%; margin:0; padding:4px; background:#171b20; border:1px solid #3e4247; box-shadow:0 8px 20px #0008; }
-body.profile-zen main { min-width:0; background:#121013; }
-body.profile-zen.zenWeb #surface { margin-top:32px; }
-body.profile-zen #nav { position:fixed; z-index:12; left:7px; top:42px; width:174px; height:38px; padding:0; border:0; background:transparent !important; }
-body.profile-zen #nav > button { display:none; }
-body.profile-zen #nav form { height:36px; max-width:none; border:0; background:#48494b; border-radius:7px; padding:0 10px; font-size:13px; }
-body.profile-zen #nav form #security { display:none; }
-body.profile-zen #nav form input { min-width:0; }
-body.profile-zen #nav .suggestBox { width:440px; background:#353638; border-color:#56575a; }
-body.profile-zen #surface { background:#121013; }
-body.profile-zen .landing .wall { opacity:0 !important; }
-body.profile-zen .landing .home { max-width:none; width:100%; padding:171px 18px 30px; color:#f5f5f5; text-shadow:none; }
-body.profile-zen .home .profileHomeLabel { display:flex; align-items:center; justify-content:center; gap:31px; font:700 56px/1.2 "Segoe UI",sans-serif; letter-spacing:-.045em; color:#fafafa; margin:0; }
-body.profile-zen .home .profileHomeLabel::before { content:""; width:38px; height:38px; border:3px double #f26545; border-radius:50%; box-shadow:inset 0 0 0 4px #121013,inset 0 0 0 6px #f26545,inset 0 0 0 9px #121013,inset 0 0 0 11px #f26545; }
-body.profile-zen .home .widgets { display:none; }
-body.profile-zen .home .search { width:min(852px,calc(100% - 40px)); max-width:none; height:53px; margin:80px auto 0; padding:0 18px; border:0; border-radius:28px; background:#242427; box-shadow:none; color:#aeb0b2; font-size:14px; }
-body.profile-zen #surface.landing { overflow:hidden; }
-body.profile-zen .home .search > svg { display:none; }
-body.profile-zen .home .search::before { content:"G"; font:700 21px Arial,sans-serif; color:#4285f4; }
-body.profile-zen .home .search button,body.profile-zen .home .shortcuts,body.profile-zen .home .recent,body.profile-zen .home .notice { display:none; }
-body.profile-zen .landing .customize { width:31px; height:31px; overflow:hidden; font-size:0; padding:5px; border:0; border-radius:8px; background:#8ec1e6; color:#101215; margin:-40px 10px 9px; }
-body.profile-zen.zenCompact #rail { position:fixed; z-index:50; top:0; bottom:0; left:-180px; width:188px; box-shadow:16px 0 40px #0008; transition:left .22s ease; }
-body.profile-zen.zenCompact #titlebar { left:0; }
-body.profile-zen.zenCompact #rail:hover,body.profile-zen.zenCompact #rail:focus-within { left:0; }
-body.profile-zen.zenCompact #nav { z-index:51; transform:translateX(-180px); transition:transform .22s ease; }
-body.profile-zen.zenCompact #rail:hover ~ main #nav,body.profile-zen.zenCompact #rail:focus-within ~ main #nav { transform:translateX(0); }
-@media (prefers-reduced-motion:reduce) { body.profile-zen.zenCompact #rail,body.profile-zen.zenCompact #nav { transition:none; } }
+body.profile-zen #titlebar {
+  display: block;
+  position: fixed !important;
+  top: 0;
+  left: var(--side);
+  right: 0;
+  width: auto;
+  height: 32px;
+  padding: 0;
+  background: transparent;
+  -webkit-app-region: drag;
+  z-index: 10;
+}
+body.profile-zen.zenWeb #titlebar { background: #111113; }
+body.profile-zen:has(#splitBar:not([hidden])) #titlebar { display: none !important; }
+body.profile-zen #titlebar::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 44px;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(255,255,255,0.18);
+  pointer-events: none;
+  transition: background 0.16s ease, width 0.16s ease;
+}
+body.profile-zen #titlebar:hover::after {
+  background: rgba(255,255,255,0.36);
+  width: 64px;
+}
+body.profile-zen #titlebar span { display: none; }
+body.profile-zen #rail {
+  flex: none;
+  min-width: 0;
+  width: var(--side);
+  background: color-mix(in srgb, var(--bar) var(--alpha, 70%), transparent) !important;
+  backdrop-filter: blur(var(--blur, 0px)) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(var(--blur, 0px)) saturate(140%) !important;
+  border-right: 0;
+  box-shadow: inset -1px 0 0 rgba(255,255,255,0.06);
+  padding: 6px 7px 8px;
+  gap: 3px;
+  position: relative;
+}
+body.profile-zen #rail > .flex { height: 28px; flex: none; gap: 2px; -webkit-app-region: drag; }
+body.profile-zen #rail > .flex button,
+body.profile-zen #rail .arrows button { -webkit-app-region: no-drag; }
+body.profile-zen:not(.Glass) { background: #111113; }
+body.profile-zen.Glass #rail {
+  background: color-mix(in srgb, var(--bar) var(--alpha, 58%), transparent) !important;
+  backdrop-filter: blur(var(--blur, 16px)) saturate(155%) !important;
+  -webkit-backdrop-filter: blur(var(--blur, 16px)) saturate(155%) !important;
+  box-shadow: inset -1px 0 0 rgba(255,255,255,0.12);
+}
+body.profile-zen.Glass.zeroGlass #rail {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+}
+body.profile-zen #rail .logo {
+  width: 26px; flex: none; font-size: 0; letter-spacing: 0; padding: 0;
+  display: inline-grid; place-items: center; min-height: 26px; color: #e6e8ef;
+}
+body.profile-zen #rail .logo img { display: none; }
+body.profile-zen #rail .logo::after { content: '···'; font-size: 16px; line-height: 1; letter-spacing: 1.5px; }
+body.profile-zen #rail [data-act="collapse"] { width: 26px; min-width: 26px; height: 26px; min-height: 26px; padding: 4px; color: #e6e8ef; }
+body.profile-zen #rail .arrows {
+  order: 0; position: absolute; top: 6px; right: 7px;
+  display: flex; gap: 1px; border: 0; padding: 0;
+}
+body.profile-zen #rail .arrows button { padding: 4px; width: 26px; min-width: 26px; height: 26px; min-height: 26px; color: #e6e8ef; }
+body.profile-zen #rail .arrows button:disabled { opacity: 0.36; }
+body.profile-zen #rail .arrows button svg { width: 15px; height: 15px; }
+body.profile-zen #rail .arrows button[data-act="home"] { display: none; }
+
+/* Light mode Zen glass readability */
+body.profile-zen:is(.Light, .Paper) #rail .logo,
+body.profile-zen:is(.Light, .Paper) #rail [data-act="collapse"],
+body.profile-zen:is(.Light, .Paper) #rail .arrows button,
+body.profile-zen:is(.Light, .Paper) #rail .space select,
+body.profile-zen:is(.Light, .Paper) #rail .addTab,
+body.profile-zen:is(.Light, .Paper) #rail .railFoot button {
+  color: #1f242c !important;
+}
+body.profile-zen:is(.Light, .Paper) #rail .space {
+  border-bottom-color: rgba(0,0,0,0.10);
+}
+body.profile-zen:is(.Light, .Paper) #rail .railFoot {
+  border-top-color: rgba(0,0,0,0.10);
+}
+body.profile-zen:is(.Light, .Paper) #nav form {
+  background: rgba(255,255,255,0.74) !important;
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,0.10) !important;
+}
+body.profile-zen:is(.Light, .Paper) #nav form input {
+  color: #171a20 !important;
+}
+body.profile-zen:is(.Light, .Paper) #nav form input::placeholder {
+  color: #5b626e !important;
+}
+
+/* Sidebar URL Pill directly below top controls */
+body.profile-zen #nav {
+  position: fixed; z-index: 12; left: 7px; top: 40px;
+  width: calc(var(--side) - 14px); height: 34px; padding: 0; border: 0;
+  background: transparent !important;
+}
+body.profile-zen #nav > button { display: none; }
+body.profile-zen #nav form {
+  height: 33px; max-width: none; border: 0;
+  background: rgba(20, 21, 26, 0.72); border-radius: 8px; padding: 0 10px; font-size: 12px; gap: 6px;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.10);
+}
+body.profile-zen #nav form:focus-within { border: 0; box-shadow: 0 0 0 1.5px rgba(255,255,255,0.34); background: rgba(24,25,31,0.88); }
+body.profile-zen #nav form #security { display: none; }
+body.profile-zen #nav form input {
+  min-width: 0; padding: 0; font-size: 12px; color: #f0f0f5;
+  text-overflow: ellipsis; overflow: hidden; white-space: nowrap;
+}
+body.profile-zen #nav .suggestBox { width: 460px; background: #222226; border: 1px solid rgba(255,255,255,0.14); border-radius: 10px; box-shadow: 0 18px 40px rgba(0,0,0,0.65); }
+
+/* Clean quiet Space header (matching zen_orig_main.png) */
+body.profile-zen #rail .space {
+  order: 1; margin-top: 44px; height: 32px; padding: 0 2px 6px;
+  border-top: 0; border-bottom: 1px solid rgba(255,255,255,0.08);
+  -webkit-app-region: drag;
+}
+body.profile-zen #rail .space select,
+body.profile-zen #rail .space button { -webkit-app-region: no-drag; }
+body.profile-zen #rail .space select {
+  font-size: 12px; font-weight: 600; color: #f0f1f5;
+  background: transparent; border: 0; padding: 2px 4px;
+  appearance: none; -webkit-appearance: none;
+}
+body.profile-zen #rail .space [data-val="spaces"] { display: none; }
+
+body.profile-zen #rail .addTab {
+  order: 2; height: 30px; min-height: 30px; margin-top: 5px;
+  padding: 4px 8px; background: transparent; border-radius: 7px;
+  font-size: 12px; color: #e2e4ec; justify-content: flex-start; gap: 8px;
+}
+body.profile-zen #rail .addTab svg { width: 14px; height: 14px; }
+body.profile-zen #rail .addTab:hover { background: rgba(255,255,255,0.07); color: #fff; }
+
+body.profile-zen #rail .tabs {
+  order: 3;
+  padding-top: 2px;
+  gap: 2px;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255,255,255,0.22) transparent;
+}
+body.profile-zen #rail .tabs::-webkit-scrollbar { width: 4px; }
+body.profile-zen #rail .tabs::-webkit-scrollbar-track { background: transparent; }
+body.profile-zen #rail .tabs::-webkit-scrollbar-thumb {
+  background: rgba(255,255,255,0.16);
+  border-radius: 99px;
+}
+body.profile-zen #rail .tabs:hover::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.34); }
+body.profile-zen #rail .tabs::-webkit-scrollbar-button { display: none; height: 0; }
+body.profile-zen #rail .tab {
+  height: 32px; min-height: 32px; border-radius: 7px; padding: 0 6px; margin: 0;
+  font-size: 12px; color: rgba(240,241,245,0.88); display: flex; align-items: center; gap: 4px;
+}
+body.profile-zen #rail .tab .favicon,
+body.profile-zen #rail .tab .voidTabIcon img { width: 14px; height: 14px; border-radius: 3px; flex: none; }
+body.profile-zen #rail .tab.active {
+  background: rgba(22, 23, 28, 0.72); color: #fff; border-left: 0;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.12), 0 2px 8px rgba(0,0,0,0.18);
+}
+body.profile-zen:is(.Light, .Paper) #rail .tab { color: #1f232a; }
+body.profile-zen:is(.Light, .Paper) #rail .tab.active {
+  background: rgba(255,255,255,0.68); color: #111318;
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,0.08), 0 2px 8px rgba(0,0,0,0.08);
+}
+body.profile-zen #rail .tab button:last-child { opacity: 0; width: 20px; min-width: 20px; height: 20px; min-height: 20px; padding: 2px; }
+body.profile-zen #rail .tab:hover button:last-child,
+body.profile-zen #rail .tab.active:hover button:last-child { opacity: 0.85; }
+
+/* Authentic compact Zen Media Player pinned cleanly above footer (matches zen_audio.png!) */
+body.profile-zen #rail .miniPlayer {
+  order: 7;
+  background: #141417;
+  border: 1px solid rgba(255,255,255,0.09);
+  border-radius: 9px;
+  padding: 7px 8px 5px;
+  margin: 4px 0 3px;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+}
+body.profile-zen #rail .miniSources {
+  position: absolute; z-index: 8; left: 0; bottom: calc(100% + 5px); width: 100%;
+  padding: 4px; background: #19191d; border: 1px solid rgba(255,255,255,0.14);
+  border-radius: 9px; box-shadow: 0 12px 26px rgba(0,0,0,0.7);
+}
+
+/* Minimal calm Zen footer */
+body.profile-zen #rail .railFoot {
+  order: 8; border-top: 1px solid rgba(255,255,255,0.06);
+  padding: 5px 1px 0; justify-content: space-between; display: flex; gap: 2px;
+  -webkit-app-region: drag;
+}
+body.profile-zen #rail .railFoot button { -webkit-app-region: no-drag; }
+body.profile-zen #rail .railFoot button {
+  width: 28px; min-width: 28px; height: 28px; min-height: 28px;
+  padding: 5px; color: #e0e2eb; border-radius: 7px;
+}
+body.profile-zen #rail .railFoot button svg { width: 15px; height: 15px; }
+body.profile-zen #rail .railFoot button:hover { color: #fff; background: rgba(255,255,255,0.08); }
+
+/* Floating rounded Zen content viewport */
+body.profile-zen main { min-width: 0; background: #111113; }
+body.profile-zen.zenWeb #surface { margin-top: 32px; }
+body.profile-zen.zenWeb #splitBar:not([hidden]) ~ #surface,
+body.profile-zen.zenWeb #storeBar:not([hidden]) ~ #surface { margin-top: 0 !important; }
+body.profile-zen #surface { background: #111113; }
+body.profile-zen #surface.landing { overflow: hidden; }
+body.profile-zen .start-zen {
+  width: 100%; height: 100%; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 46px; padding: 24px;
+}
+body.profile-zen .zenCenterBrand {
+  display: flex; align-items: center; gap: 20px;
+  font-size: 54px; font-weight: 700; letter-spacing: -0.04em; color: #f6f6f8;
+}
+body.profile-zen .zenConcentric {
+  width: 42px; height: 42px; border-radius: 50%;
+  border: 3px solid #f26545;
+  box-shadow: inset 0 0 0 4px #111113, inset 0 0 0 6px #f26545, inset 0 0 0 10px #111113, inset 0 0 0 12px #f26545;
+}
+body.profile-zen .zenSearch {
+  width: min(740px, calc(100% - 36px)); max-width: 740px; height: 50px;
+  border-radius: 25px !important;
+  background: rgba(34,34,38,0.88) !important; border: 0 !important;
+  padding: 0 20px !important; box-shadow: 0 8px 28px rgba(0,0,0,0.3);
+}
+body.profile-zen .zenSearchGlyph {
+  width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+  background: #fff; color: #4285f4; font: 800 13px Arial, sans-serif; flex: none;
+}
+body.profile-zen .zenCust {
+  width: 32px; height: 32px; padding: 6px; border-radius: 8px;
+  background: #26262b; color: #d1d2d6; border: 0;
+}
+
+/* Zen Compact Mode — buttery GPU-accelerated slide + fade driven by JS zenPeek!
+ * Never collapses while moving cursor over #rail, #nav, tabs, or scrollbar. */
+body.profile-zen.zenCompact #rail {
+  position: fixed;
+  z-index: 50;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 188px;
+  transform: translateX(-182px);
+  opacity: 0.01;
+  box-shadow: 18px 0 44px rgba(0,0,0,0.58);
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+  will-change: transform, opacity;
+}
+body.profile-zen.zenCompact #titlebar { left: 6px; }
+body.profile-zen.zenCompact.zenPeek #rail,
+body.profile-zen.zenCompact #rail:focus-within {
+  transform: translateX(0);
+  opacity: 1;
+}
+body.profile-zen.zenCompact main { z-index: auto !important; }
+body.profile-zen.zenCompact #nav {
+  z-index: 51;
+  left: 7px;
+  width: 174px;
+  transform: translateX(-196px);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
+  will-change: transform, opacity;
+}
+body.profile-zen.zenCompact.zenPeek #nav,
+body.profile-zen.zenCompact #rail:focus-within ~ main #nav,
+body.profile-zen.zenCompact #nav:focus-within {
+  transform: translateX(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+body.profile-zen.zenCompact.zenPeek #titlebar { left: 188px; }
+
+/* Zen Settings */
+body.profile-zen .control { background: #141416; }
+body.profile-zen .control .sections { background: #1b1b1e; border-right: 1px solid rgba(255,255,255,0.08); }
+body.profile-zen .control .sections button.on { background: rgba(242,101,69,0.18); color: #f26545; border-radius: 7px; }
+body.profile-zen .control .wrap .row { background: #1d1e22; border-radius: 8px; padding: 10px 14px; margin-bottom: 6px; border: 1px solid rgba(255,255,255,0.06); }

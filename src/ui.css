@@ -76,7 +76,7 @@ body {
 .Glass aside,
 .Glass nav,
 .Glass .box {
-  backdrop-filter: blur(20px);
+  backdrop-filter: blur(var(--blur, 0px));
   background: color-mix(in srgb, var(--card) var(--alpha), transparent);
 }
 [hidden] {
@@ -1131,20 +1131,21 @@ button:disabled, input:disabled, select:disabled { opacity: .38; cursor: not-all
 .row input:not([type="checkbox"]):not([type="range"]), .row select, .sections input,
 .search, nav form { border: 1px solid var(--border); background: var(--card); }
 input[type="checkbox"] {
-  appearance:none; -webkit-appearance:none; flex:0 0 44px; width:44px; height:24px;
-  border:1px solid color-mix(in srgb,var(--ink) 35%,transparent); border-radius:6px !important;
-  background:var(--card); padding:0; position:relative; cursor:pointer;
-  transition:background-color var(--motion-fast),border-color var(--motion-fast),box-shadow var(--motion-fast);
+  appearance:none; -webkit-appearance:none; flex:0 0 42px; width:42px; height:24px;
+  border:0; border-radius:999px !important;
+  background:rgba(255,255,255,0.22); padding:0; position:relative; cursor:pointer;
+  transition:background-color 0.18s cubic-bezier(0.22,1,0.36,1);
 }
-input[type="checkbox"]::before {
-  content:""; position:absolute; width:18px; height:18px; left:2px; top:2px;
-  background:var(--ink); border-radius:4px; transition:transform var(--motion-fast),background-color var(--motion-fast);
+input[type="checkbox"]::before { display:none !important; content:none !important; }
+input[type="checkbox"]::after {
+  content:""; position:absolute; width:18px; height:18px; left:3px; top:3px;
+  background:#fff; border-radius:50%; box-shadow:0 1px 3px rgba(0,0,0,0.35);
+  transition:transform 0.18s cubic-bezier(0.22,1,0.36,1);
 }
-input[type="checkbox"]:hover:not(:disabled) { border-color:var(--accent); }
-input[type="checkbox"]:checked { background:var(--accent); border-color:var(--accent); }
-input[type="checkbox"]:checked::before { background:var(--bg); transform:translateX(20px); }
-input[type="checkbox"]:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
-@media (prefers-reduced-motion:reduce) { input[type="checkbox"],input[type="checkbox"]::before { transition:none; } }
+input[type="checkbox"]:checked { background:var(--accent); }
+input[type="checkbox"]:checked::after { transform:translateX(18px); }
+input[type="checkbox"]:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+@media (prefers-reduced-motion:reduce) { input[type="checkbox"],input[type="checkbox"]::after { transition:none; } }
 input[type="range"] {
   appearance: none; -webkit-appearance: none; flex: 1 1 180px; max-width: 250px;
   height: 28px; padding: 0; border: 0; background: transparent; cursor: pointer;

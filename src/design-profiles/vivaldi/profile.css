@@ -1,9 +1,54 @@
-body.profile-vivaldi { --profile-radius:6px; --profile-tab-radius:5px; --profile-gap:4px; --profile-focus:#fa7777; --theme-bg:#202427; --theme-bar:#333a3e; --theme-card:#3e474b; --theme-ink:#f2f5f4; --theme-muted:#c5cfcd; --theme-line:#657175; --theme-accent:#eb7777; --theme-tab:#4c575c; }
-body.profile-vivaldi #strip { background:#333a3e !important; }
-body.profile-vivaldi #strip .tab { margin:1px; border-top:2px solid transparent; }
-body.profile-vivaldi #strip .active { background:#4c575c; border-top-color:#eb7777; }
-body.profile-vivaldi #nav { background:#333a3e !important; }
-body.profile-vivaldi #nav form { max-width:none; }
-body.profile-vivaldi .profileTools { border-right:2px solid #eb7777; }
-body.profile-vivaldi .home .profileHomeLabel { display:none; }
-body.profile-vivaldi .home .brandWord { display:none; }
+/* Vivaldi — Compact power-user chrome, left Panel Bar, Tab Stacks & bottom Status Bar */
+body.profile-vivaldi {
+  --profile-radius: 4px;
+  --profile-tab-radius: 4px;
+  --profile-gap: 3px;
+  --profile-focus: #ef3939;
+  --bg: #232429;
+  --bar: #2e2f36;
+  --card: #383a42;
+  --ink: #f0f2f5;
+  --muted: #a8b0bc;
+  --border: rgba(255,255,255,0.11);
+  --sel: rgba(239,57,57,0.22);
+  --accent: #ef3939;
+}
+body.profile-vivaldi #titlebar { display: none; }
+body.profile-vivaldi #dock { background: #27282e; border-right: 1px solid var(--border); }
+body.profile-vivaldi #strip {
+  height: 36px;
+  background: #232429 !important;
+  padding: 4px 145px 0 6px;
+  -webkit-app-region: drag;
+}
+body.profile-vivaldi #strip button, body.profile-vivaldi #strip .tab { -webkit-app-region: no-drag; }
+body.profile-vivaldi #strip .tab { height: 29px; margin: 0 1px; border-radius: 4px 4px 0 0 !important; border-top: 2px solid transparent; font-size: 12px; }
+body.profile-vivaldi #strip .tab.active { background: #3e404a; border-top-color: #ef3939; color: #fff; }
+body.profile-vivaldi #nav { height: 38px; background: #2e2f36 !important; padding: 3px 8px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+body.profile-vivaldi #nav form { height: 28px; background: #232429; border-radius: 4px; border: 1px solid rgba(255,255,255,0.12); }
+
+/* Vivaldi Status Bar (shown only in Vivaldi!) */
+#statusBar {
+  height: 24px; flex: 0 0 24px; display: flex; align-items: center; gap: 6px;
+  padding: 0 10px; background: #27282e; border-top: 1px solid rgba(255,255,255,0.10);
+  font-size: 11px; color: #a8b0bc;
+}
+#statusBar button { min-height: 18px; height: 20px; padding: 0 5px; font-size: 11px; border-radius: 3px; gap: 4px; }
+#statusBar button svg { width: 12px; height: 12px; }
+#statusBar .sbSpacer { flex: 1; }
+
+/* Vivaldi Speed Dial */
+body.profile-vivaldi .start-vivaldi { max-width: 840px; width: 100%; padding: 34px 24px; margin: 0 auto; }
+body.profile-vivaldi .vivFolders { display: flex; justify-content: center; gap: 8px; margin-bottom: 18px; }
+body.profile-vivaldi .vivFolders button { padding: 5px 14px; border-radius: 99px; font-size: 12px; background: rgba(255,255,255,0.06); }
+body.profile-vivaldi .vivFolders button.on { background: #ef3939; color: #fff; }
+body.profile-vivaldi .vivSearch { width: 100%; max-width: 520px; margin: 0 auto 26px; height: 38px; border-radius: 4px !important; background: #2e2f36 !important; }
+body.profile-vivaldi .vivDial { display: grid; grid-template-columns: repeat(auto-fill, minmax(126px, 1fr)); gap: 12px; width: 100%; }
+body.profile-vivaldi .vivCard { flex-direction: column; padding: 0; border-radius: 6px; overflow: hidden; background: #2e2f36; border: 1px solid rgba(255,255,255,0.09); height: 96px; gap: 0; }
+body.profile-vivaldi .vivCardPreview { flex: 1; width: 100%; display: grid; place-items: center; font-weight: 700; font-size: 20px; border-bottom: 2px solid transparent; }
+body.profile-vivaldi .vivCard .cut { padding: 5px 6px; font-size: 11px; width: 100%; text-align: center; }
+body.profile-vivaldi .vivAdd { justify-content: center; border-style: dashed; color: var(--muted); }
+
+/* Vivaldi Settings */
+body.profile-vivaldi .control .sections button.on { background: #ef393926; color: #ff6b6b; border-radius: 3px; }
+body.profile-vivaldi .control .wrap .row { background: #2e2f36; border-radius: 4px; padding: 8px 12px; margin-bottom: 4px; }

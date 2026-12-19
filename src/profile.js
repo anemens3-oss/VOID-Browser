@@ -17,14 +17,15 @@ const { designProfiles } = require("./design-profiles/profiles");
 const defaults = {
   theme: "dark",
   style: "Graphite",
+  colorScheme: "default",
   zen: true,
   designProfile: "void",
   collapsed: false,
   width: 236,
   radius: 5,
   density: 40,
-  alpha: 87,
-  blur: 0,
+  alpha: 58,
+  blur: 16,
   dim: 28,
   fit: "cover",
   accent: "#aeb4bc",
@@ -45,7 +46,7 @@ const defaults = {
   smooth: true,
   scrollMs: 170,
   scrollPower: 100,
-  glass: false,
+  glass: true,
   tint: "#6a819b",
   position: "center",
   gestures: false,
@@ -65,6 +66,30 @@ const defaults = {
   readSize: 20,
   readWidth: 740,
   font: 14,
+  language: "ru",
+  startupMode: "restore",
+  verticalTabs: false,
+  tabPreview: true,
+  bookmarksBar: false,
+  adblockEnabled: true,
+  adblockLevel: "standard",
+  doNotTrack: true,
+  httpsOnly: false,
+  blockPopups: true,
+  safeBrowsing: true,
+  clearOnExit: false,
+  spellcheck: true,
+  highContrast: false,
+  reducedMotion: false,
+  defaultZoom: 100,
+  mediaPipButton: true,
+  mediaCompact: false,
+  askDownloadLocation: false,
+  sidebarSide: "left",
+  gxCpuLimit: 0,
+  gxRamLimit: 0,
+  gxNetLimit: 0,
+  gxSounds: false,
 };
 const engines = {
   Google: "https://www.google.com/search?q=",
@@ -125,10 +150,14 @@ function clean(p = {}) {
     ["radius", 0, 30],
     ["dim", 0, 95],
     ["blur", 0, 30],
-    ["alpha", 45, 100],
+    ["alpha", 0, 100],
     ["readWidth", 450, 1100],
     ["readSize", 14, 36],
     ["font", 12, 18],
+    ["defaultZoom", 50, 200],
+    ["gxCpuLimit", 0, 100],
+    ["gxRamLimit", 0, 16],
+    ["gxNetLimit", 0, 100],
   ])
     obj[k] = Math.max(min, Math.min(max, Math.round(obj[k])));
   for (let [k, allowed] of Object.entries({
@@ -138,9 +167,14 @@ function clean(p = {}) {
     widgetSize: ["compact", "expanded"],
     widgetOrder: ["clock-first", "weather-first"],
     style: ["Dark", "Light", "Monochrome", "Graphite", "Custom", "Minimal", "Glass", "Loft", "Classic", "Night", "Paper"],
+    colorScheme: ["default", "obsidian", "ocean", "amethyst", "emerald", "amber", "ruby", "sunset", "nord", "paper-light", "custom"],
     fit: ["cover", "contain", "auto"],
     engine: [...Object.keys(engines), "Custom"],
     secret: [...Object.keys(engines), "Custom"],
+    language: ["ru", "en"],
+    startupMode: ["restore", "home", "blank"],
+    adblockLevel: ["standard", "aggressive"],
+    sidebarSide: ["left", "right"],
   }))
     if (!allowed.includes(obj[k])) obj[k] = defaults[k];
   if (!/^#[a-f\d]{6}$/i.test(obj.accent)) obj.accent = defaults.accent;
@@ -180,24 +214,46 @@ const items = (a) =>
         .map((t) => ({
           url: safe(t.url),
           title: String(t.title || t.url).slice(0, 300),
+          favicon: /^data:image\/(png|svg\+xml|x-icon|jpeg|webp);base64,[A-Za-z0-9+/=]{1,30000}$/.test(t?.favicon || "") ? t.favicon : "",
         }))
     : [];
+function cleanGradient(g) {
+  if (!g || typeof g !== "object") return null;
+  const type = ["mesh", "linear", "radial"].includes(g.type) ? g.type : "mesh";
+  const angle = Math.max(0, Math.min(360, Math.round(Number(g.angle) || 135)));
+  const brightness = Math.max(20, Math.min(160, Math.round(Number(g.brightness) || 100)));
+  const softness = Math.max(20, Math.min(95, Math.round(Number(g.softness) || 58)));
+  const base = /^#[a-f\d]{6}$/i.test(g.base || "") ? g.base : "#091124";
+  const rawPts = Array.isArray(g.points) ? g.points.slice(0, 6) : [];
+  const points = rawPts
+    .filter((pt) => pt && /^#[a-f\d]{6}$/i.test(pt.color || ""))
+    .map((pt) => ({
+      x: Math.max(0, Math.min(100, Math.round(Number(pt.x) || 50))),
+      y: Math.max(0, Math.min(100, Math.round(Number(pt.y) || 50))),
+      color: pt.color,
+    }));
+  if (points.length < 2) return null;
+  return { type, angle, brightness, softness, base, points };
+}
 function profile(data = {}) {
   let spaces = (Array.isArray(data.spaces) ? data.spaces : [])
     .slice(0, 40)
     .map((s) => ({
       name: String(s.name).slice(0, 48),
-      wall: /^(?:art-(?:[0-9]|[1-3][0-9]|4[0-3])|#[0-9a-f]{6})$/.test(s.wall)
-        ? s.wall
-        : /^wall-[a-f0-9-]+\.png$/.test(s.wall)
+      wall: s.wall === "gradient"
+        ? "gradient"
+        : /^(?:art-(?:[0-9]|[1-3][0-9]|4[0-3])|#[0-9a-f]{6})$/.test(s.wall)
           ? s.wall
-          : "",
+          : /^wall-[a-f0-9-]+\.png$/.test(s.wall)
+            ? s.wall
+            : "",
+      gradient: cleanGradient(s.gradient),
       style: clean(s).style,
     }));
   if (!spaces.length)
     spaces = [
       { name: "Личное", wall: "art-0", style: "Graphite" },
-      { name: "Работа", style: "Graphite" },
+      { name: "Работа", wall: "art-1", style: "Graphite" },
     ];
   return {
     recentWalls: Array.isArray(data.recentWalls)
@@ -226,4 +282,4 @@ function profile(data = {}) {
       })),
   };
 }
-module.exports = { profile, clean, safe, address, items, engines, hotkeys };
+module.exports = { profile, clean, cleanGradient, safe, address, items, engines, hotkeys };

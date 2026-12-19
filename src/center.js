@@ -105,45 +105,55 @@ function players() {
 }
 
 const sections = [
-  ["settings", "Основные", "house", "general запуск start уведомления"],
-  [
-    "studio",
-    "Внешний вид",
-    "palette",
-    "appearance blur glass zen classic обои шрифт",
-  ],
-  ["search", "Поиск", "search", "search подсказки Google"],
-  ["spaces", "Пространства", "folder", "tabs вкладки группы"],
-  ["privacy", "Приватность", "shield-check", "security cookie камера"],
-  ["store", "Расширения", "puzzle", "extensions VPN Mozilla"],
-  ["downloads", "Загрузки", "download", "downloads файлы"],
-  ["perf", "Быстродействие", "clock-3", "performance память ram gpu cpu"],
+  ["settings", "Основные", "house", "general запуск start"],
+  ["studio", "Внешний вид", "palette", "appearance blur glass zen classic обои шрифт тема режимы"],
+  ["tabPrefs", "Вкладки", "layers", "tabs вертикальные закреплённые группы"],
+  ["startup", "Запуск", "app-window", "startup восстановление стартовая"],
+  ["search", "Поиск", "search", "search подсказки Google DuckDuckGo"],
+  ["privacy", "Конфиденциальность", "shield-check", "privacy cookie камера история"],
+  ["adblock", "Блокировка рекламы", "shield", "adblock реклама трекеры фильтры easylist"],
+  ["security", "Безопасность", "lock-keyhole", "security https popups safe"],
+  ["store", "Расширения", "puzzle", "extensions xpi crx mozilla"],
+  ["downloads", "Загрузки", "download", "downloads файлы папка"],
+  ["language", "Язык", "languages", "language русский english проверка"],
+  ["accessibility", "Доступность", "accessibility", "accessibility контраст масштаб анимации"],
+  ["mediaPrefs", "Медиаплеер", "audio-lines", "media zen player pip звук"],
   ["keys", "Клавиши и мышь", "keyboard", "mouse wheel scroll жесты прокрутка"],
-  [
-    "advanced",
-    "Дополнительно",
-    "settings",
-    "advanced копия импорт экспорт сброс",
-  ],
+  ["perf", "Производительность", "cpu", "performance память ram gpu cpu gx"],
+  ["advanced", "Дополнительно", "settings", "advanced копия импорт экспорт сброс"],
 ];
 function control(title, body) {
+  const dp = typeof currentDesignProfile === "function" ? currentDesignProfile(p) : { name: "VOID", brandLogo: "void-mark.png" };
+  const labelMap = {
+    settings: "settings", studio: "appearance", tabPrefs: "tabs", startup: "startup",
+    search: "search", privacy: "privacy", adblock: "adblock", security: "security",
+    store: "extensions", downloads: "downloads", language: "language",
+    accessibility: "accessibility", mediaPrefs: "media", keys: "keys",
+    perf: "perf", advanced: "advanced",
+  };
   return (
-    '<div class="control"><section class="sections"><b>VOID Control Center</b><input type="search" id="settingsSearch" aria-label="Поиск по настройкам" placeholder="Найти настройку">' +
+    '<div class="control"><section class="sections">' +
+    '<div style="display:flex;align-items:center;gap:8px;padding:4px 10px 10px">' +
+    '<img src="' + esc(dp.brandLogo || "void-mark.png") + '" alt="" style="width:20px;height:20px;object-fit:contain">' +
+    '<b style="padding:0">' + esc(dp.name) + '</b></div>' +
+    '<input type="search" id="settingsSearch" aria-label="Поиск по настройкам" placeholder="' + (typeof tr === "function" ? tr("findSettings") : "Найти настройку") + '">' +
     sections
       .map(
-        ([key, label, icon, tags]) =>
-          '<div data-keywords="' +
-          (label + " " + tags).toLowerCase() +
-          '">' +
-          action("panel", label, icon, key, s.panel === key ? "on" : "") +
-          "</div>",
+        ([key, label, icon, tags]) => {
+          const text = typeof tr === "function" && labelMap[key] ? tr(labelMap[key]) : label;
+          return '<div data-keywords="' +
+            (label + " " + text + " " + tags).toLowerCase() +
+            '">' +
+            action("panel", text, icon, key, s.panel === key ? "on" : "") +
+            "</div>";
+        },
       )
       .join("") +
     '</section><div class="wrap"><div class="flex"><h2 class="grow">' +
     esc(title) +
     "</h2>" +
     btn("panel", "ellipsis", "Меню", "", "menu") +
-    btn("panel", "x", "Закрыть") +
+    btn("panel", "x", typeof tr === "function" ? tr("close") : "Закрыть") +
     "</div>" +
     body +
     "</div></div>"
@@ -151,6 +161,9 @@ function control(title, body) {
 }
 function photoShelf() {
   return (
+    '<h3>Конструктор градиентных обоев</h3>' +
+    (typeof renderGradientEditor === "function" ? renderGradientEditor() : "") +
+    '<h3>Фотографии и обои</h3>' +
     '<div class="flex"><input type="search" id="catalogQuery" placeholder="Поиск" aria-label="Поиск обоев" value="' +
     esc(query) +
     '"><select id="category" aria-label="Категория"><option value="">Все категории</option>' +
@@ -225,8 +238,14 @@ function photoShelf() {
 }
 let colorFilter = "";
 function exploreAmo() {
+  const popular = ["uBlock Origin", "AdGuard AdBlocker", "Dark Reader", "SponsorBlock", "Bitwarden", "Privacy Badger", "ClearURLs", "Tampermonkey", "Enhancer for YouTube", "Violentmonkey"];
   return (
-    '<p>Каталог Firefox. Установка XPI в Windows-версии VOID недоступна. Браузерный прокси не защищает другие программы.</p><form id="amoForm" class="flex"><input aria-label="Поиск Mozilla" type="search" placeholder="Название дополнения"><button class="btn">Искать на AMO</button></form><select id="amoCat" aria-label="Тематика"><option value="">По теме</option>' +
+    '<div class="adblockHero"><div><strong>Каталог расширений Mozilla (addons.mozilla.org)</strong><br><small style="color:var(--muted)">Текущий движок Windows — Electron/Chromium. Подписанные пакеты Firefox <code>.xpi</code> требуют движка Gecko (Android APK использует GeckoView и поддерживает AMO напрямую). В Windows доступны встроенный AdBlock (Ghostery/EasyList) и распакованные Chromium-расширения MV2/MV3.</small></div></div>' +
+    '<form id="amoForm" class="flex"><input aria-label="Поиск Mozilla" type="search" placeholder="Название дополнения"><button class="btn">Искать на AMO</button></form>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0">' +
+    popular.map((n) => '<button type="button" class="btn" style="font-size:11.5px;padding:4px 10px" data-act="amoQuick" data-val="' + esc(n) + '">' + esc(n) + '</button>').join("") +
+    '</div>' +
+    '<select id="amoCat" aria-label="Тематика"><option value="">По теме</option>' +
     options(
       [
         "Ad Blocking",

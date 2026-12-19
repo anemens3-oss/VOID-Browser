@@ -1,7 +1,72 @@
-body.profile-opera-gx { --profile-radius:5px; --profile-tab-radius:3px; --profile-gap:4px; --profile-focus:#ff4268; --theme-bg:#111016; --theme-bar:#1b1921; --theme-card:#25222d; --theme-ink:#f4edf1; --theme-muted:#b8aeb9; --theme-line:#714052; --theme-accent:#ff4268; --theme-tab:#322630; }
-body.profile-opera-gx #strip { background:#141118 !important; border-bottom:1px solid #ff426855; }
-body.profile-opera-gx #strip .tab { margin:1px 2px 0; clip-path:polygon(0 0,95% 0,100% 20%,100% 100%,0 100%); }
-body.profile-opera-gx #strip .active { background:#322630; border-top:2px solid #ff4268; }
-body.profile-opera-gx #nav { background:#1b1921 !important; }
-body.profile-opera-gx .profileTools { color:#ff4268; border-right-color:#ff426866; }
-body.profile-opera-gx .home .profileHomeLabel { display:none; }
+/* Opera GX — Sharp chamfered gaming tabs, neon crimson borders, GX Control & GX Corner */
+body.profile-opera-gx {
+  --profile-radius: 3px;
+  --profile-tab-radius: 2px;
+  --profile-gap: 3px;
+  --profile-focus: #fa1e4e;
+  --bg: #131117;
+  --bar: #0d0c11;
+  --card: #1b1721;
+  --ink: #f5ebf0;
+  --muted: #a699a8;
+  --border: #fa1e4e55;
+  --sel: rgba(250,30,78,0.22);
+  --accent: #fa1e4e;
+}
+body.profile-opera-gx #titlebar { display: none; }
+body.profile-opera-gx #dock { background: #0b090f; border-right: 1px solid #fa1e4e66; }
+body.profile-opera-gx #dock button { color: #fa1e4e; }
+body.profile-opera-gx #strip {
+  height: 38px;
+  background: #0d0c11 !important;
+  border-bottom: 1px solid #fa1e4e55;
+  padding: 5px 145px 0 8px;
+  -webkit-app-region: drag;
+}
+body.profile-opera-gx #strip button, body.profile-opera-gx #strip .tab { -webkit-app-region: no-drag; }
+body.profile-opera-gx #strip .tab {
+  height: 31px; margin: 0 2px; border-radius: 0 !important;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+  border: 0; color: #b6aab8; font-weight: 500;
+}
+body.profile-opera-gx #strip .tab.active {
+  background: #241720; color: #fff;
+  box-shadow: inset 0 2px 0 #fa1e4e;
+}
+body.profile-opera-gx #nav {
+  height: 42px; background: #141118 !important;
+  border-bottom: 1px solid #fa1e4e33; padding: 4px 10px;
+}
+body.profile-opera-gx #nav form {
+  height: 30px; background: #0d0c11; border: 1px solid #fa1e4e66; border-radius: 2px;
+}
+
+/* GX Speed Dial */
+body.profile-opera-gx .home.start-gx { max-width: 860px; width: 100%; padding: 62px 24px; margin: 0 auto; }
+body.profile-opera-gx .gxSearch {
+  width: 100%; max-width: 600px; margin: 0 auto 30px; height: 44px;
+  border-radius: 2px !important; background: #1b1721 !important; border: 1px solid #fa1e4e88 !important;
+  box-shadow: 0 0 22px rgba(250,30,78,0.16);
+}
+body.profile-opera-gx .gxDial { display: grid; grid-template-columns: repeat(auto-fill, minmax(126px, 1fr)); gap: 12px; width: 100%; }
+body.profile-opera-gx .gxCard {
+  flex-direction: column; height: 102px; padding: 12px; gap: 10px;
+  background: #1b1721; border: 1px solid #fa1e4e44; border-radius: 2px;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+  text-transform: uppercase; letter-spacing: 0.05em; font-size: 11px;
+}
+body.profile-opera-gx .gxCard:hover { border-color: #fa1e4e; background: #261822; box-shadow: 0 0 16px rgba(250,30,78,0.28); }
+body.profile-opera-gx .gxCardMark { width: 42px; height: 42px; border: 2px solid #fa1e4e; display: grid; place-items: center; font-size: 20px; font-weight: 800; }
+body.profile-opera-gx .gxCornerStrip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 26px; width: 100%; }
+body.profile-opera-gx .gxCornerStrip button {
+  padding: 12px; background: #1b1721; border: 1px solid #fa1e4e44; border-radius: 2px;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: #fa1e4e;
+}
+body.profile-opera-gx .gxCornerStrip button:hover { background: #fa1e4e; color: #fff; }
+
+/* GX Settings */
+body.profile-opera-gx .control { background: #0d0c11; }
+body.profile-opera-gx .control .sections { background: #0d0c11; border-right: 1px solid #fa1e4e55; }
+body.profile-opera-gx .control .sections b { color: #fa1e4e; text-transform: uppercase; letter-spacing: 0.1em; }
+body.profile-opera-gx .control .sections button.on { background: #fa1e4e26; color: #fa1e4e; border-left: 3px solid #fa1e4e; border-radius: 0; }
+body.profile-opera-gx .control .wrap .row { background: #1b1721; border: 1px solid #fa1e4e33; border-radius: 2px; padding: 10px 14px; margin-bottom: 5px; }

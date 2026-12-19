@@ -1,13 +1,121 @@
-body.profile-chrome { --profile-radius:24px; --profile-tab-radius:14px; --profile-gap:3px; --profile-focus:#83a9f9; --theme-bg:#292c35; --theme-bar:#353942; --theme-card:#3f434e; --theme-ink:#eff1f7; --theme-muted:#c0c5d0; --theme-line:#575d69; --theme-accent:#93b4fb; --theme-tab:#4a4e59; }
-body.profile-chrome #strip { background:#292c35 !important; padding-left:6px; }
-body.profile-chrome #strip .tab { margin:2px 1px 0; border-radius:14px 14px 0 0; }
-body.profile-chrome #strip .tab.active { background:#4a4e59; border-top:0; box-shadow:0 -1px 0 #ffffff25; }
-body.profile-chrome #nav { background:#4a4e59 !important; border-bottom:0; }
-body.profile-chrome #nav form { max-width:none; background:#292c35; }
-body.profile-chrome .home { max-width:620px; }
-body.profile-chrome .home .profileHomeLabel { display:none; }
-body.profile-chrome .home .brandWord { font-size:62px; letter-spacing:-.08em; padding-left:0; }
-body.profile-chrome #nav form:focus-within { border-radius:24px 24px 0 0; }
-body.profile-chrome .suggestBox { top:calc(100% - 1px); left:0; width:100%; max-height:430px; background:#353942; border-color:#6b707b; border-radius:0 0 24px 24px; padding:8px 8px 14px; box-shadow:0 18px 34px #10141d99; }
-body.profile-chrome .suggestRow { border-radius:18px; }
-body.profile-chrome .suggestRow:hover,body.profile-chrome .suggestRow.selected { background:#666c7880; }
+/* Google Chrome — Material You rounded pill chrome, curved tabs & classic NTP */
+body.profile-chrome {
+  --profile-radius: 24px;
+  --profile-tab-radius: 12px;
+  --profile-gap: 4px;
+  --profile-focus: #8ab4f8;
+  --bg: #202124;
+  --bar: #292a2d;
+  --card: #35363a;
+  --ink: #e8eaed;
+  --muted: #9aa0a6;
+  --border: rgba(255,255,255,0.10);
+  --sel: rgba(138,180,248,0.18);
+  --accent: #8ab4f8;
+}
+body.profile-chrome #titlebar { display: none; }
+body.profile-chrome #strip {
+  height: 36px;
+  background: #1f2228 !important;
+  padding: 4px 142px 0 6px;
+  -webkit-app-region: drag;
+  border-bottom: 0;
+  gap: 0;
+  align-items: flex-end;
+}
+body.profile-chrome #strip button,
+body.profile-chrome #strip .tab { -webkit-app-region: no-drag; }
+body.profile-chrome #strip .tabs { gap: 2px; align-items: flex-end; height: 32px; }
+body.profile-chrome #strip > button {
+  width: 26px;
+  min-width: 26px;
+  height: 26px;
+  min-height: 26px;
+  padding: 0;
+  margin: 0 2px 3px 0;
+  border: 0 !important;
+  border-radius: 50%;
+  background: transparent;
+  color: #a8adb8;
+}
+body.profile-chrome #strip > button:hover { background: rgba(255,255,255,0.08); color: #f1f3f4; }
+body.profile-chrome #strip .tab {
+  height: 32px;
+  min-width: 48px;
+  max-width: 224px;
+  margin: 0;
+  padding: 0 6px 0 8px;
+  border-radius: 10px 10px 0 0 !important;
+  border: 0 !important;
+  color: #a8adb8;
+  font-size: 12px;
+  background: transparent;
+  position: relative;
+}
+body.profile-chrome #strip .tab:hover:not(.active) { background: rgba(255,255,255,0.07); }
+body.profile-chrome #strip .tab.active {
+  background: #353840 !important;
+  color: #f1f3f4 !important;
+  box-shadow: none !important;
+  z-index: 2;
+}
+body.profile-chrome #strip .tab button { border: 0 !important; background: transparent !important; }
+body.profile-chrome #strip .classicSpace span.cut { display: none; }
+body.profile-chrome #strip .classicSpace { width: 26px; min-width: 26px; padding: 0; }
+body.profile-chrome #nav {
+  height: 40px;
+  background: #353840 !important;
+  border-top: 0 !important;
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+  padding: 4px 8px;
+  gap: 3px;
+}
+body.profile-chrome #nav > button {
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 0 !important;
+  border-radius: 50%;
+  background: transparent;
+}
+body.profile-chrome #nav > button:hover { background: rgba(255,255,255,0.10); }
+body.profile-chrome #nav form {
+  height: 30px;
+  max-width: none;
+  background: #23262d;
+  border: 1px solid transparent;
+  border-radius: 99px;
+  padding: 0 12px;
+  gap: 6px;
+}
+body.profile-chrome #nav form:focus-within { border: 1.5px solid #a8c7fa; box-shadow: none; }
+body.profile-chrome #nav #security svg { width: 15px; height: 15px; opacity: 0.78; }
+body.profile-chrome .control .sections button.on {
+  background: rgba(138,180,248,0.16);
+  color: #8ab4f8;
+  border-radius: 0 99px 99px 0;
+  border-left: 0 !important;
+}
+
+/* Chrome NTP */
+body.profile-chrome .start-chrome { max-width: 600px; padding-top: clamp(70px, 16vh, 140px); text-align: center; margin: 0 auto; }
+body.profile-chrome .chromeWordmark { font-size: 76px; font-weight: 600; letter-spacing: -0.04em; color: #fff; margin-bottom: 26px; }
+body.profile-chrome .chromeSearch {
+  width: 100%; height: 46px; border-radius: 99px !important;
+  background: #303134 !important; border: 1px solid transparent !important;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.35); padding: 0 18px !important;
+}
+body.profile-chrome .chromeTiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 28px; width: 100%; }
+body.profile-chrome .chromeTiles button { flex-direction: column; gap: 8px; padding: 10px 4px; border-radius: 10px; background: transparent; border: 0; }
+body.profile-chrome .chromeTiles button:hover { background: rgba(255,255,255,0.08); }
+body.profile-chrome .chromeCircle { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 600; font-size: 18px; }
+body.profile-chrome .chromePlus { background: #303134; color: #e8eaed; }
+body.profile-chrome .customize { border-radius: 99px; background: #303134; color: #8ab4f8; border: 1px solid rgba(255,255,255,0.12); padding: 7px 14px; font-size: 12px; }
+body.profile-chrome .suggestBox { border-radius: 0 0 20px 20px; background: #303134; border-color: #5f6368; }
+
+/* Chrome Settings */
+body.profile-chrome .control .sections { background: #202124; }
+body.profile-chrome .control .sections button.on { background: rgba(138,180,248,0.16); color: #8ab4f8; border-radius: 0 99px 99px 0; }
+body.profile-chrome .control .wrap .row { background: #292a2d; border-radius: 10px; padding: 10px 16px; margin-bottom: 6px; }

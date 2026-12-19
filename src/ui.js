@@ -41,24 +41,38 @@ function miniPlayer() {
     sources.find((item) => item.playing) || sources[0];
   if (!m) return "";
   selectedMediaId = m.tabId;
-  const control = (op, icon, title, enabled = true) => enabled
-    ? btn("player", icon, title, "", m.tabId + "|" + op + "|0")
-    : '<button type="button" disabled title="' + esc(title) + '" aria-label="' + esc(title) + '">' + (icons[icon] || "") + '</button>';
-  return '<section class="miniPlayer" aria-label="Воспроизведение">' +
+  const pct = m.duration > 0 ? Math.min(100, Math.round(((m.time || 0) / m.duration) * 100)) : 0;
+  const control = (op, icon, title, cls = "") =>
+    '<button type="button" class="' + cls + '" data-act="player" data-val="' + m.tabId + '|' + op + '|0" title="' + esc(title) + '" aria-label="' + esc(title) + '">' + (icons[icon] || "") + '</button>';
+  return '<section class="miniPlayer' + (p.designProfile === "zen" ? ' isZenPlayer' : '') + '" aria-label="Воспроизведение">' +
+    (m.duration ? '<div class="miniTopProg"><i style="width:' + pct + '%"></i></div>' : '') +
     '<div class="miniHead">' +
-    (m.artwork ? '<img class="miniArtwork" src="' + esc(m.artwork) + '" alt="Обложка">' : '') +
-    (m.icon ? '<img class="miniFavicon" src="' + esc(m.icon) + '" alt="">' : '') +
-    '<div><strong>' + esc(mediaLabel(m)) + '</strong><small>' + esc(m.artist || m.source) + '</small></div>' +
+    (m.artwork
+      ? '<img class="miniArtwork" src="' + esc(m.artwork) + '" alt="">'
+      : '<span class="miniArtworkFallback">' + (icons["audio-lines"] || "") + '</span>') +
+    '<div class="miniMeta"><strong>' + esc(mediaLabel(m)) + '</strong><small>' + esc(m.artist || m.source) + '</small></div>' +
+    '<div class="miniHeadActions">' +
     (sources.length > 1 ? btn("mediaSources", "chevron-down", "Выбрать источник", "", "") : "") +
+    btn("select", "external-link", "Перейти к вкладке", "", m.tabId) +
+    btn("hideMedia", "x", "Скрыть", "", m.tabId) +
+    '</div>' +
     '</div>' +
     (mediaSourcesOpen && sources.length > 1 ? '<div class="miniSources">' + sources.map(item =>
-      '<button data-act="chooseMedia" data-val="' + item.tabId + '" aria-label="Источник: ' + esc(item.title || item.site || item.source) + '" aria-current="' + (item.tabId === m.tabId ? 'true' : 'false') + '">' +
+      '<button type="button" data-act="chooseMedia" data-val="' + item.tabId + '" aria-label="Источник: ' + esc(item.title || item.site || item.source) + '" aria-current="' + (item.tabId === m.tabId ? 'true' : 'false') + '">' +
       (item.icon ? '<img src="' + esc(item.icon) + '" alt="">' : '<span class="sourceDot ' + (item.playing ? 'playing' : '') + '"></span>') +
       '<span><strong class="cut">' + esc(item.title || item.site || item.source) + '</strong><small class="cut">' + esc(item.source) + '</small></span></button>'
     ).join('') + '</div>' : '') +
-    (m.duration ? '<progress class="miniProgress" value="' + Math.min(m.time || 0, m.duration) + '" max="' + m.duration + '"></progress>' : '') +
-    '<div class="miniLive">' + (m.playing ? 'Воспроизведение' : 'Пауза') + (m.duration ? ' · ' + stamp(m.time || 0) + ' / ' + stamp(m.duration) : '') + '</div>' +
-    '<div class="miniControls">' + control("prev", "skip-back", "Предыдущая", m.prev) + control("toggle", m.playing ? "pause" : "play", m.playing ? "Пауза" : "Играть") + control("next", "skip-forward", "Следующая", m.next) + '</div></section>';
+    '<div class="miniExpand">' +
+    (m.duration ? '<input type="range" class="miniSeek" data-id="' + m.tabId + '" min="0" max="' + Math.round(m.duration) + '" value="' + Math.min(Math.round(m.time || 0), Math.round(m.duration)) + '" style="--pct:' + pct + '%" aria-label="Позиция воспроизведения">' : '') +
+    '<div class="miniLive"><span>' + stamp(m.time || 0) + '</span><span>' + (m.duration ? stamp(m.duration) : (m.playing ? 'Live' : 'Пауза')) + '</span></div>' +
+    '</div>' +
+    '<div class="miniControls">' +
+    control("prev", "skip-back", "Предыдущая") +
+    control("toggle", m.playing ? "pause" : "play", m.playing ? "Пауза" : "Играть", "zenPlayBtn") +
+    control("next", "skip-forward", "Следующая") +
+    control("mute", m.muted ? "volume-x" : "volume-2", m.muted ? "Включить звук" : "Выключить звук") +
+    (p.mediaPipButton !== false ? control("pip", "picture-in-picture-2", "Картинка в картинке", "miniPipBtn") : '') +
+    '</div></section>';
 }
 function updateMiniPlayer(side, mini, bar) {
   if (!side || mini) return;
@@ -77,12 +91,26 @@ function updateMiniPlayer(side, mini, bar) {
     else if (markup) bar.querySelector(".railFoot")?.insertAdjacentHTML("beforebegin", markup);
     bar.dataset.media = signature;
   }
+  const topProg = bar.querySelector(".miniTopProg i");
+  if (topProg && selected) {
+    const dur = Math.round(selected.duration || 0);
+    const cur = Math.min(Math.round(selected.time || 0), dur);
+    topProg.style.width = (dur > 0 ? Math.round((cur / dur) * 100) : 0) + "%";
+  }
   const live = bar.querySelector(".miniLive");
-  if (live && selected)
-    live.textContent = (selected.playing ? "Воспроизведение" : "Пауза") +
-      (selected.duration ? " · " + stamp(selected.time || 0) + " / " + stamp(selected.duration) : "");
-  const progress = bar.querySelector(".miniProgress");
-  if (progress && selected) progress.value = Math.min(selected.time || 0, selected.duration);
+  if (live && selected) {
+    const spans = live.querySelectorAll("span");
+    if (spans[0]) spans[0].textContent = stamp(selected.time || 0);
+    if (spans[1]) spans[1].textContent = selected.duration ? stamp(selected.duration) : (selected.playing ? "Live" : "Пауза");
+  }
+  const seek = bar.querySelector(".miniSeek");
+  if (seek && selected && document.activeElement !== seek) {
+    const dur = Math.round(selected.duration || 0);
+    const cur = Math.min(Math.round(selected.time || 0), dur);
+    seek.max = dur;
+    seek.value = cur;
+    seek.style.setProperty("--pct", (dur > 0 ? Math.round((cur / dur) * 100) : 0) + "%");
+  }
 }
 const options = (a, v) =>
   a
@@ -99,7 +127,9 @@ let s,
   drag,
   wall = "",
   article,
-  qr;
+  qr,
+  zenPeeking = false,
+  zenHideTimer = null;
 const lessons = [
   [
     "tabs",
@@ -206,7 +236,7 @@ function tabList() {
     a
       .map((x) => {
         const tabIcon = x.loading ? icons["rotate-cw"]
-          : !x.url ? '<span class="voidTabIcon"><img src="void-mark.png" alt=""></span>'
+          : !x.url ? '<span class="newTabGlyph">' + (icons.compass || icons.globe) + '</span>'
           : x.favicon ? '<img class="favicon" alt="" src="' + esc(x.favicon) + '">'
           : x.private ? icons.glasses : icons.globe;
         let g =
@@ -237,28 +267,67 @@ function tabList() {
   );
 }
 function profileTools(design) {
-  if (!design.rail || design.layout === "side") return "";
+  if (!design.rail || sideDesignProfile(p)) return "";
   const tools = design.rail === "panels"
-    ? [["history", "История", "history"], ["bookmarks", "Закладки", "bookmark"], ["downloads", "Загрузки", "download"]]
-    : [["spaces", "Пространства", "folder"], ["bookmarks", "Закладки", "bookmark"], ["media", "Медиа", "audio-lines"]];
+    ? [["bookmarks", "Закладки", "bookmark"], ["downloads", "Загрузки", "download"], ["history", "История", "history"], ["tabs", "Вкладки", "layers"], ["media", "Медиа", "audio-lines"]]
+    : design.rail === "gx"
+      ? [["perf", "GX Control", "cpu"], ["spaces", "GX Пространства", "gamepad"], ["media", "GX Плеер", "audio-lines"], ["bookmarks", "Закладки", "bookmark"], ["history", "История", "history"]]
+      : [["spaces", "Пространства", "folder"], ["bookmarks", "Закладки", "bookmark"], ["history", "История", "history"], ["downloads", "Загрузки", "download"], ["media", "Медиа", "audio-lines"]];
   return '<div class="profileTools" aria-label="Быстрые панели">' +
     tools.map(([key, title, icon]) => btn("panel", icon, title, "", key)).join("") +
     "</div>" + '<div class="dockFoot">' +
-    btn("panel", "palette", "VOID Studio", "", "studio") +
+    btn("panel", "shield", "AdBlock", "", "adblock") +
+    btn("panel", "palette", "Темы", "", "studio") +
     btn("panel", "settings", "Настройки", "", "settings") + '</div>';
 }
-function toolbarButton(key) {
+function toolbarButton(key, design) {
+  const menuIcon = design?.menuIcon || "ellipsis";
+  if (key === "shield") {
+    const cnt = s?.adblock?.blockedSession || s?.blocked || 0;
+    return '<button type="button" class="shieldBtn" data-act="shieldPopup" title="AdBlock и защита" aria-label="AdBlock и защита">' +
+      icons[s?.adblock?.enabled === false ? "shield-off" : "shield"] +
+      (cnt > 0 ? '<span class="shieldBadge">' + (cnt > 99 ? "99+" : cnt) + '</span>' : '') +
+      '</button>';
+  }
   const buttons = {
     bookmark: ["bookmark", "star", "Закладка"],
     media: ["panel", "audio-lines", "Media Center", "media"],
     private: ["private", "glasses", "Инкогнито"],
     downloads: ["panel", "download", "Загрузки", "downloads"],
-    store: ["panel", "puzzle", "VOID Store", "store"],
+    store: ["openCws", "puzzle", "Магазин расширений Chrome (ПКМ — управление)"],
     profile: ["panel", "user-round", "Профиль", "profile"],
-    menu: ["panel", "ellipsis", "Меню", "menu"],
+    menu: ["panel", menuIcon, "Меню", "menu"],
+    verticalToggle: ["toggleVertical", "panel-left", "Вертикальные вкладки"],
+    split: ["splitToggle", "columns-2", "Разделить экран"],
+    copilot: ["panel", "sparkles", "Команды", "commands"],
+    share: ["qr", "share", "Поделиться"],
+    new: ["new", "plus", "Новая вкладка"],
+    tabs: ["panel", "layout-grid", "Вкладки", "tabs"],
+    snapshot: ["snapshot", "camera", "Снимок экрана"],
+    gxcontrol: ["gxPopup", "cpu", "GX Control"],
   };
-  const [action, icon, title, value = ""] = buttons[key];
-  return btn(action, icon, title, "", value);
+  const cfg = buttons[key];
+  if (!cfg) return "";
+  const [act, icon, title, value = ""] = cfg;
+  return btn(act, icon, title, "", value);
+}
+function renderStatusBar(design) {
+  const bar = $("statusBar");
+  if (!bar) return;
+  const show = statusBarDesignProfile(p);
+  bar.hidden = !show;
+  if (!show) { bar.innerHTML = ""; return; }
+  const clockStr = new Date().toLocaleTimeString("ru", { hour: "2-digit", minute: "2-digit" });
+  bar.innerHTML =
+    btn("panel", "panel-left", "Панели", "", "bookmarks") +
+    btn("panel", "shield", "AdBlock: " + (s.adblock?.blockedTotal || 0), String(s.adblock?.blockedTotal || 0), "adblock") +
+    btn("snapshot", "camera", "Снимок", "", "") +
+    btn("panel", "zap", "Команды", "", "commands") +
+    '<span class="sbSpacer"></span>' +
+    btn("panel", "clock-3", "Время", clockStr, "settings") +
+    btn("zoomOut", "minus", "Уменьшить", "", "") +
+    '<span>' + (s.zoom || 100) + '%</span>' +
+    btn("zoomIn", "plus", "Увеличить", "", "");
 }
 function arrangeHome(design) {
   const home = document.querySelector("#surface .home");
@@ -288,20 +357,60 @@ function render(next, force = false) {
   if (profileStyle.getAttribute("href") !== desiredStyle) profileStyle.setAttribute("href", desiredStyle);
   const sp = s.spaces[s.space],
     mini = side && p.collapsed && p.designProfile !== "zen";
+  const wallBg = sp.wall || "";
+  const appBg = $("appBg");
+  if (appBg) {
+    appBg.style.filter = "";
+    if (wallBg === "gradient" && sp.gradient && typeof buildGradientCss === "function") {
+      const gCss = buildGradientCss(sp.gradient);
+      if (gCss) {
+        appBg.style.backgroundImage = gCss.image;
+        appBg.style.backgroundColor = gCss.color;
+        appBg.style.filter = `blur(var(--blur, 0px)) brightness(${Math.round(gCss.brightness * ((100 - (p.dim || 0)) / 100))}%)`;
+      }
+    } else if (wallBg.startsWith("art-")) {
+      const item = catalog[Number(wallBg.slice(4))];
+      appBg.style.backgroundImage = item ? 'url("photos/' + item.file + '")' : "";
+      appBg.style.backgroundColor = "#0b1120";
+    } else if (wallBg.startsWith("#")) {
+      appBg.style.backgroundImage = "";
+      appBg.style.backgroundColor = wallBg;
+    } else if (wallBg.startsWith("wall-")) {
+      appBg.style.backgroundColor = "#0b1120";
+      cmd("wallData").then((u) => { if (u) appBg.style.backgroundImage = 'url("' + u + '")'; });
+    } else {
+      // Rich default aurora/twilight gradient for Start Page backdrop (desktop shows through Acrylic chrome when Glass is ON)
+      appBg.style.backgroundImage =
+        "radial-gradient(circle at 12% 22%, rgba(37,99,235,0.85) 0%, transparent 52%), " +
+        "radial-gradient(circle at 88% 78%, rgba(190,24,93,0.68) 0%, transparent 54%), " +
+        "linear-gradient(135deg, #07152e 0%, #0f172a 46%, #2b0f2f 100%)";
+      appBg.style.backgroundColor = "#091124";
+    }
+  }
+  const isLightStyle = p.theme === "light" || (p.theme === "system" && !s.dark) || ["Light", "Paper"].includes(sp.style) || p.colorScheme === "paper-light";
+  const isGlass = Boolean(p.glass || sp.style === "Glass");
+  const topChromeMap = { chrome: 76, firefox: 76, edge: 76, safari: 76, opera: 76, "opera-gx": 76, brave: 76, vivaldi: 76, void: 76 };
   document.body.className = [
-    s.dark ? "dark" : "",
-    side ? "vertical" : "horizontal",
+    isLightStyle ? "" : "dark",
+    side ? "vertical" : unifiedDesignProfile(p) ? "unified" : "horizontal",
     "profile-" + p.designProfile,
+    "scheme-" + (p.colorScheme || "default"),
     sp.style,
+    isGlass ? "Glass" : "",
+    isGlass && p.alpha === 0 && p.blur === 0 ? "zeroGlass" : "",
+    wallBg ? "hasWall" : "",
     mini ? "compact" : "",
     p.designProfile === "zen" && p.collapsed ? "zenCompact" : "",
+    p.designProfile === "zen" && p.collapsed && zenPeeking ? "zenPeek" : "",
     p.designProfile === "zen" && t.url && !s.panel && !t.error ? "zenWeb" : "",
-    p.motion ? "" : "still",
-    s.material === "Acrylic" ? "acrylic" : "",
+    p.motion && !p.reducedMotion ? "" : "still",
+    p.highContrast ? "highContrast" : "",
+    String(s.material || "").startsWith("Acrylic") ? "acrylic" : "",
     t.private ? "stealth" : "",
-  ].join(" ");
+  ].filter(Boolean).join(" ");
   let css = {
     "--tint": p.tint,
+    "--top-chrome": (side ? 0 : (topChromeMap[p.designProfile] || 76)) + "px",
     "--side": (p.designProfile === "zen" ? (p.collapsed ? 0 : Math.min(p.width, 188)) : (mini ? 56 : p.width)) + "px",
     "--density": p.density + "px",
     "--r": p.radius + "px",
@@ -406,7 +515,7 @@ function render(next, force = false) {
         tabList() +
         (mini
           ? btn("collapse", "panel-left-open", "Развернуть")
-          : miniPlayer() + '<div class="railFoot">' +
+          : miniPlayer() + '<div class="railExtStrip" id="railExtStrip"></div><div class="railFoot">' +
             btn("panel", "audio-lines", "Media Center", "", "media") +
             btn("panel", "history", "История", "", "history") +
             btn("panel", "bookmark", "Закладки", "", "bookmarks") +
@@ -414,8 +523,10 @@ function render(next, force = false) {
             btn("panel", "settings", "Настройки", "", "settings") +
             "</div>")
       : btn("panel", "chevron-down", "Поиск по вкладкам", "", "tabs") +
+        btn("scrollTabs", "chevron-left", "Прокрутить влево", "", "-180", "tabScrollBtn") +
         tabList() +
-        btn("new", "plus", "Новая вкладка") +
+        btn("scrollTabs", "chevron-right", "Прокрутить вправо", "", "180", "tabScrollBtn") +
+        btn("new", "plus", tr("newTab")) +
         btn(
           "panel",
           "folder",
@@ -438,15 +549,80 @@ function render(next, force = false) {
   updateMiniPlayer(side, mini, bar);
   let n = $("nav");
   let mode = side && !mini ? "side" : "top";
-  if (n.dataset.mode !== mode + ":" + p.designProfile) {
-    n.dataset.mode = mode + ":" + p.designProfile;
+  const langKey = p.language || "ru";
+  if (n.dataset.mode !== mode + ":" + p.designProfile + ":" + langKey) {
+    n.dataset.mode = mode + ":" + p.designProfile + ":" + langKey;
     n.innerHTML =
       (mode === "top"
         ? arrows
         : btn("panel", "list-filter", "Поиск по вкладкам", "", "tabs")) +
-      (design.menu === "privacy" ? btn("panel", "shield", "Privacy Center", "", "privacy") : "") +
-      '<form><span id="security" class="flex"></span><input id="address" placeholder="' + (p.designProfile === "zen" ? "Search..." : "Поиск или адрес") + '" spellcheck="false" autocomplete="off" aria-controls="suggest"><div id="suggest" class="suggestBox" role="listbox" hidden></div></form>' +
-      (profileToolbar[p.designProfile] || profileToolbar.void).map(toolbarButton).join("");
+      '<form><span id="security" class="flex"></span><input id="address" placeholder="' + (p.designProfile === "zen" ? "Search..." : tr("searchPlaceholder")) + '" spellcheck="false" autocomplete="off" aria-controls="suggest"><div id="suggest" class="suggestBox" role="listbox" hidden></div></form>' +
+      (mode === "top" ? '<span id="extToolbar" class="extToolbar"></span>' : '') +
+      (profileToolbar[p.designProfile] || profileToolbar.void).map((k) => toolbarButton(k, design)).join("");
+  }
+  const pinnedExts = (s.extensions || []).filter((x) => x.enabled && x.pinned !== false);
+  const extSig = pinnedExts.map((x) => x.id + ":" + (x.iconData ? 1 : 0)).join("|");
+  const extMarkup = pinnedExts.slice(0, 6).map((x) =>
+    '<button type="button" class="extTbBtn" data-act="extToolbarOpen" data-val="' + esc(x.id) + '" data-ext-ctx="' + esc(x.id) + '" title="' + esc(x.name + " · ПКМ — меню") + '" aria-label="' + esc(x.name) + '">' +
+    (x.iconData ? '<img src="' + esc(x.iconData) + '" alt="">' : icons.puzzle) +
+    '</button>'
+  ).join("");
+  const extTb = n.querySelector("#extToolbar");
+  if (extTb && extTb.dataset.sig !== extSig) {
+    extTb.dataset.sig = extSig;
+    extTb.innerHTML = extMarkup;
+  }
+  const railExt = $("railExtStrip");
+  if (railExt && railExt.dataset.sig !== extSig) {
+    railExt.dataset.sig = extSig;
+    railExt.innerHTML = extMarkup;
+  }
+  const shieldEl = n.querySelector(".shieldBtn");
+  if (shieldEl) {
+    const cnt = s.adblock?.blockedSession || s.blocked || 0;
+    let badge = shieldEl.querySelector(".shieldBadge");
+    if (cnt > 0) {
+      if (!badge) { badge = document.createElement("span"); badge.className = "shieldBadge"; shieldEl.append(badge); }
+      badge.textContent = cnt > 99 ? "99+" : String(cnt);
+    } else if (badge) badge.remove();
+  }
+  renderStatusBar(design);
+  const splitBar = $("splitBar");
+  if (splitBar) {
+    const splitTab = s.split ? s.tabs.find((x) => x.id === s.split) : null;
+    const showSplit = !!(splitTab && !s.panel);
+    splitBar.hidden = !showSplit;
+    if (showSplit) {
+      splitBar.innerHTML =
+        '<div class="splitNames">' +
+        icons["columns-2"] +
+        '<span class="splitPill" title="' + esc(t.title || t.url) + '">' + esc(t.title || t.url || "Вкладка 1") + '</span>' +
+        '<span>/</span>' +
+        '<span class="splitPill" title="' + esc(splitTab.title || splitTab.url) + '">' + esc(splitTab.title || splitTab.url || "Вкладка 2") + '</span>' +
+        '</div>' +
+        '<button type="button" data-act="swapSplit" title="Поменять вкладки местами">⇄ Поменять</button>' +
+        '<button type="button" class="splitExit" data-act="split" data-val="0" title="Вернуться к одной вкладке">× Выйти из разделения</button>';
+    } else {
+      splitBar.innerHTML = "";
+    }
+  }
+  const storeBar = $("storeBar");
+  if (storeBar) {
+    const cwsMatch = /^https:\/\/(?:chromewebstore\.google\.com|chrome\.google\.com\/webstore)\/detail\/[^?#]*\/([a-p]{32})(?:[/?#]|$)/i.exec(t.url || "");
+    const showStore = !!(cwsMatch && !s.panel);
+    storeBar.hidden = !showStore;
+    if (showStore) {
+      const extId = cwsMatch[1];
+      const installed = (s.extensions || []).some((x) => x.id === "cws-" + extId);
+      storeBar.innerHTML =
+        icons.puzzle +
+        '<span class="grow cut">Chrome Web Store · ID <code>' + esc(extId) + '</code> — официальная кнопка Chrome недоступна в Electron</span>' +
+        (installed
+          ? '<span class="storeBarDone">✓ Установлено в VOID</span>'
+          : '<button type="button" class="storeBarBtn" data-act="cwsInstall" data-val="' + esc(extId) + '">Установить в VOID</button>');
+    } else {
+      storeBar.innerHTML = "";
+    }
   }
   if (previous !== t.id) {
     clearTimeout(searchTimer);
@@ -470,12 +646,14 @@ function render(next, force = false) {
     document
       .querySelectorAll('[data-act="' + a + '"]')
       .forEach((b) => (b.disabled = disabled));
-  n.querySelector("[data-act=bookmark]").classList.toggle(
+  n.querySelector("[data-act=bookmark]")?.classList.toggle(
     "on",
     s.bookmarks.some((x) => x.url === t.url),
   );
   let key = [
     s.panel === "media" ? JSON.stringify(s.media) : "",
+    s.panel === "adblock" ? JSON.stringify(s.adblock) : "",
+    s.adblock?.blockedTotal || 0,
     JSON.stringify(s.extensions),
     s.favorites.join(),
     s.panel === "tabs" ? JSON.stringify(s.tabs) : "",
@@ -485,12 +663,14 @@ function render(next, force = false) {
     s.panel,
     t.id,
     t.url,
+    t.private,
     t.error,
     s.space,
     s.split,
     s.bookmarks.length,
     s.history.length,
     sp.wall,
+    JSON.stringify(sp.gradient || null),
     sp.style,
     JSON.stringify(p),
     s.allowed.length,
@@ -500,6 +680,7 @@ function render(next, force = false) {
       old = $("surface").dataset.panel;
     const samePanel = old === s.panel;
     const controlScroll = samePanel ? $("surface").querySelector(".control")?.scrollTop : 0;
+    const wrapScroll = samePanel ? $("surface").querySelector(".control .wrap")?.scrollTop : 0;
     const sectionScroll = samePanel ? $("surface").querySelector(".sections")?.scrollTop : 0;
     const settingsQuery = samePanel ? $("settingsSearch")?.value : "";
     const focusedPref = samePanel ? document.activeElement?.dataset?.pref : "";
@@ -521,15 +702,26 @@ function render(next, force = false) {
           "</div>"
         : t.url
           ? ""
-          : startPage();
-    arrangeHome(design);
+          : renderProfileStartPage(design, s, p, t, catalog);
     filterTiles();
+    if ($("wall") && wallBg.startsWith("wall-")) {
+      cmd("wallData").then((u) => {
+        const wEl = $("wall");
+        if (wEl && u) {
+          wEl.style.backgroundSize = p.fit || "cover";
+          wEl.style.backgroundPosition = p.position || "center";
+          wEl.style.backgroundImage = 'url("' + u + '")';
+        }
+      });
+    }
     if ($("metrics")) updateMetrics();
     $("surface").scrollTop = samePanel ? y : 0;
     if (samePanel) {
       const control = $("surface").querySelector(".control");
+      const wrap = $("surface").querySelector(".control .wrap");
       const sections = $("surface").querySelector(".sections");
       if (control) control.scrollTop = controlScroll || 0;
+      if (wrap) wrap.scrollTop = wrapScroll || 0;
       if (sections) sections.scrollTop = sectionScroll || 0;
       if ($("settingsSearch") && settingsQuery) {
         $("settingsSearch").value = settingsQuery;
@@ -562,11 +754,15 @@ function render(next, force = false) {
         );
     }
     if ($("weather")) weatherNow();
+    if ($("gradCanvas") && typeof initGradientEditor === "function") initGradientEditor();
+    if ($("settingsImportList")) loadBrowserImporter($("settingsImportList"));
+    if ($("importPanelList")) loadBrowserImporter($("importPanelList"));
     if ($("filter") || $("find")) ($("filter") || $("find")).focus();
     if ($("reader"))
       $("reader").textContent = article?.text || "Текст статьи не найден";
     tick();
   }
+  tick();
   if (previous !== t.id && !t.url && !s.panel) $("address").focus();
   previous = t.id;
 }
@@ -594,13 +790,52 @@ async function weatherNow() {
 setInterval(() => {
   if (!document.hidden && $("time")) tick();
 }, 30000);
+let lastImportMsg = null;
+const importCats = { bookmarks: true, history: true, settings: false };
+async function loadBrowserImporter(box) {
+  if (!box) return;
+  box.innerHTML = '<p class="muted" style="font-size:12px">Поиск установленных браузеров…</p>';
+  const list = await cmd("detectBrowsers");
+  if (!box.isConnected) return;
+  box.innerHTML =
+    '<div class="importCard">' +
+    '<strong>Импорт данных из другого браузера</strong>' +
+    '<div class="importCats">' +
+    '<label><input type="checkbox" data-imp-cat="bookmarks"' + (importCats.bookmarks ? ' checked' : '') + '><span>Закладки</span></label>' +
+    '<label><input type="checkbox" data-imp-cat="history"' + (importCats.history ? ' checked' : '') + '><span>История</span></label>' +
+    '<label><input type="checkbox" data-imp-cat="settings"' + (importCats.settings ? ' checked' : '') + '><span>Поисковик и старт</span></label>' +
+    '<label class="impDisabled" title="Пароли зашифрованы ОС (DPAPI/App-Bound Encryption) и не копируются во временные файлы"><input type="checkbox" disabled><span>Пароли (зашифрованы ОС)</span></label>' +
+    '</div>' +
+    '<small style="color:var(--muted);display:block;margin:6px 0 8px">Данные добавляются без перезаписи существующих. Пароли и зашифрованные cookie не копируются ради безопасности.</small>' +
+    '<div class="importGrid">' +
+    (list || []).map((b) =>
+      '<button type="button" class="importBrowserBtn" data-act="doBrowserImport" data-val="' + esc(b.id) + '"' + (b.available ? '' : ' disabled') + ' title="' + esc(b.note || '') + '">' +
+      (b.logo ? '<img src="' + esc(b.logo) + '" alt="">' : icons.globe) +
+      '<span class="impMeta"><strong>' + esc(b.name) + '</strong><small>' + esc(b.note || (b.available ? 'Готов к импорту' : 'Не найден')) + '</small></span>' +
+      '</button>'
+    ).join("") +
+    '</div>' +
+    '<div class="importProg" id="importProg" hidden><i style="width:0%"></i></div>' +
+    '<div class="importStatus" style="margin-top:8px;font-size:12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px">' +
+    (lastImportMsg
+      ? '<span style="color:' + (lastImportMsg.ok ? 'var(--accent)' : '#ff6b6b') + '">' + esc(lastImportMsg.text) + '</span>' +
+        (lastImportMsg.ok
+          ? '<button type="button" class="btn" style="min-height:26px;padding:0 10px;font-size:11.5px" data-act="panel" data-val="history">Открыть историю</button>' +
+            '<button type="button" class="btn" style="min-height:26px;padding:0 10px;font-size:11.5px" data-act="panel" data-val="bookmarks">Открыть закладки</button>'
+          : '')
+      : '') +
+    '</div>' +
+    '</div>';
+}
 function rows(a, del = false) {
   return (
     a
       .map(
         (x) =>
           '<div class="row">' +
-          btn("go", "globe", x.url, x.title || x.url, x.url, "grow") +
+          '<button type="button" class="grow rowSiteBtn" data-act="go" data-val="' + esc(x.url) + '" title="' + esc(x.url) + '">' +
+          (typeof renderSiteLogo === "function" ? renderSiteLogo(x, "rowSiteLogo") : icons.globe) +
+          '<span class="cut">' + esc(x.title || x.url) + '</span></button>' +
           (del ? btn("remove", "trash-2", "Удалить", "", x.url) : "") +
           "</div>",
       )
@@ -610,25 +845,38 @@ function rows(a, del = false) {
 
 function panels() {
   let title = {
-    media: "Media Center",
+    media: tr("media"),
+    mediaPrefs: tr("media"),
+    tabPrefs: tr("tabs"),
+    startup: tr("startup"),
+    adblock: tr("adblock"),
+    security: tr("security"),
+    language: tr("language"),
+    accessibility: tr("accessibility"),
     menu: "VOID",
-    studio: "VOID Studio",
-    tabs: "Вкладки",
+    studio: tr("appearance"),
+    tabs: tr("tabs"),
     spaces: "Пространства",
-    privacy: "Privacy Center",
-    downloads: "Загрузки",
-    bookmarks: "Закладки",
-    history: "История",
+    privacy: tr("privacy"),
+    downloads: tr("downloads"),
+    bookmarks: tr("bookmarks"),
+    import: "Импорт из браузера",
+    history: tr("history"),
     group: "Группа",
     find: "Поиск на странице",
     reader: article?.title || "Чтение",
     qr: "QR-код",
-    settings: "Основные",
-    store: "VOID Store",
-    walls: "Wallpapers",
+    settings: tr("settings"),
+    search: tr("search"),
+    perf: tr("perf"),
+    advanced: tr("advanced"),
+    store: tr("extensions"),
+    amo: "Каталог Mozilla AMO",
+    walls: tr("wallpapers"),
     profile: "Профиль",
-    keys: "Сочетания клавиш",
-  }[s.panel];
+    keys: tr("keys"),
+    commands: "Команды",
+  }[s.panel] || "VOID";
   let body = "";
   switch (s.panel) {
     case "media":
@@ -653,9 +901,81 @@ function panels() {
           )
           .join("");
       break;
+    case "tabPrefs":
+      body =
+        field("verticalTabs", "Вертикальные вкладки (Edge)") +
+        field("tabPreview", "Предпросмотр вкладок при наведении") +
+        field("bookmarksBar", "Показывать панель закладок") +
+        field("density", "Высота вкладок", [32, 50]) +
+        field("width", "Ширина боковой панели", [170, 340]) +
+        field("sidebarSide", "Сторона панели", ["left", "right"]) +
+        panel("tabs", "Управление открытыми вкладками", "layers");
+      break;
+    case "startup":
+      body =
+        field("startupMode", "При запуске", ["restore", "home", "blank"]) +
+        field("restore", "Восстанавливать вкладки предыдущей сессии") +
+        field("start", "Домашняя страница (HTTPS)");
+      break;
+    case "adblock": {
+      const ab = s.adblock || {};
+      body =
+        '<div class="adblockHero">' +
+        '<div><strong>Встроенный AdBlock (Ghostery / EasyList)</strong><br><small style="color:var(--muted)">База: ' + esc(ab.source || "builtin") + ' · Правил: ' + (ab.rulesCount || 0) + ' · Обновлено: ' + esc(ab.lastUpdated || "встроенная") + '</small></div>' +
+        action("adblockUpdate", "Обновить фильтры", "rotate-cw", "", "primary") +
+        '</div>' +
+        '<div class="adblockStatsGrid">' +
+        '<div class="adblockStatCard"><b>' + (ab.blockedSession || 0) + '</b><span>За сессию</span></div>' +
+        '<div class="adblockStatCard"><b>' + (ab.blockedTotal || 0) + '</b><span>Всего заблокировано</span></div>' +
+        '<div class="adblockStatCard"><b>' + esc(ab.savedText || "0 КБ") + '</b><span>Трафик сэкономлен</span></div>' +
+        '<div class="adblockStatCard"><b>' + esc(ab.timeSavedText || "0 с") + '</b><span>Время сэкономлено</span></div>' +
+        '</div>' +
+        field("adblockEnabled", "Включить блокировку рекламы и трекеров") +
+        field("adblockLevel", "Уровень фильтрации", ["standard", "aggressive"]) +
+        '<h3>Белый список сайтов</h3>' +
+        ((ab.whitelist || []).length
+          ? (ab.whitelist || []).map((h) => '<span class="ruleTag">' + esc(h) + ' <button type="button" data-act="adblockToggleSite" data-val="' + esc(h) + '" aria-label="Убрать">' + icons.x + '</button></span>').join("")
+          : '<p class="muted">Белый список пуст — защита активна на всех сайтах.</p>') +
+        '<h3>Пользовательские правила</h3>' +
+        '<div class="flex"><input id="adRuleInput" placeholder="||example-ads.com^"><button type="button" class="btn" data-act="adblockAddRule">Добавить</button></div>' +
+        '<div style="margin-top:8px">' + ((ab.customRules || []).map((r) => '<span class="ruleTag">' + esc(r) + ' <button type="button" data-act="adblockRemoveRule" data-val="' + esc(r) + '" aria-label="Удалить">' + icons.x + '</button></span>').join("") || '') + '</div>';
+      break;
+    }
+    case "security":
+      body =
+        field("httpsOnly", "Предупреждать о незащищённом HTTP") +
+        field("blockPopups", "Блокировать всплывающие окна") +
+        field("safeBrowsing", "Безопасный просмотр и проверка адресов") +
+        field("doNotTrack", "Отправлять заголовок Do Not Track") +
+        field("clearOnExit", "Очищать кэш при выходе") +
+        panel("privacy", "Разрешения сайтов и cookie", "shield-check");
+      break;
+    case "language":
+      body =
+        field("language", "Язык интерфейса", ["ru", "en"]) +
+        field("spellcheck", "Проверка орфографии в полях ввода");
+      break;
+    case "accessibility":
+      body =
+        field("font", "Размер шрифта интерфейса", [12, 18]) +
+        field("defaultZoom", "Масштаб страниц по умолчанию, %", [50, 200]) +
+        field("highContrast", "Повышенный контраст") +
+        field("reducedMotion", "Уменьшить анимации") +
+        field("readSize", "Шрифт режима чтения", [14, 36]) +
+        field("readWidth", "Ширина режима чтения", [450, 1100]);
+      break;
+    case "mediaPrefs":
+      body =
+        field("mediaPipButton", "Кнопка Picture-in-Picture в плеере") +
+        field("mediaCompact", "Компактный вид медиаплеера") +
+        panel("media", "Открыть Media Center", "audio-lines");
+      break;
     case "perf":
       body =
         '<div id="metrics"></div>' +
+        field("gxRamLimit", "Лимит RAM (Opera GX Control), ГБ (0 — выкл)", [0, 16]) +
+        field("gxCpuLimit", "Лимит CPU (Opera GX Control), % (0 — выкл)", [0, 100]) +
+        field("gxNetLimit", "Лимит сети (Opera GX Control), Мб/с (0 — выкл)", [0, 100]) +
         '<div class="actionRow">' + action("metrics", "Обновить") +
         panel("tabs", "Выгрузка вкладок", "clock-3") + '</div>';
       break;
@@ -741,14 +1061,35 @@ function panels() {
         action("resetKeys", "По умолчанию");
       break;
     }
-    case "studio":
+    case "studio": {
+      const schemes = [
+        ["default", "По умолчанию", "#8aa4ff"],
+        ["obsidian", "Обсидиан", "#a1a1aa"],
+        ["ocean", "Океан", "#38bdf8"],
+        ["amethyst", "Аметист", "#a78bfa"],
+        ["emerald", "Изумруд", "#34d399"],
+        ["amber", "Янтарь", "#fbbf24"],
+        ["ruby", "Рубин", "#fb7185"],
+        ["sunset", "Закат", "#fb923c"],
+        ["nord", "Nord", "#88c0d0"],
+        ["paper-light", "Светлая бумага", "#6366f1"],
+      ];
       body =
         modeControl() +
+        '<h3>Цветовая гамма</h3><div class="schemeGrid">' +
+        schemes.map(([id, label, color]) =>
+          '<button type="button" class="schemeChip' + ((p.colorScheme || "default") === id ? ' on' : '') + '" data-act="colorScheme" data-val="' + id + '">' +
+          '<i style="background:' + color + '"></i><span>' + label + '</span></button>'
+        ).join("") +
+        '</div>' +
         field("theme", "Режим", ["system", "light", "dark"]) +
         field("style", "Тема", styles) +
-        (s.spaces[s.space].style === "Custom" ? '<h3>Своя палитра</h3>' + field("customBg", "Фон") + field("customBar", "Панели") + field("customCard", "Контролы") + field("customInk", "Текст") + field("customLine", "Границы") + field("customAccent", "Акцент") : "") +
-        field("glass", "Windows Glass · " + s.material) +
-        field("tint", "Оттенок") +
+        ((s.spaces[s.space].style === "Custom" || p.colorScheme === "custom") ? '<h3>Своя палитра</h3>' + field("customBg", "Фон") + field("customBar", "Панели") + field("customCard", "Контролы") + field("customInk", "Текст") + field("customLine", "Границы") + field("customAccent", "Акцент") : "") +
+        field("glass", "Эффект стекла (Glass / Acrylic)") +
+        field("alpha", "Непрозрачность Glass, % (0 — прозрачно)", [0, 100]) +
+        field("blur", "Размытие фона, px (0 — без блюра)", [0, 30]) +
+        field("dim", "Затемнение обоев, %", [0, 95]) +
+        field("tint", "Оттенок стекла") +
         field("position", "Положение", [
           "center",
           "top",
@@ -763,13 +1104,12 @@ function panels() {
         field("font", "Шрифт", [12, 18]) +
         field("width", "Ширина панели", [170, 340]) +
         field("motion", "Анимации") +
-        field("alpha", "Непрозрачность Glass", [45, 100]) +
+        '<h3>Конструктор градиентных обоев</h3>' +
+        (typeof renderGradientEditor === "function" ? renderGradientEditor() : "") +
         '<h3>Фон пространства</h3><div class="flex">' +
         action("wall", "Выбрать файл") +
         action("noWall", "Убрать") +
         "</div>" +
-        field("blur", "Размытие", [0, 30]) +
-        field("dim", "Затемнение", [0, 95]) +
         field("fit", "Масштаб", ["cover", "contain", "auto"]) +
         "<h3>Стартовая страница</h3>" +
         field("clock", "Время и дата") +
@@ -784,12 +1124,26 @@ function panels() {
         field("recent", "Недавно открыты") +
         field("downloads", "Последняя загрузка");
       break;
+    }
     case "settings":
       body =
         field("start", "Начальная страница") +
         field("restore", "Восстанавливать вкладки") +
         '<div class="actionRow">' + action("tutorial", "Обучение") +
-        panel("studio", "Внешний вид", "palette") + '</div>';
+        panel("studio", "Внешний вид", "palette") +
+        action("import", tr("importHtml"), "folder-open") + '</div>' +
+        '<h3>Импорт из другого браузера</h3>' +
+        '<div id="settingsImportList"></div>';
+      break;
+    case "import":
+      body =
+        '<p class="muted">Импортируйте закладки из установленных браузеров в один клик (включая дополнительные профили Chrome / Edge / Brave / Vivaldi).</p>' +
+        '<div id="importPanelList"></div>' +
+        '<div class="actionRow" style="margin-top:10px">' +
+        action("import", tr("importHtml"), "folder-open") +
+        action("export", tr("exportHtml"), "share") +
+        panel("bookmarks", "Открыть закладки", "bookmark") +
+        '</div>';
       break;
     case "search":
       body =
@@ -927,8 +1281,16 @@ function panels() {
       break;
     case "bookmarks":
       body =
-        '<div class="actionRow">' + action("import", "Импорт HTML") +
-        action("export", "Экспорт HTML") + '</div>' +
+        '<div class="addBookmarkBox">' +
+        '<h3>' + tr("addBookmark") + '</h3>' +
+        '<div class="flex"><input id="bmTitle" placeholder="' + tr("bookmarkTitle") + '" aria-label="Название"><input id="bmUrl" placeholder="' + tr("bookmarkUrl") + '" aria-label="Ссылка"><button type="button" class="primary" data-act="addBookmarkForm">' + tr("add") + '</button></div>' +
+        '</div>' +
+        '<div class="actionRow">' +
+        action("openBrowserImport", tr("importBrowser"), "download") +
+        action("import", tr("importHtml"), "folder-open") +
+        action("export", tr("exportHtml"), "share") +
+        '</div>' +
+        '<div id="browserImportList"></div>' +
         rows(s.bookmarks, true);
       break;
     case "find":
@@ -996,15 +1358,151 @@ document.onclick = async (e) => {
   if (a === "dismiss") return;
   if (a === "panel" && v === "menu") {
     const r = b.getBoundingClientRect();
-    return cmd("browserMenu", { x:r.left, y:r.bottom + 3 });
+    return cmd("browserMenu", { x:r.left, y:r.top, height:r.height, width:r.width });
   }
+  if (a === "shieldPopup") {
+    const r = b.getBoundingClientRect();
+    return cmd("quickPanel", { name:"shield", x:r.left, y:r.top, height:r.height, width:r.width });
+  }
+  if (a === "gxPopup") {
+    const r = b.getBoundingClientRect();
+    return cmd("quickPanel", { name:"gxcontrol", x:r.left, y:r.top, height:r.height, width:r.width });
+  }
+  if (a === "scrollTabs") {
+    const tabsEl = document.querySelector("#strip .tabs");
+    if (tabsEl) tabsEl.scrollBy({ left: Number(v) || 180, behavior: "smooth" });
+    return;
+  }
+  if (a === "openCws") {
+    await cmd("panel", "");
+    return cmd("go", "https://chromewebstore.google.com/");
+  }
+  if (a === "quickAddBookmark") {
+    document.querySelector("dialog.quickBmDlg")?.remove();
+    const dlg = document.createElement("dialog");
+    dlg.className = "quickBmDlg";
+    const curUrl = t.url && /^https?:\/\//i.test(t.url) ? t.url : "";
+    const curTitle = curUrl ? (t.title || "") : "";
+    dlg.innerHTML =
+      '<h3>Добавить закладку</h3>' +
+      '<form method="dialog">' +
+      '<label for="qbmTitle">Название</label>' +
+      '<input id="qbmTitle" type="text" placeholder="Например: YouTube" value="' + esc(curTitle) + '" autocomplete="off">' +
+      '<label for="qbmUrl">Ссылка (URL)</label>' +
+      '<input id="qbmUrl" type="text" placeholder="https://example.com" value="' + esc(curUrl) + '" autocomplete="off" required>' +
+      '<div class="dlgErr" id="qbmErr" style="color:#ff6b6b;font-size:12px;margin-top:8px;min-height:14px"></div>' +
+      '<div class="dlgBtns">' +
+      '<button type="button" class="btn" id="qbmCancel">Отмена</button>' +
+      '<button type="submit" class="primary">Сохранить</button>' +
+      '</div></form>';
+    dlg.querySelector("#qbmCancel").onclick = () => dlg.close();
+    dlg.querySelector("form").onsubmit = async (ev) => {
+      ev.preventDefault();
+      const title = dlg.querySelector("#qbmTitle").value.trim();
+      const url = dlg.querySelector("#qbmUrl").value.trim();
+      const res = await cmd("addBookmark", { title, url });
+      if (res && res.ok === false) {
+        dlg.querySelector("#qbmErr").textContent = res.error || "Проверьте адрес ссылки";
+        return;
+      }
+      dlg.close();
+      render(await cmd("state"), true);
+    };
+    dlg.onclose = () => dlg.remove();
+    document.body.append(dlg);
+    dlg.showModal();
+    dlg.querySelector(curUrl ? "#qbmTitle" : "#qbmUrl")?.focus();
+    return;
+  }
+  if (a === "addBookmarkForm") {
+    const title = $("bmTitle")?.value?.trim() || "";
+    const url = $("bmUrl")?.value?.trim() || "";
+    const res = await cmd("addBookmark", { title, url });
+    if (res && res.ok === false) { alert(res.error || "Проверьте ссылку"); return; }
+    if ($("bmTitle")) $("bmTitle").value = "";
+    if ($("bmUrl")) $("bmUrl").value = "";
+    render(await cmd("state"), true);
+    return;
+  }
+  if (a === "openBrowserImport") {
+    const box = $("browserImportList");
+    if (box) loadBrowserImporter(box);
+    return;
+  }
+  if (a === "doBrowserImport") {
+    const prog = $("importProg");
+    if (prog) { prog.hidden = false; prog.querySelector("i").style.width = "35%"; }
+    const res = await cmd("importBrowser", { id: v, categories: { ...importCats } });
+    if (prog) prog.querySelector("i").style.width = "100%";
+    if (res?.ok) {
+      const parts = [];
+      if (importCats.bookmarks) parts.push("Закладки: " + (res.added || 0) + " новых (всего " + (res.total || 0) + ")");
+      if (importCats.history) parts.push("История: " + (res.histAdded || 0) + " новых (всего " + (res.histTotal || 0) + ")");
+      if (res.settingsApplied) parts.push("Настройки применены");
+      if (res.warnings?.length) parts.push(res.warnings.join("; "));
+      lastImportMsg = { ok: true, text: "Импортировано из " + res.name + " — " + (parts.join(" · ") || "готово") + "." };
+      render(await cmd("state"), true);
+    } else {
+      lastImportMsg = { ok: false, text: res?.error || "Ошибка импорта" };
+      const statusBox = b.closest(".importCard")?.querySelector(".importStatus");
+      if (statusBox) statusBox.innerHTML = '<span style="color:#ff6b6b">' + esc(lastImportMsg.text) + '</span>';
+    }
+    return;
+  }
+  if (a === "extToolbarOpen") {
+    const ok = await cmd("addon", { id: v, op: "popup" });
+    if (!ok) { detail = v; cmd("panel", "store"); }
+    return;
+  }
+  if (a === "extPin") {
+    await cmd("addon", { id: v, op: "pin" });
+    render(await cmd("state"), true);
+    return;
+  }
+  if (a === "extCat") {
+    category = v || "";
+    render(s, true);
+    return;
+  }
+  if (a === "colorScheme") {
+    const schemeAccent = {
+      default: "", obsidian: "#a1a1aa", ocean: "#38bdf8", amethyst: "#a78bfa",
+      emerald: "#34d399", amber: "#fbbf24", ruby: "#fb7185", sunset: "#fb923c",
+      nord: "#88c0d0", "paper-light": "#4f46e5",
+    }[v];
+    const patch = { colorScheme: v };
+    if (schemeAccent) patch.accent = schemeAccent;
+    if (v === "paper-light") { patch.theme = "light"; patch.style = "Paper"; }
+    else if (p.theme === "light" && v !== "default") { patch.theme = "dark"; patch.style = "Dark"; }
+    await cmd("prefs", patch);
+    render(await cmd("state"), true);
+    return;
+  }
+  if (a === "amoQuick") { amo(v); return; }
+  if (a === "adblockUpdate") {
+    b.disabled = true;
+    b.textContent = "Обновление…";
+    const res = await cmd("adblockUpdate");
+    render(await cmd("state"), true);
+    if (res && !res.ok) alert(res.error || "Ошибка обновления");
+    return;
+  }
+  if (a === "adblockAddRule") {
+    const inp = $("adRuleInput");
+    if (inp?.value?.trim()) { await cmd("adblockAddRule", inp.value.trim()); inp.value = ""; render(await cmd("state"), true); }
+    return;
+  }
+  if (a === "adblockRemoveRule") { await cmd("adblockRemoveRule", v); render(await cmd("state"), true); return; }
+  if (a === "adblockToggleSite") { await cmd("adblockToggleSite", v); render(await cmd("state"), true); return; }
+  if (a === "toggleVertical") return cmd("prefs", { verticalTabs: !p.verticalTabs });
+  if (a === "splitToggle") return cmd("split", s.tabs.find((x) => x.space === s.space && x.id !== t.id && x.url)?.id || 0);
   if (a === "panel" && v === "media") {
     const r = b.getBoundingClientRect();
     return cmd("mediaMenu", { x:r.x, y:r.y, height:r.height });
   }
   if (a === "panel" && b.closest("#nav,#rail,#strip,#dock") && ["history","bookmarks","downloads","tabs","studio","settings","profile","store"].includes(v)) {
     const r = b.getBoundingClientRect();
-    return cmd("quickPanel", {name:v, x:r.x, y:r.y, height:r.height});
+    return cmd("quickPanel", {name:v, x:r.x, y:r.y, height:r.height, width:r.width});
   }
   if (a === "suggestion") { closeSuggest(); $("address").value = v; cmd("go", v); return; }
   if (a === "mediaSources") { mediaSourcesOpen = !mediaSourcesOpen; render(s); return; }
@@ -1025,9 +1523,46 @@ document.onclick = async (e) => {
     render(s, true);
     return;
   }
+  if (a === "cwsInstall" || a === "cwsInstallInput") {
+    const targetVal = a === "cwsInstallInput" ? ($("cwsInput")?.value || "").trim() : v;
+    if (!targetVal) return;
+    const statusEl = $("cwsStatus");
+    const prevTxt = b.textContent;
+    b.disabled = true;
+    b.textContent = "Загрузка CRX…";
+    if (statusEl) statusEl.textContent = "Скачивание и распаковка расширения…";
+    try {
+      const res = await cmd("installCws", targetVal);
+      if (res?.ok) {
+        if (statusEl) statusEl.innerHTML = '<span style="color:var(--accent)">✓ Установлено: ' + esc(res.name) + ' v' + esc(res.version) + '</span>';
+        render(await cmd("state"), true);
+      } else if (res?.canceled) {
+        b.disabled = false;
+        b.textContent = prevTxt;
+        if (statusEl) statusEl.textContent = "";
+      } else {
+        b.disabled = false;
+        b.textContent = prevTxt;
+        if (statusEl) statusEl.innerHTML = '<span style="color:#ff6b6b">' + esc(res?.error || "Ошибка установки") + '</span>';
+        else alert(res?.error || "Ошибка установки");
+      }
+    } catch (err) {
+      b.disabled = false;
+      b.textContent = prevTxt;
+      if (statusEl) statusEl.innerHTML = '<span style="color:#ff6b6b">' + esc(err.message || String(err)) + '</span>';
+      else alert(err.message || String(err));
+    }
+    return;
+  }
   if (a === "extImport") {
     try { await cmd("addon", { op: "import" }); }
     catch (error) { alert(error.message || String(error)); }
+    render(await cmd("state"), true);
+    return;
+  }
+  if (a === "extQuick") {
+    const [eid, eop] = v.split("|");
+    await cmd("addon", { id: eid, op: eop });
     render(await cmd("state"), true);
     return;
   }
@@ -1145,6 +1680,10 @@ document.onkeydown = (e) => {
   cmd("prefs", { keys: { ...p.keys, [id]: key } });
 };
 document.onchange = (e) => {
+  if (e.target.dataset.impCat) {
+    importCats[e.target.dataset.impCat] = !!e.target.checked;
+    return;
+  }
   if (e.target.classList.contains("miniSeek")) {
     cmd("mediaAction", { id: +e.target.dataset.id, op: "seek", value: +e.target.value });
     return;
@@ -1196,11 +1735,27 @@ document.onfocusin = (e) => {
   }
 };
 document.oninput = (e) => {
+  if (e.target.classList.contains("miniSeek")) {
+    const pct = e.target.max > 0 ? Math.round((e.target.value / e.target.max) * 100) : 0;
+    e.target.style.setProperty("--pct", pct + "%");
+    return;
+  }
   if (e.target.type === "range") {
     const r = e.target;
     r.style.setProperty("--fill", (100 * (r.value - r.min) / (r.max - r.min)) + "%");
     const output = r.nextElementSibling;
     if (output?.classList.contains("rangeValue")) output.value = r.value;
+    if (r.dataset.pref === "alpha") {
+      document.body.style.setProperty("--alpha", r.value + "%");
+      const blurNow = Number(document.querySelector('[data-pref="blur"]')?.value ?? p.blur);
+      document.body.classList.toggle("zeroGlass", !!p.glass && Number(r.value) === 0 && blurNow === 0);
+    }
+    if (r.dataset.pref === "blur") {
+      document.body.style.setProperty("--blur", r.value + "px");
+      const alphaNow = Number(document.querySelector('[data-pref="alpha"]')?.value ?? p.alpha);
+      document.body.classList.toggle("zeroGlass", !!p.glass && alphaNow === 0 && Number(r.value) === 0);
+    }
+    if (r.dataset.pref === "dim") document.body.style.setProperty("--opacity", String((100 - Number(r.value)) / 100));
   }
   if (e.target.id === "settingsSearch")
     for (let item of document.querySelectorAll("[data-keywords]"))
@@ -1220,20 +1775,61 @@ document.oninput = (e) => {
 };
 const tab = (e) => Number(e.target.closest("[data-tab]")?.dataset.tab);
 document.oncontextmenu = (e) => {
+  const storeBtn = e.target.closest('[data-act="openCws"]');
+  if (storeBtn) {
+    e.preventDefault();
+    const r = storeBtn.getBoundingClientRect();
+    cmd("quickPanel", { name: "store", x: r.left, y: r.top, height: r.height, width: r.width });
+    return;
+  }
+  const extBtn = e.target.closest("[data-ext-ctx]");
+  if (extBtn) {
+    e.preventDefault();
+    const r = extBtn.getBoundingClientRect();
+    cmd("extContextMenu", { id: extBtn.dataset.extCtx, x: r.left, y: r.top, width: r.width, height: r.height });
+    return;
+  }
   if (tab(e)) {
     e.preventDefault();
-    cmd("context", tab(e));
+    cmd("context", { id: tab(e), x: e.clientX, y: e.clientY });
   }
 };
-document.ondragstart = (e) => (drag = tab(e));
+let dragDropped = false;
+document.ondragstart = (e) => {
+  drag = tab(e);
+  dragDropped = false;
+  if (drag && e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+};
 document.ondragover = (e) => {
   if (tab(e)) e.preventDefault();
 };
 document.ondrop = (e) => {
   e.preventDefault();
-  if (drag && tab(e)) cmd("move", [drag, tab(e)]);
+  dragDropped = true;
+  if (drag && tab(e) && drag !== tab(e)) cmd("move", [drag, tab(e)]);
   drag = null;
 };
+document.ondragend = (e) => {
+  const id = drag;
+  drag = null;
+  if (!id || dragDropped || (s?.tabs?.length || 0) < 2) return;
+  const outViewport =
+    e.clientX < -24 || e.clientX > window.innerWidth + 24 ||
+    e.clientY < -24 || e.clientY > window.innerHeight + 24;
+  const outWindow =
+    e.screenX < window.screenX - 16 ||
+    e.screenX > window.screenX + window.outerWidth + 16 ||
+    e.screenY < window.screenY - 16 ||
+    e.screenY > window.screenY + window.outerHeight + 16;
+  if (outViewport || outWindow) cmd("detachTab", id);
+};
+document.addEventListener("wheel", (e) => {
+  const stripTabs = e.target.closest("#strip .tabs");
+  if (stripTabs && Math.abs(e.deltaY) > 0) {
+    e.preventDefault();
+    stripTabs.scrollLeft += e.deltaY;
+  }
+}, { passive: false });
 window.void.onFocus(() => {
   $("address")?.focus();
   $("address")?.select();
@@ -1241,5 +1837,41 @@ window.void.onFocus(() => {
 window.void.onState((x) => {
   if (!s && (!x.history || !x.bookmarks)) return;
   render({ ...s, ...x });
+});
+// Smooth JS hover controller for Zen Compact Mode — NEVER closes while moving over #rail or #nav!
+function setZenPeek(next) {
+  if (zenPeeking === next) return;
+  zenPeeking = next;
+  document.body.classList.toggle("zenPeek", next && p?.designProfile === "zen" && !!p?.collapsed);
+  if (p?.designProfile === "zen" && p?.collapsed) cmd("zenPeek", next);
+}
+function isInsideZenBar(el, clientX) {
+  if (clientX <= 12) return true;
+  if (zenPeeking && clientX <= 204) return true;
+  if (el?.closest?.("#rail") || el?.closest?.("#nav")) return true;
+  return false;
+}
+document.addEventListener("mousemove", (e) => {
+  if (p?.designProfile !== "zen" || !p?.collapsed) return;
+  if (isInsideZenBar(e.target, e.clientX)) {
+    clearTimeout(zenHideTimer);
+    zenHideTimer = null;
+    setZenPeek(true);
+  } else if (zenPeeking && !zenHideTimer) {
+    zenHideTimer = setTimeout(() => {
+      zenHideTimer = null;
+      if (document.activeElement?.matches?.("#rail input, #rail select, #nav input, #nav select")) return;
+      setZenPeek(false);
+    }, 280);
+  }
+});
+document.addEventListener("mouseleave", () => {
+  if (p?.designProfile !== "zen" || !p?.collapsed || !zenPeeking) return;
+  clearTimeout(zenHideTimer);
+  zenHideTimer = setTimeout(() => {
+    zenHideTimer = null;
+    if (document.activeElement?.matches?.("#rail input, #rail select, #nav input, #nav select")) return;
+    setZenPeek(false);
+  }, 320);
 });
 cmd("state").then((x) => render(x));

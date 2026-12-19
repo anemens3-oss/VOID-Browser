@@ -12,6 +12,7 @@
     <link id="designProfileStyle" rel="stylesheet" href="design-profiles/void/profile.css" />
   </head>
   <body>
+    <div id="appBg" aria-hidden="true"></div>
     <div id="titlebar" aria-hidden="true"></div>
     <div id="launch" aria-label="Запуск VOID Browser">
       <video id="launchVideo" autoplay muted playsinline preload="auto" aria-hidden="true"><source src="void-launch.mp4" type="video/mp4"></video>
@@ -21,10 +22,22 @@
     <main>
       <div id="strip"></div>
       <nav id="nav"></nav>
+      <div id="splitBar" hidden></div>
+      <div id="storeBar" hidden></div>
       <section id="surface"></section>
+      <footer id="statusBar" hidden></footer>
     </main>
     <div id="welcome" hidden></div>
-    <script src="catalog.js"></script><script src="center.js"></script><script src="design-profiles/profiles.js"></script><script src="extras.js"></script><script src="icons.js"></script>
+    <script src="catalog.js"></script>
+    <script src="center.js"></script>
+    <script src="design-profiles/profiles.js"></script>
+    <script src="extras.js"></script>
+    <script src="icons.js"></script>
+    <script src="icons-extra.js"></script>
+    <script src="i18n.js"></script>
+    <script src="site-logos.js"></script>
+    <script src="profile-surfaces.js"></script>
+    <script src="gradient-editor.js"></script>
     <script src="ui.js"></script>
   </body>
 </html>

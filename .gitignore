@@ -55,11 +55,30 @@ android/.android/
 *.har
 screenshots/
 captures/
+visual-comparisons/
 
-# Environment and local editor/system files
+# Local agent tooling and machine-local runtime profile data
+.agents/
+skills-lock.json
+state.json
+favicon-cache.json
+adblock-meta.json
+crx-extensions/
+VOID Profile/
+
+# Environment, secrets and local editor/system files
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+credentials.json
+secrets.json
+tokens.json
 .vscode/
 .idea/
 *.user

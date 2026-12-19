@@ -16,75 +16,120 @@ function extras(kind) {
       action("private", "Инкогнито", "glasses") +
       "</div>"
     );
-  const list = s.extensions;
+  const list = s.extensions || [];
+  const extIconMap = {
+    darkmode: ["sun", "#6366f1"],
+    clearurls: ["shield-check", "#10b981"],
+    speedcontrol: ["zap", "#f59e0b"],
+    anticookie: ["ban", "#ef4444"],
+    focus: ["book-open", "#06b6d4"],
+    links: ["external-link", "#3b82f6"],
+    contrast: ["palette", "#8b5cf6"],
+  };
   if (detail && !art) {
     let x = list.find((x) => x.id === detail);
+    if (!x) { detail = ""; return extras(kind); }
+    const [icoName, icoBg] = extIconMap[x.id] || ["puzzle", "#64748b"];
+    const iconHtml = x.iconData
+      ? '<span class="extCardIcon" style="background:rgba(255,255,255,0.08)"><img src="' + esc(x.iconData) + '" alt="" style="width:26px;height:26px;object-fit:contain"></span>'
+      : '<span class="extCardIcon" style="background:' + icoBg + '">' + (icons[icoName] || icons.puzzle) + '</span>';
     return (
       action("detail", "Каталог", "arrow-left") +
-      "<h2>" +
-      esc(x.name) +
-      '</h2>' + (x.custom ? '' : '<img class="preview" alt="Пример действия" src="samples/' + x.id + '.png">') + '<p>' +
-      esc(x.desc) +
-      "</p><p>VOID · " +
-      esc(x.version) +
-      (x.custom ? ' · Локальное расширение Chromium' : ' · Встроенный пакет MV3') + '</p><p>Доступ определяется разрешениями в манифесте. Доступность API зависит от Electron.</p><div class="flex">' +
+      '<div class="extDetailHero">' + iconHtml + '<div><h2>' +
+      esc(x.name) + '</h2><small>' + esc(x.cat) + ' · v' + esc(x.version) + (x.source === "cws" ? ' · Chrome Web Store' : x.custom ? ' · Локальное Chromium' : ' · Встроенное') + ' · MV' + (x.manifestVersion || 3) + '</small></div></div>' +
+      '<p>' + esc(x.desc) + '</p>' +
+      (x.permissions?.length
+        ? '<h3>Разрешения</h3><div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:12px">' +
+          x.permissions.map((pm) => '<span class="ruleTag">' + esc(pm) + '</span>').join("") +
+          '</div>'
+        : '') +
+      '<div class="actionRow">' +
       (x.installed
-        ? action(
-            "ext",
-            x.enabled ? "Отключить" : x.update ? "Обновить" : "Включить",
-            "",
-            x.enabled ? "disable" : x.update ? "update" : "enable",
-          ) +
-          action("ext", "Удалить", "", "remove") +
-          (x.enabled && !x.custom ? action("ext", "Настройки", "settings", "options") : "")
-        : action("ext", "Установить", "plus", "install", "primary")) +
-      "</div><p>Перезагрузите открытые страницы после изменения.</p>"
+        ? action("ext", x.enabled ? "Отключить" : x.update ? "Обновить" : "Включить", "", x.enabled ? "disable" : x.update ? "update" : "enable", x.enabled ? "btn" : "primary") +
+          (x.source === "cws" ? action("ext", "Обновить из CWS", "rotate-cw", "updateCws") : "") +
+          (x.enabled && x.popup ? action("ext", "Открыть панель", "external-link", "popup") : "") +
+          (x.enabled && x.optionsPage ? action("ext", "Настройки", "settings", "options") : "") +
+          action("ext", "Удалить", "trash-2", "remove")
+        : action("ext", "Скачать и включить", "download", "install", "primary")) +
+      '</div><p class="muted">Electron поддерживает MV2/MV3 content-scripts, storage, webRequest, declarativeNetRequest и popup/options страницы, но не предоставляет проприетарный chrome.webstorePrivate и chrome.identity.</p>'
     );
   }
-  let cats = ["", ...new Set(list.map((x) => x.cat)), "Установлены"];
+  let cats = ["", "Блокировка", "Внешний вид", "Продуктивность", "Медиа", "Разработка", "Установлены"];
+  const cwsPopular = [
+    ["ddkjiahejlhfcafbddmgiahcphecmpfh", "uBlock Origin Lite", "Блокировка рекламы MV3", "Блокировка", "Raymond Hill", "shield-check", "#b91c1c"],
+    ["eimadpbcbfnmbkopoojfekhnkhdbieeh", "Dark Reader", "Тёмная тема для любых сайтов", "Внешний вид", "Alexander Shutau", "sun", "#4f46e5"],
+    ["mnjggcdmjocbbbhaepdhchncahnbgone", "SponsorBlock", "Пропуск рекламы в YouTube", "Медиа", "Ajayyy", "zap", "#d97706"],
+    ["lckanjgmijmafbedllaakclkaicjfmnk", "ClearURLs", "Очистка трекинг-меток из ссылок", "Блокировка", "Kevin Röbert", "shield", "#059669"],
+    ["nngceckbapebfimnlniiiahkandclblb", "Bitwarden", "Менеджер паролей", "Продуктивность", "Bitwarden Inc.", "lock-keyhole", "#2563eb"],
+    ["jinjaccalgkegednnccohejagnlnfdag", "Violentmonkey", "Пользовательские скрипты", "Разработка", "Gerald", "code", "#7c3aed"],
+    ["pkehgijcmpdhfbdbbnkijodmdjhbjlgp", "Privacy Badger", "Защита от скрытых трекеров", "Блокировка", "EFF", "eye-off", "#ea580c"],
+    ["dhdgffkkebhmkfjojejmpbldmpobfkfo", "Tampermonkey", "Менеджер userscript-скриптов", "Разработка", "Jan Biniok", "terminal", "#334155"],
+  ];
+  const installedCount = list.filter((x) => x.installed).length;
+  const enabledCount = list.filter((x) => x.enabled).length;
   return (
-    '<div class="flex"><input type="search" aria-label="Поиск по каталогу" id="catalogQuery" value="' +
-    esc(query) +
-    '" placeholder="Поиск"><select aria-label="Категория" id="category">' +
-    cats
-      .map(
-        (x) =>
-          '<option value="' +
-          esc(x) +
-          '" ' +
-          (category === x ? "selected" : "") +
-          ">" +
-          (x || "Все категории") +
-          "</option>",
-      )
-      .join("") +
-    "</select></div><div class=\"actionRow\">" + action("extImport", "Установить из папки", "plus") + "</div>" +
-    "<h3>Расширения</h3>" +
-    '<div class="gallery">' +
-    list
-      .map(
-        (x) =>
-          '<div class="tile" data-cat="' +
-          esc(x.cat) +
-          '" data-extra="' +
-          x.installed +
-          '" data-q="' +
-          esc(x.name.toLowerCase()) +
-          '"><button data-act="' +
-          "detail" +
-          '" data-val="' +
-          "" +
-          esc(x.id) +
-          '" class="tileBtn"><img alt="" src="' +
-          (x.custom ? "void-mark.png" : "samples/" + x.id + ".png") +
-          '"><strong>' +
-          esc(x.name) +
-          "</strong><small>" +
-          esc(x.installed ? (x.enabled ? "Включено" : "Выключено") : x.desc) +
-          "</small></button>" +
-          "</div>",
-      )
-      .join("") +
+    '<div class="cwsBox">' +
+    '<strong>Центр расширений · ' + installedCount + ' уст. · ' + enabledCount + ' вкл.</strong>' +
+    '<small>Вставьте ссылку со страницы Chrome Web Store или 32-символьный ID — VOID скачает CRX с clients2.google.com, распакует и подключит. ПКМ по иконке расширения на панели открывает его меню.</small>' +
+    '<div class="flex" style="margin-top:8px"><input type="text" id="cwsInput" placeholder="https://chromewebstore.google.com/detail/... или ID"><button type="button" class="primary" data-act="cwsInstallInput">Установить</button></div>' +
+    '<div id="cwsStatus" class="cwsStatus"></div>' +
+    '</div>' +
+    '<div class="extToolbarRow">' +
+    '<input type="search" aria-label="Поиск по каталогу" id="catalogQuery" value="' + esc(query) + '" placeholder="Поиск расширений по названию, автору или описанию…">' +
+    action("extImport", "Из папки", "plus") +
+    action("panel", "AMO", "sparkles", "amo") +
+    '<button type="button" class="btn" data-act="go" data-val="https://chromewebstore.google.com/">' + icons["external-link"] + '<span>Магазин</span></button>' +
+    '</div>' +
+    '<div class="extCatBar" role="tablist">' +
+    cats.map((c) => '<button type="button" class="extCatBtn' + (category === c ? " on" : "") + '" data-act="extCat" data-val="' + esc(c) + '">' + (c || "Все") + '</button>').join("") +
+    '</div>' +
+    '<h3>Chrome Web Store</h3>' +
+    '<div class="extGrid">' +
+    cwsPopular.map(([eid, name, desc, cat, author, ico, bg]) => {
+      const done = list.some((x) => x.id === "cws-" + eid);
+      return (
+        '<article class="extCard tile" data-cat="' + esc(cat) + '" data-extra="' + done + '" data-q="' + esc((name + " " + desc + " " + author).toLowerCase()) + '">' +
+        '<div class="extCardTop"' + (done ? ' data-act="detail" data-val="cws-' + eid + '"' : '') + '>' +
+        '<span class="extCardIcon" style="background:' + bg + '">' + (icons[ico] || icons.puzzle) + '</span>' +
+        '<div class="extCardMeta"><strong>' + esc(name) + '</strong><small>' + esc(author) + ' · ' + esc(cat) + '</small></div>' +
+        '<span class="extBadge ' + (done ? "on" : "") + '">' + (done ? "Уст." : "CRX") + '</span>' +
+        '</div>' +
+        '<p class="extCardDesc">' + esc(desc) + '</p>' +
+        '<div class="extCardFoot">' +
+        (done
+          ? '<button type="button" class="btn" data-act="detail" data-val="cws-' + eid + '">Управление</button>'
+          : '<button type="button" class="primary" data-act="cwsInstall" data-val="' + eid + '">Установить</button>') +
+        '</div></article>'
+      );
+    }).join("") +
+    '</div>' +
+    '<h3>Установленные и встроенные</h3>' +
+    '<div class="extGrid">' +
+    list.map((x) => {
+      const [icoName, icoBg] = extIconMap[x.id] || ["puzzle", "#64748b"];
+      const icoEl = x.iconData
+        ? '<span class="extCardIcon" style="background:rgba(255,255,255,0.08)"><img src="' + esc(x.iconData) + '" alt="" style="width:24px;height:24px;object-fit:contain"></span>'
+        : '<span class="extCardIcon" style="background:' + icoBg + '">' + (icons[icoName] || icons.puzzle) + '</span>';
+      const pinned = x.pinned !== false;
+      return (
+        '<article class="extCard tile" data-cat="' + esc(x.cat) + '" data-extra="' + x.installed + '" data-q="' + esc((x.name + " " + x.desc + " " + (x.author || "")).toLowerCase()) + '">' +
+        '<div class="extCardTop" data-act="detail" data-val="' + esc(x.id) + '">' +
+        icoEl +
+        '<div class="extCardMeta"><strong>' + esc(x.name) + '</strong><small>' + esc(x.author || x.cat) + ' · v' + esc(x.version || "1.0") + '</small></div>' +
+        (x.installed
+          ? '<button type="button" class="extPinBtn' + (pinned ? " on" : "") + '" data-act="extPin" data-val="' + esc(x.id) + '" title="' + (pinned ? "Открепить с панели" : "Закрепить на панели") + '">' + (icons.pin || icons.bookmark) + '</button>'
+          : '<span class="extBadge">MV' + (x.manifestVersion || 3) + '</span>') +
+        '</div>' +
+        '<p class="extCardDesc">' + esc(x.desc) + '</p>' +
+        '<div class="extCardFoot">' +
+        (x.installed
+          ? '<button type="button" class="btn" data-act="extQuick" data-val="' + esc(x.id) + '|' + (x.enabled ? "disable" : "enable") + '">' + (x.enabled ? "Выкл" : "Вкл") + '</button>' +
+            (x.enabled && x.popup ? '<button type="button" class="btn" data-act="extToolbarOpen" data-val="' + esc(x.id) + '">Панель</button>' : '') +
+            '<button type="button" class="btn" data-act="extQuick" data-val="' + esc(x.id) + '|remove">Удалить</button>'
+          : '<button type="button" class="primary" data-act="extQuick" data-val="' + esc(x.id) + '|install">Установить</button>') +
+        '</div></article>'
+      );
+    }).join("") +
     '</div><p id="none" hidden>Ничего не найдено</p>'
   );
 }
@@ -129,80 +174,8 @@ function modeControl() {
   );
 }
 function startPage() {
-  const sp = s.spaces[s.space],
-    bg = sp.wall || "",
-    art = bg.startsWith("art-");
-  return (
-    '<div id="wall" class="wall" style="background-size:' +
-    p.fit +
-    ";background-position:" +
-    p.position +
-    ";" +
-    (art
-      ? "background-image:url(photos/" + catalog[Number(bg.slice(4))].file + ")"
-      : bg.startsWith("#")
-        ? "background-color:" + bg
-        : "") +
-    '"></div><div class="home ' +
-    (bg ? "illustrated" : "") +
-    '">' +
-    '<div class="profileHomeLabel" aria-hidden="true">' + (p.designProfile === "zen" ? "Zen" : "VOID") + '</div>' +
-    (!sideDesignProfile(p) ? '<div class="word brandWord" aria-label="VOID">VOID</div>' : "") +
-    '<div class="widgets ' + esc(p.widgetSize) + ' ' + esc(p.widgetOrder) + '">' +
-    (p.clock ? '<div class="clockWidget"><time id="time"></time>' + (p.date ? '<div class="date" id="date"></div>' : '') + '</div>' : '') +
-    (p.weather && !t.private ? '<div class="weatherWidget" id="weather" aria-live="polite"></div>' : '') +
-    '</div>' +
-    '<form class="search box">' +
-    icons.search +
-    '<input aria-label="Поиск в интернете" autocomplete="off" placeholder="' +
-    (t.private
-      ? "Инкогнито · " + p.secret
-      : p.designProfile === "zen" ? "Search with " + p.engine + " or enter address" : "Поиск в " + p.engine + " или адрес сайта") +
-    '"><button aria-label="Перейти">' +
-    icons["arrow-right"] +
-    "</button></form>" +
-    (t.private
-      ? "<p>История этой вкладки не сохраняется</p>"
-      : (p.links
-          ? '<div class="shortcuts">' +
-            [
-              ...s.bookmarks.slice(0, 4),
-              { title: "Wikipedia", url: "https://www.wikipedia.org" },
-              { title: "GitHub", url: "https://github.com" },
-            ]
-              .filter(
-                (link, i, list) =>
-                  list.findIndex(
-                    (x) => new URL(x.url).href === new URL(link.url).href,
-                  ) === i,
-              )
-              .map(
-                (x) =>
-                  '<button data-act="go" data-val="' +
-                  esc(x.url) +
-                  '"><b>' +
-                  esc((x.title || x.url)[0].toUpperCase()) +
-                  '</b><span class="cut">' +
-                  esc(x.title) +
-                  "</span></button>",
-              )
-              .join("") +
-            btn("panel", "bookmark", "Закладки", "Закладки", "bookmarks") +
-            "</div>"
-          : "") +
-        (p.recent && s.history.length
-          ? '<div class="recent">Недавно открыты' +
-            rows(s.history.slice(0, 3)) +
-            "</div>"
-          : "") +
-        (p.downloads && s.downloads.length
-          ? panel("downloads", s.downloads[0].name, "download")
-          : "")) +
-    "</div>" +
-    btn("panel", "image", "Обои", "Обои", "walls", "customize")
-  );
+  return renderProfileStartPage(currentDesignProfile(p), s, p, t, catalog);
 }
-
 async function updateMetrics() {
   let el = $("metrics");
   let m = await cmd("stats");

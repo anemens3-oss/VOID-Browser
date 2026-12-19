@@ -1,0 +1,7 @@
+{
+  "manifest_version": 3,
+  "name": "ClearURLs — Очистка ссылок",
+  "version": "1.0.0",
+  "description": "Удаляет параметры отслеживания utm_*, yclid, fbclid, gclid из адресной строки.",
+  "content_scripts": [{ "matches": ["<all_urls>"], "js": ["page.js"], "run_at": "document_start" }]
+}

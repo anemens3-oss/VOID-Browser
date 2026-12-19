@@ -1,0 +1,444 @@
+/* VOID Floating Popup System — 11 truly distinct visual identities for menus,
+ * downloads, history, bookmarks, extensions, shields, GX control, media & context menus. */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  overflow: hidden;
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--p-ink);
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+#root {
+  margin: 0 !important;
+  width: 100%;
+  background: var(--p-bg);
+  color: var(--p-ink);
+  border: 0 !important;
+  border-radius: var(--p-radius);
+  box-shadow: none !important;
+  padding: var(--p-pad, 6px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  max-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  backdrop-filter: var(--p-blur, none);
+  scrollbar-width: thin;
+}
+
+svg { width: 16px; height: 16px; flex-shrink: 0; stroke-width: 1.75; }
+button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+button:disabled { opacity: 0.4; cursor: default; }
+input[type="search"], input[type="text"] {
+  font: inherit;
+  color: var(--p-ink);
+  background: var(--p-input-bg);
+  border: 1px solid var(--p-border);
+  border-radius: var(--p-item-radius);
+  padding: 6px 10px;
+  outline: none;
+  width: 100%;
+}
+input[type="search"]:focus, input[type="text"]:focus { border-color: var(--p-accent); }
+
+.p-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 8px;
+  border-bottom: 1px solid var(--p-sep);
+  margin-bottom: 4px;
+}
+.p-head strong { font-size: 13px; font-weight: 600; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.p-head .p-brand { width: 18px; height: 18px; object-fit: contain; }
+body.dark.profile-safari .p-head .p-brand,
+body.dark.profile-opera-gx .p-head .p-brand { filter: invert(1) brightness(1.3); }
+.p-head-badge {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 2px 6px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--p-accent) 20%, transparent);
+  color: var(--p-accent);
+}
+
+.p-scroll { overflow-y: auto; scrollbar-width: thin; max-height: 440px; padding-right: 2px; }
+.p-item {
+  width: 100%;
+  min-height: var(--p-row-h, 27px);
+  padding: 4px 10px;
+  border-radius: var(--p-item-radius);
+  transition: background 0.1s ease;
+  white-space: nowrap;
+}
+.p-item:hover:not(:disabled) { background: var(--p-hover); color: var(--p-hover-ink, var(--p-ink)); }
+.p-item .p-label { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.p-item .p-key { font-size: 11px; color: var(--p-muted); margin-left: auto; padding-left: 12px; }
+.p-item .p-chev { width: 14px; height: 14px; opacity: 0.65; margin-left: auto; }
+.p-item.p-danger { color: #ff6b6b; }
+.p-item.p-accent { color: var(--p-accent); }
+.p-item .p-ico-placeholder { width: 16px; flex-shrink: 0; }
+.p-sep { height: 1px; background: var(--p-sep); margin: 5px 6px; }
+.p-section-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--p-muted);
+  padding: 6px 10px 3px;
+}
+
+.p-zoom {
+  display: flex;
+  align-items: center;
+  padding: 3px 10px;
+  gap: 8px;
+  min-height: 32px;
+}
+.p-zoom > span.p-zoom-lbl { flex: 1; display: flex; align-items: center; gap: 10px; }
+.p-zoom-pill {
+  display: flex;
+  align-items: center;
+  background: var(--p-input-bg);
+  border: 1px solid var(--p-sep);
+  border-radius: 99px;
+  padding: 1px;
+  gap: 2px;
+}
+.p-zoom-pill button {
+  width: 24px;
+  height: 24px;
+  justify-content: center;
+  border-radius: 99px;
+  padding: 0;
+}
+.p-zoom-pill button:hover { background: var(--p-hover); }
+.p-zoom-pill .p-zoom-val { min-width: 40px; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; }
+
+.p-seg {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+}
+.p-seg > span { flex: 1; display: flex; align-items: center; gap: 10px; }
+.p-seg-group {
+  display: flex;
+  background: var(--p-input-bg);
+  border: 1px solid var(--p-sep);
+  border-radius: 99px;
+  padding: 2px;
+  gap: 2px;
+}
+.p-seg-group button {
+  padding: 2px 8px;
+  font-size: 11px;
+  border-radius: 99px;
+  color: var(--p-muted);
+}
+.p-seg-group button.on {
+  background: var(--p-accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.p-chip-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px 6px;
+}
+.p-chip {
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 4px;
+  border-radius: var(--p-item-radius);
+  background: var(--p-input-bg);
+  font-size: 11px;
+  text-align: center;
+}
+.p-chip:hover { background: var(--p-hover); }
+
+.p-list-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: var(--p-item-radius);
+}
+.p-list-item:hover { background: var(--p-hover); }
+.p-list-main { flex: 1; min-width: 0; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.p-list-main strong { font-size: 12.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.p-list-main small { font-size: 11px; color: var(--p-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.p-icon-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--p-item-radius);
+  justify-content: center;
+  padding: 0;
+  color: var(--p-muted);
+}
+.p-icon-btn:hover { background: var(--p-hover); color: var(--p-ink); }
+.p-prog {
+  width: 100%;
+  height: 3px;
+  border-radius: 99px;
+  background: var(--p-sep);
+  overflow: hidden;
+  margin-top: 3px;
+}
+.p-prog > i { display: block; height: 100%; background: var(--p-accent); }
+.p-empty { padding: 22px 14px; text-align: center; color: var(--p-muted); font-size: 12px; }
+.p-foot {
+  border-top: 1px solid var(--p-sep);
+  margin-top: 4px;
+  padding-top: 4px;
+  display: flex;
+  gap: 4px;
+}
+.p-foot button { flex: 1; justify-content: center; padding: 6px 8px; border-radius: var(--p-item-radius); font-size: 12px; }
+.p-foot button:hover { background: var(--p-hover); }
+.p-foot button.p-primary { background: var(--p-accent); color: #fff; font-weight: 600; }
+
+/* Shields / Privacy card */
+.p-shield-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: var(--p-input-bg);
+  border-radius: var(--p-item-radius);
+  margin: 4px 4px 8px;
+}
+.p-shield-count { font-size: 28px; font-weight: 700; line-height: 1; color: var(--p-accent); font-variant-numeric: tabular-nums; }
+.p-shield-toggle {
+  margin-left: auto;
+  width: 40px;
+  height: 22px;
+  border-radius: 99px;
+  background: #555;
+  position: relative;
+  padding: 0;
+  transition: background 0.15s;
+}
+.p-shield-toggle.on { background: var(--p-accent); }
+.p-shield-toggle::after {
+  content: "";
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  transition: transform 0.15s;
+}
+.p-shield-toggle.on::after { transform: translateX(18px); }
+.p-stat-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 0 4px 8px;
+}
+.p-stat {
+  background: var(--p-input-bg);
+  border-radius: var(--p-item-radius);
+  padding: 8px 6px;
+  text-align: center;
+}
+.p-stat b { display: block; font-size: 14px; color: var(--p-ink); }
+.p-stat span { font-size: 10px; color: var(--p-muted); }
+
+/* GX Control sliders */
+.p-gx-row { padding: 8px 10px; }
+.p-gx-row label { display: flex; justify-content: space-between; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; color: var(--p-ink); }
+.p-gx-row input[type="range"] { width: 100%; accent-color: #fa1e4e; }
+
+/* Media card */
+.p-media-card { padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+.p-media-top { display: flex; gap: 10px; align-items: center; }
+.p-media-art { width: 46px; height: 46px; border-radius: 8px; object-fit: cover; background: var(--p-input-bg); flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+.p-media-meta { flex: 1; min-width: 0; }
+.p-media-meta strong { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.p-media-meta small { display: block; font-size: 11px; color: var(--p-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.p-media-seek { width: 100%; accent-color: var(--p-accent); height: 4px; }
+.p-media-times { display: flex; justify-content: space-between; font-size: 10px; color: var(--p-muted); font-variant-numeric: tabular-nums; }
+.p-media-controls { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.p-media-controls button { width: 32px; height: 32px; border-radius: 99px; justify-content: center; padding: 0; }
+.p-media-controls button:hover { background: var(--p-hover); }
+.p-media-controls button.p-play { width: 38px; height: 38px; background: var(--p-accent); color: #fff; }
+.p-media-vol { display: flex; align-items: center; gap: 6px; padding-top: 2px; }
+.p-media-vol input[type="range"] { flex: 1; accent-color: var(--p-accent); }
+
+/* Toggle switch for extensions */
+.p-ext-sw {
+  width: 32px;
+  height: 18px;
+  border-radius: 99px;
+  background: #555a;
+  position: relative;
+  flex-shrink: 0;
+  padding: 0;
+}
+.p-ext-sw.on { background: var(--p-accent); }
+.p-ext-sw::after {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  transition: transform 0.14s;
+}
+.p-ext-sw.on::after { transform: translateX(14px); }
+
+/* === 11 DISTINCT BROWSER POPUP THEMES === */
+
+/* 1. Google Chrome */
+body.profile-chrome {
+  --p-bg: #292a2d; --p-ink: #e8eaed; --p-muted: #9aa0a6;
+  --p-border: rgba(255,255,255,0.10); --p-sep: rgba(255,255,255,0.10);
+  --p-hover: rgba(255,255,255,0.10); --p-input-bg: #202124;
+  --p-accent: #8ab4f8; --p-radius: 10px; --p-item-radius: 6px;
+  --p-pad: 4px 0; --p-row-h: 27px;
+  --p-shadow: 0 10px 30px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.06);
+}
+body.profile-chrome .p-item { border-radius: 0; padding: 4px 14px; }
+body.profile-chrome .p-head { padding: 8px 14px 10px; }
+
+/* 2. Mozilla Firefox (Proton) */
+body.profile-firefox {
+  --p-bg: #2b2a33; --p-ink: #fbfbfe; --p-muted: #b1b1c4;
+  --p-border: #52525e; --p-sep: rgba(255,255,255,0.11);
+  --p-hover: rgba(255,255,255,0.12); --p-input-bg: #1c1b22;
+  --p-accent: #00ddff; --p-radius: 8px; --p-item-radius: 4px;
+  --p-pad: 5px; --p-row-h: 30px;
+  --p-shadow: 0 12px 32px rgba(0,0,0,0.6);
+}
+body.profile-firefox .p-item:hover { background: color-mix(in srgb, #9059ff 24%, transparent); }
+
+/* 3. Microsoft Edge (Fluent) */
+body.profile-edge {
+  --p-bg: #2d2d2d; --p-ink: #f3f3f3; --p-muted: #b0b0b0;
+  --p-border: rgba(255,255,255,0.12); --p-sep: rgba(255,255,255,0.09);
+  --p-hover: rgba(255,255,255,0.09); --p-input-bg: #202020;
+  --p-accent: #4cc2ff; --p-radius: 8px; --p-item-radius: 5px;
+  --p-pad: 5px; --p-row-h: 31px;
+  --p-shadow: 0 14px 36px rgba(0,0,0,0.62);
+}
+
+/* 4. Apple Safari (macOS Frosted Glass) */
+body.profile-safari {
+  --p-bg: rgba(40,40,44,0.92); --p-ink: #f5f5f7; --p-muted: #a1a1a6;
+  --p-border: rgba(255,255,255,0.18); --p-sep: rgba(255,255,255,0.12);
+  --p-hover: #0a84ff; --p-hover-ink: #ffffff; --p-input-bg: rgba(255,255,255,0.09);
+  --p-accent: #0a84ff; --p-radius: 12px; --p-item-radius: 6px;
+  --p-pad: 6px; --p-row-h: 26px; --p-blur: blur(30px) saturate(180%);
+  --p-shadow: 0 16px 40px rgba(0,0,0,0.5);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+}
+body.profile-safari.light {
+  --p-bg: rgba(246,246,248,0.95); --p-ink: #1d1d1f; --p-muted: #6e6e73;
+  --p-border: rgba(0,0,0,0.14); --p-sep: rgba(0,0,0,0.10);
+  --p-input-bg: rgba(0,0,0,0.05); --p-accent: #007aff; --p-hover: #007aff; --p-hover-ink: #fff;
+  --p-shadow: 0 12px 32px rgba(0,0,0,0.22);
+}
+
+/* 5. Opera */
+body.profile-opera {
+  --p-bg: #23262e; --p-ink: #f1f3f5; --p-muted: #9da4b0;
+  --p-border: rgba(255,255,255,0.11); --p-sep: rgba(255,255,255,0.09);
+  --p-hover: rgba(255,255,255,0.09); --p-input-bg: #181a20;
+  --p-accent: #ff1b2d; --p-radius: 10px; --p-item-radius: 6px;
+  --p-pad: 6px; --p-row-h: 30px;
+  --p-shadow: 0 14px 36px rgba(0,0,0,0.55);
+}
+body.profile-opera.light {
+  --p-bg: #ffffff; --p-ink: #1c1f24; --p-muted: #68707d;
+  --p-border: rgba(0,0,0,0.12); --p-sep: rgba(0,0,0,0.08);
+  --p-hover: #f1f3f6; --p-input-bg: #f4f5f7;
+  --p-shadow: 0 12px 32px rgba(0,0,0,0.18);
+}
+
+/* 6. Opera GX (Angular Gaming Neon Crimson) */
+body.profile-opera-gx {
+  --p-bg: #121017; --p-ink: #f5ebf0; --p-muted: #a699a8;
+  --p-border: #fa1e4e88; --p-sep: rgba(250,30,78,0.22);
+  --p-hover: rgba(250,30,78,0.20); --p-input-bg: #1d1722;
+  --p-accent: #fa1e4e; --p-radius: 2px; --p-item-radius: 1px;
+  --p-pad: 5px; --p-row-h: 29px;
+  --p-shadow: 0 0 0 1px #fa1e4e33, 0 16px 40px rgba(0,0,0,0.8);
+}
+body.profile-opera-gx #root { clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%); }
+body.profile-opera-gx .p-head strong { text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; color: #fa1e4e; }
+
+/* 7. Brave */
+body.profile-brave {
+  --p-bg: #1e1f24; --p-ink: #f3f3f7; --p-muted: #a5a6b5;
+  --p-border: rgba(255,255,255,0.10); --p-sep: rgba(255,255,255,0.09);
+  --p-hover: rgba(251,84,43,0.14); --p-input-bg: #141519;
+  --p-accent: #fb542b; --p-radius: 12px; --p-item-radius: 8px;
+  --p-pad: 6px; --p-row-h: 31px;
+  --p-shadow: 0 14px 36px rgba(0,0,0,0.62);
+}
+
+/* 8. Vivaldi */
+body.profile-vivaldi {
+  --p-bg: #2e2f36; --p-ink: #f0f2f5; --p-muted: #a8b0bc;
+  --p-border: #555762; --p-sep: rgba(255,255,255,0.10);
+  --p-hover: rgba(239,57,57,0.22); --p-input-bg: #232429;
+  --p-accent: #ef3939; --p-radius: 4px; --p-item-radius: 3px;
+  --p-pad: 4px; --p-row-h: 25px;
+  --p-shadow: 0 10px 28px rgba(0,0,0,0.58);
+  font-size: 12px;
+}
+
+/* 9. Arc */
+body.profile-arc {
+  --p-bg: #2f2530; --p-ink: #fff4ef; --p-muted: #c9b2b8;
+  --p-border: rgba(255,220,210,0.20); --p-sep: rgba(255,255,255,0.12);
+  --p-hover: rgba(255,255,255,0.14); --p-input-bg: rgba(255,255,255,0.08);
+  --p-accent: #f0b0aa; --p-radius: 14px; --p-item-radius: 9px;
+  --p-pad: 7px; --p-row-h: 30px;
+  --p-shadow: 0 18px 42px rgba(24,14,24,0.65);
+}
+
+/* 10. Zen Browser */
+body.profile-zen {
+  --p-bg: #1e1e21; --p-ink: #e9e9ec; --p-muted: #9a9aa2;
+  --p-border: rgba(255,255,255,0.12); --p-sep: rgba(255,255,255,0.09);
+  --p-hover: rgba(255,255,255,0.10); --p-input-bg: #2a2a2f;
+  --p-accent: #f26545; --p-radius: 10px; --p-item-radius: 6px;
+  --p-pad: 5px; --p-row-h: 28px;
+  --p-shadow: 0 14px 36px rgba(0,0,0,0.68);
+}
+
+/* 11. VOID Original */
+body.profile-void {
+  --p-bg: #12151c; --p-ink: #eef1f7; --p-muted: #8f98a8;
+  --p-border: rgba(255,255,255,0.11); --p-sep: rgba(255,255,255,0.08);
+  --p-hover: rgba(138,164,255,0.14); --p-input-bg: #1a1f29;
+  --p-accent: #8aa4ff; --p-radius: 14px; --p-item-radius: 9px;
+  --p-pad: 7px; --p-row-h: 31px;
+  --p-shadow: 0 20px 50px rgba(0,0,0,0.72), 0 0 0 1px rgba(138,164,255,0.10);
+}

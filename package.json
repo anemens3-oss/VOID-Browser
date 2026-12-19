@@ -20,13 +20,17 @@
     "prettier": "^3.10.3"
   },
   "build": {
-    "asarUnpack":["src/addons/**/*"],"appId": "space.void.browser",
+    "asarUnpack": [
+      "src/addons/**/*"
+    ],
+    "appId": "space.void.browser",
     "productName": "VOID Browser",
     "directories": {
       "output": ".tools/dist"
     },
     "files": [
-      "src/**/*","!src/walls/**/*",
+      "src/**/*",
+      "!src/walls/**/*",
       "package.json"
     ],
     "win": {
@@ -49,6 +53,7 @@
   "author": "VOID Browser",
   "description": "Your web. Your space.",
   "dependencies": {
+    "@ghostery/adblocker-electron": "^2.20.3",
     "qrcode": "^1.5.4"
   }
 }

@@ -60,7 +60,7 @@ class MediaSessionRegistry {
       for (const x of this.tabs())
         if (x.private === priv && x.view)
           x.view.webContents.setAudioMuted(x.id !== id);
-    } else if (["toggle", "prev", "next", "seek"].includes(op))
+    } else if (["toggle", "prev", "next", "seek", "volume", "pip"].includes(op))
       wc.send("media-command", op, value);
     this.changed();
   }

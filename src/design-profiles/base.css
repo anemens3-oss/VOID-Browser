@@ -1,19 +1,1420 @@
-/* Shared geometry for design profiles. Each profile adds its own tokens and chrome. */
-.profileHomeLabel { display:none; }
-body[class*="profile-"] { --profile-radius:12px; --profile-tab-radius:9px; --profile-gap:5px; }
-body[class*="profile-"] #nav { gap:var(--profile-gap); }
-body[class*="profile-"] #nav form { border-radius:var(--profile-radius); }
-body[class*="profile-"] #strip .tab { border-radius:var(--profile-tab-radius) var(--profile-tab-radius) 0 0; }
-body[class*="profile-"] #rail .tab { border-radius:var(--profile-tab-radius); }
-body[class*="profile-"] .tab.active { transition:background .16s ease, box-shadow .16s ease; }
-body[class*="profile-"] :is(button,input,select):focus-visible { outline:2px solid var(--profile-focus,var(--accent)); outline-offset:2px; }
-#dock { width:44px; flex:0 0 44px; display:flex; flex-direction:column; padding:6px 3px; border-right:1px solid var(--border); background:var(--bar); }
-#dock .profileTools { display:flex; flex-direction:column; align-items:center; gap:5px; }
-#dock .profileTools button, #dock .dockFoot button { width:34px; min-width:34px; min-height:34px; padding:5px; }
-#dock .dockFoot { display:flex; flex-direction:column; align-items:center; gap:5px; margin-top:auto; }
-#dock button:hover { background:var(--sel); }
-body[class*="profile-"] .group { display:inline-flex; align-items:center; gap:5px; border:0; background:transparent; min-height:30px; flex:none; }
-body[class*="profile-"] .group svg { width:13px; height:13px; flex:none; }
-body[class*="profile-"] .group:hover { background:var(--sel); color:var(--ink); }
-body[class*="profile-"] .home { isolation:isolate; }
-@media (prefers-reduced-motion:reduce) { body[class*="profile-"] .tab.active { transition:none; } }
+/* Shared geometry & common surface utilities for all 11 browser design profiles. */
+.profileHomeLabel { display: none; }
+body[class*="profile-"] { --profile-radius: 12px; --profile-tab-radius: 9px; --profile-gap: 5px; }
+body[class*="profile-"] #nav { gap: var(--profile-gap); }
+body[class*="profile-"] #nav form { border-radius: var(--profile-radius); }
+body[class*="profile-"] #strip .tab { border-radius: var(--profile-tab-radius) var(--profile-tab-radius) 0 0; }
+body[class*="profile-"] #rail .tab { border-radius: var(--profile-tab-radius); }
+body[class*="profile-"] .tab.active { transition: background .16s ease, box-shadow .16s ease; }
+body[class*="profile-"] :is(button, input, select):focus-visible { outline: 2px solid var(--profile-focus, var(--accent)); outline-offset: 2px; }
+body[class*="profile-"] .home { isolation: auto; display: flex; flex-direction: column; align-items: center; }
+
+/* Sleek subtle scrollbars across all 11 browser profiles */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.14); border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.28); }
+
+/* Ensure start page search bars always look spacious and crisp */
+body[class*="profile-"] .home .chromeSearch,
+body[class*="profile-"] .home .ffSearch,
+body[class*="profile-"] .home .edgeSearch,
+body[class*="profile-"] .home .operaSearch,
+body[class*="profile-"] .home .gxSearch,
+body[class*="profile-"] .home .braveSearch,
+body[class*="profile-"] .home .vivSearch,
+body[class*="profile-"] .home .arcSearch,
+body[class*="profile-"] .home .voidSearch {
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+/* Global sleek Media Player & seek slider reset (prevents global input padding/border bug!) */
+.miniPlayer {
+  margin: 0 0 4px;
+  padding: 9px 10px 7px;
+  border-radius: 10px;
+  background: rgba(24,25,30,0.92);
+  border: 1px solid rgba(255,255,255,0.10);
+  box-shadow: 0 6px 20px rgba(0,0,0,0.38);
+  color: #f0f1f4;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  flex: none;
+}
+.miniHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  position: relative;
+}
+.miniArtwork, .miniArtworkFallback {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex: none;
+  background: rgba(255,255,255,0.08);
+  display: grid;
+  place-items: center;
+}
+.miniArtworkFallback svg { width: 14px; height: 14px; color: var(--accent); }
+.miniMeta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.miniMeta strong { font-size: 11.5px; font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #f5f5f7; }
+.miniMeta small { font-size: 10px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #9fa4ae; }
+.miniHeadActions {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  flex: none;
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+.miniPlayer:hover .miniHeadActions,
+.miniPlayer:focus-within .miniHeadActions { opacity: 1; }
+.miniHeadActions button {
+  width: 20px !important;
+  min-width: 20px !important;
+  height: 20px !important;
+  min-height: 20px !important;
+  padding: 2px !important;
+  border: 0 !important;
+  border-radius: 5px !important;
+  color: #aeb3bd;
+}
+.miniHeadActions button svg { width: 12px; height: 12px; }
+.miniHeadActions button:hover { background: rgba(255,255,255,0.12); color: #fff; }
+input[type="range"].miniSeek {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  display: block !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 12px !important;
+  min-height: 12px !important;
+  margin: 1px 0 -2px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+input[type="range"].miniSeek::-webkit-slider-runnable-track {
+  width: 100%;
+  height: 3px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--accent, #f26545) var(--pct, 0%), rgba(255,255,255,0.18) var(--pct, 0%));
+}
+input[type="range"].miniSeek::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff;
+  margin-top: -3.5px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.5);
+  opacity: 0;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+.miniPlayer:hover input[type="range"].miniSeek::-webkit-slider-thumb,
+input[type="range"].miniSeek:focus-visible::-webkit-slider-thumb { opacity: 1; }
+input[type="range"].miniSeek:hover::-webkit-slider-thumb { transform: scale(1.15); }
+.miniLive {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9.5px;
+  color: #8f95a1;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.miniControls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  margin-top: 1px;
+}
+.miniControls button {
+  flex: 1;
+  min-width: 24px !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 6px !important;
+  background: transparent;
+  color: #d6dae2;
+  display: grid;
+  place-items: center;
+}
+.miniControls button svg { width: 14px; height: 14px; }
+.miniControls button:hover { background: rgba(255,255,255,0.12); color: #fff; }
+.miniControls button.zenPlayBtn { background: rgba(255,255,255,0.12); color: #fff; }
+.miniControls button.zenPlayBtn:hover { background: rgba(255,255,255,0.22); }
+.miniPipBtn { opacity: 0.7; }
+.miniPipBtn:hover { opacity: 1; }
+
+/* Slim Left Tool Dock (Edge / Opera / Opera GX / Vivaldi) */
+#dock {
+  width: 44px; flex: 0 0 44px; display: flex; flex-direction: column;
+  padding: 8px 4px; border-right: 1px solid var(--border); background: var(--bar);
+}
+#dock .profileTools, #dock .dockFoot { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+#dock .profileTools button, #dock .dockFoot button { width: 34px; min-width: 34px; min-height: 34px; padding: 5px; border-radius: 8px; }
+#dock .dockFoot { margin-top: auto; }
+#dock button:hover { background: var(--sel); }
+
+/* Tab Groups */
+body[class*="profile-"] .group { display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; min-height: 28px; flex: none; font-size: 11.5px; }
+body[class*="profile-"] .group svg { width: 13px; height: 13px; flex: none; }
+body[class*="profile-"] .group:hover { background: var(--sel); color: var(--ink); }
+
+/* Private Mode Heroes across all 11 profiles */
+.privPage {
+  max-width: 680px; width: 100%; margin: 60px auto; padding: 36px 32px;
+  text-align: center; display: flex; flex-direction: column; align-items: center; gap: 16px;
+}
+.privBadge {
+  width: 68px; height: 68px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(255,255,255,0.10); color: inherit;
+}
+.privBadge svg { width: 34px; height: 34px; }
+.privLogo { width: 52px; height: 52px; object-fit: contain; }
+.privTitleRow { display: flex; align-items: center; gap: 12px; }
+.privPill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px;
+  border-radius: 99px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700;
+}
+.privPage h1 { font-size: 26px; font-weight: 600; margin: 0; }
+.privPage p { color: var(--muted); font-size: 13.5px; max-width: 520px; margin: 0; }
+.privSearch { width: 100%; max-width: 520px; height: 44px; border-radius: 99px !important; }
+.privCols { display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px; width: 100%; text-align: left; margin-top: 10px; font-size: 13px; }
+.privCols h3 { font-size: 13px; margin: 0 0 8px; }
+.privCols ul { margin: 0; padding-left: 18px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+.privNote { display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.06); padding: 10px 14px; border-radius: 10px; font-size: 12.5px; margin-top: 6px; }
+.privCard { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 34px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+
+/* AdBlock Stats & Control Card inside Settings */
+.adblockHero {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+  padding: 16px 20px; margin-bottom: 14px;
+}
+.adblockStatsGrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+.adblockStatCard {
+  background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+  padding: 12px 14px; text-align: center;
+}
+.adblockStatCard b { display: block; font-size: 22px; color: var(--accent); font-variant-numeric: tabular-nums; }
+.adblockStatCard span { font-size: 11px; color: var(--muted); }
+.ruleTag { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; background: var(--card); border: 1px solid var(--border); border-radius: 99px; font-size: 12px; margin: 3px; }
+.ruleTag button { min-height: 18px; padding: 0 2px; border: 0; }
+
+/* Settings Enhancements */
+/* Crisp borderless pill toggle switches across all 11 settings themes */
+body[class*="profile-"] .control .wrap input[type="checkbox"][role="switch"] {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  width: 42px !important;
+  min-width: 42px !important;
+  max-width: 42px !important;
+  height: 24px !important;
+  min-height: 24px !important;
+  padding: 0 !important;
+  border-radius: 999px !important;
+  background: rgba(255,255,255,0.22) !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  position: relative;
+  cursor: pointer;
+  flex: none;
+  transition: background 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+body[class*="profile-"] .control .wrap input[type="checkbox"][role="switch"]::before {
+  display: none !important;
+  content: none !important;
+}
+body[class*="profile-"] .control .wrap input[type="checkbox"][role="switch"]::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.35);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+body[class*="profile-"] .control .wrap input[type="checkbox"][role="switch"]:checked {
+  background: var(--accent) !important;
+  border: 0 !important;
+}
+body[class*="profile-"] .control .wrap input[type="checkbox"][role="switch"]:checked::after {
+  transform: translateX(18px);
+}
+body[class*="profile-"] .home .search {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+}
+body[class*="profile-"] .home .search input {
+  flex: 1;
+  min-width: 0;
+}
+body[class*="profile-"] .home.start-safari .safariSection h2,
+body[class*="profile-"] .home.start-safari .safariGrid button .cut {
+  text-shadow: 0 2px 10px rgba(0,0,0,0.75);
+  color: #fff;
+}
+body[class*="profile-"] .home.start-safari .safariPrivacyCard {
+  background: rgba(28,28,32,0.86);
+  backdrop-filter: blur(22px);
+}
+body[class*="profile-"] .home.start-safari .safariAdd {
+  background: rgba(28,28,32,0.68);
+  color: #fff;
+  backdrop-filter: blur(16px);
+}
+body[class*="profile-"] .home.start-arc .arcFavs button {
+  background: rgba(255,255,255,0.84);
+  backdrop-filter: blur(16px);
+  color: #2b1e29;
+  font-weight: 500;
+}
+body[class*="profile-"] .control .sections { width: 228px; flex: 0 0 228px; padding: 14px 10px; overflow-y: auto; }
+.control .sections b { display: block; padding: 4px 10px 10px; font-size: 13px; letter-spacing: 0.02em; }
+.control .sections input[type="search"] { width: 100%; margin-bottom: 10px; }
+.control .wrap { max-width: 820px; }
+.startDownload { margin-top: 14px; }
+.recentHead { font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+
+/* Shield count badge on toolbar button */
+.shieldBtn { position: relative; }
+.shieldBadge {
+  position: absolute; top: 1px; right: 0px;
+  min-width: 14px; height: 14px; padding: 0 3px;
+  border-radius: 99px; background: var(--accent); color: #fff;
+  font-size: 9px; font-weight: 700; line-height: 14px; text-align: center;
+  pointer-events: none;
+}
+
+/* Status bar default hidden unless Vivaldi */
+#statusBar[hidden] { display: none !important; }
+body.profile-safari #strip { order: 2; }
+body.profile-safari #nav { order: 1; }
+body.profile-safari #surface { order: 3; }
+
+/* Reduced motion & high contrast accessibility prefs */
+body.still *, body.still *::before, body.still *::after { transition: none !important; animation: none !important; }
+body.highContrast { filter: contrast(1.18); }
+
+/* Keep native layout crisp */
+body.profile-zen #surface { border-radius: 0; }
+body.profile-zen .customize { position: fixed; right: 14px; bottom: 14px; }
+body:not(.profile-zen) .customize { position: fixed; right: 18px; bottom: 16px; }
+
+@media (prefers-reduced-motion: reduce) { body[class*="profile-"] .tab.active { transition: none; } }
+
+/* ============================================================================
+ * VOID 3-LAYER DESIGN SYSTEM — THEMES, COLOR SCHEMES, REAL GLASS,
+ * SITE LOGOS, RANGE SLIDERS, ZEN SVG MEDIA PLAYER, ANIMATIONS & INCOGNITO
+ * ============================================================================ */
+
+/* 1. Built-in Site Logos (replaces bare letters across all 11 profiles!) */
+.shortcuts .siteLogoSvg,
+.shortcuts .siteLogoImg,
+.siteLogoSvg,
+.siteLogoImg {
+  display: inline-grid !important;
+  place-items: center !important;
+  overflow: hidden;
+  padding: 0 !important;
+}
+body[class*="profile-"] .shortcuts .siteLogoSvg svg,
+body[class*="profile-"] .shortcuts .voidBookmarkBtn svg,
+.siteLogoSvg svg {
+  width: 24px !important;
+  height: 24px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  display: block !important;
+  color: inherit !important;
+}
+.siteLogoSvg { color: inherit; }
+.siteLogoImg img { width: 62%; height: 62%; object-fit: contain; border-radius: 3px; }
+.rowSiteBtn { display: flex; align-items: center; gap: 9px; }
+.rowSiteLogo {
+  width: 20px; height: 20px; border-radius: 5px; flex: none;
+  display: grid; place-items: center; font-size: 11px; font-weight: 700;
+}
+.rowSiteLogo svg { width: 13px !important; height: 13px !important; }
+.voidLogoIco {
+  width: 42px; height: 42px; border-radius: 11px;
+  display: grid; place-items: center; margin: 0 auto;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.28);
+}
+.voidBookmarkBtn { background: var(--sel); color: var(--accent); border: 1px solid var(--border); }
+.voidBrandLockup {
+  display: flex; align-items: center; justify-content: center; gap: 18px;
+}
+.voidHeroMark {
+  width: 58px; height: 58px; object-fit: contain;
+  filter: drop-shadow(0 8px 20px rgba(0,0,0,0.45));
+}
+body[class*="profile-"] .voidBrandLockup .brandWord {
+  font-size: 56px; font-weight: 300; letter-spacing: 0.28em; padding-left: 0.28em;
+  color: var(--ink); line-height: 1;
+}
+.operaCardLogo { width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; }
+.vivLogo { width: 40px; height: 40px; border-radius: 8px; display: grid; place-items: center; }
+.arcFavIco { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; }
+
+/* 2. Themed Start Page Widgets (always adapt to active profile + theme + scheme!) */
+body[class*="profile-"] .weatherWidget,
+body[class*="profile-"] .clockWidget,
+body[class*="profile-"] .recent,
+body[class*="profile-"] .ffWidgetCard,
+body[class*="profile-"] .braveStats,
+body[class*="profile-"] .safariPrivacyCard {
+  background: color-mix(in srgb, var(--card) var(--alpha, 88%), transparent) !important;
+  color: var(--ink) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--r, 12px) !important;
+  box-shadow: 0 10px 28px rgba(0,0,0,0.22);
+}
+body[class*="profile-"] .clockWidget {
+  padding: 10px 18px;
+  text-shadow: none;
+}
+body[class*="profile-"] .weatherWidget {
+  padding: 12px 16px;
+}
+body[class*="profile-"] .weatherWidget small,
+body[class*="profile-"] .clockWidget .date,
+body[class*="profile-"] .recentHead {
+  color: var(--muted) !important;
+}
+body[class*="profile-"] .shortcuts button,
+body[class*="profile-"] .voidShortcuts button {
+  background: color-mix(in srgb, var(--card) var(--alpha, 86%), transparent) !important;
+  color: var(--ink) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--r, 12px) !important;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease !important;
+}
+body[class*="profile-"] .shortcuts button:hover,
+body[class*="profile-"] .voidShortcuts button:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border)) !important;
+  box-shadow: 0 10px 24px rgba(0,0,0,0.28);
+}
+
+/* 3. Color Scheme Swatches inside VOID Studio */
+.schemeGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.schemeChip {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 10px; border-radius: 10px;
+  background: var(--card); border: 0 !important;
+  font-size: 12px; cursor: pointer;
+  transition: transform 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+}
+.schemeChip i { width: 16px; height: 16px; border-radius: 50%; flex: none; box-shadow: none; }
+.schemeChip:hover { transform: translateY(-1px); background: color-mix(in srgb, var(--accent) 12%, var(--card)); }
+.schemeChip.on { box-shadow: 0 0 0 2px var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--card)); font-weight: 600; }
+
+/* 4. Real Color Scheme Presets (win over hardcoded profile defaults!) */
+body[class*="profile-"].scheme-obsidian { --bg:#09090b; --bar:#111114; --card:#1b1b20; --ink:#f4f4f5; --muted:#a1a1aa; --border:rgba(255,255,255,0.10); --accent:#a1a1aa; --sel:rgba(161,161,170,0.18); }
+body[class*="profile-"].scheme-ocean    { --bg:#07131e; --bar:#0c1f30; --card:#132d45; --ink:#eaf6ff; --muted:#8ab8d9; --border:rgba(56,189,248,0.22); --accent:#38bdf8; --sel:rgba(56,189,248,0.20); }
+body[class*="profile-"].scheme-amethyst { --bg:#110b1d; --bar:#1b122e; --card:#271a42; --ink:#f3efff; --muted:#b8a5e0; --border:rgba(167,139,250,0.24); --accent:#a78bfa; --sel:rgba(167,139,250,0.20); }
+body[class*="profile-"].scheme-emerald  { --bg:#071713; --bar:#0c251e; --card:#14382e; --ink:#eafff6; --muted:#85c9b3; --border:rgba(52,211,153,0.22); --accent:#34d399; --sel:rgba(52,211,153,0.18); }
+body[class*="profile-"].scheme-amber    { --bg:#171108; --bar:#241a0d; --card:#332512; --ink:#fff8eb; --muted:#d4b783; --border:rgba(251,191,36,0.22); --accent:#fbbf24; --sel:rgba(251,191,36,0.18); }
+body[class*="profile-"].scheme-ruby     { --bg:#19090d; --bar:#260f16; --card:#361620; --ink:#fff0f3; --muted:#d694a4; --border:rgba(251,113,133,0.24); --accent:#fb7185; --sel:rgba(251,113,133,0.20); }
+body[class*="profile-"].scheme-sunset   { --bg:#180e0a; --bar:#271610; --card:#382018; --ink:#fff4ed; --muted:#dfb097; --border:rgba(251,146,60,0.24); --accent:#fb923c; --sel:rgba(251,146,60,0.20); }
+body[class*="profile-"].scheme-nord     { --bg:#2e3440; --bar:#3b4252; --card:#434c5e; --ink:#eceff4; --muted:#b8c2d1; --border:rgba(136,192,208,0.22); --accent:#88c0d0; --sel:rgba(136,192,208,0.20); }
+body[class*="profile-"].scheme-paper-light { --bg:#f5f2eb; --bar:#eae4d8; --card:#fffdf8; --ink:#221f1a; --muted:#6f6659; --border:rgba(34,31,26,0.14); --accent:#4f46e5; --sel:rgba(79,70,229,0.14); color-scheme: light; }
+body[class*="profile-"].Custom { --bg:var(--custom-bg); --bar:var(--custom-bar); --card:var(--custom-card); --ink:var(--custom-ink); --border:var(--custom-line); --accent:var(--custom-accent); }
+body[class*="profile-"]:not(.dark) { --bg:#f4f6f9; --bar:#e6eaf0; --card:#ffffff; --ink:#171a1f; --muted:#5c6573; --border:rgba(23,26,31,0.12); --sel:color-mix(in srgb, var(--accent) 16%, #fff); color-scheme: light; }
+body[class*="profile-"][class*="scheme-"]:not(.scheme-default) #strip,
+body[class*="profile-"][class*="scheme-"]:not(.scheme-default) #nav,
+body[class*="profile-"][class*="scheme-"]:not(.scheme-default) #rail,
+body[class*="profile-"][class*="scheme-"]:not(.scheme-default) #dock,
+body[class*="profile-"][class*="scheme-"]:not(.scheme-default) .control .sections { background: var(--bar) !important; color: var(--ink) !important; }
+body[class*="profile-"][class*="scheme-"]:not(.scheme-default) #surface,
+body[class*="profile-"][class*="scheme-"]:not(.scheme-default) .control { background: var(--bg) !important; color: var(--ink) !important; }
+
+/* 5. Clean Borderless Glass Effect (respects 0% alpha and 0px blur with NO forced min blur or white outline!) */
+body[class*="profile-"].Glass .weatherWidget,
+body[class*="profile-"].Glass .clockWidget,
+body[class*="profile-"].Glass .recent,
+body[class*="profile-"].Glass .ffWidgetCard,
+body[class*="profile-"].Glass .shortcuts button,
+body[class*="profile-"].Glass .search.box,
+body[class*="profile-"].Glass .control .wrap .row {
+  backdrop-filter: blur(var(--blur, 0px)) saturate(135%) !important;
+  -webkit-backdrop-filter: blur(var(--blur, 0px)) saturate(135%) !important;
+  background: color-mix(in srgb, var(--card) var(--alpha, 72%), transparent) !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+/* Zen's #nav sits over #rail as a floating pill — NEVER draw a rectangular Glass box behind its rounded corners! */
+body.profile-zen #nav,
+body.profile-zen.Glass #nav {
+  background: transparent !important;
+  border: 0 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+}
+body.profile-zen #nav form {
+  overflow: hidden;
+  border: 0 !important;
+}
+/* Global removal of faint translucent outlines across UI cards, controls & popovers */
+body[class*="profile-"] .control .wrap .row,
+body[class*="profile-"] .ffWidgetCard,
+body[class*="profile-"] .braveStats,
+body[class*="profile-"] .safariPrivacyCard,
+body[class*="profile-"] .adblockHero,
+body[class*="profile-"] .adblockStatCard,
+body[class*="profile-"] .cwsBox,
+body[class*="profile-"] .extCard,
+body[class*="profile-"] .importCard,
+body[class*="profile-"] .importBrowserBtn,
+body[class*="profile-"] .addBookmarkBox,
+body[class*="profile-"] .ruleTag,
+body[class*="profile-"] .clockWidget,
+body[class*="profile-"] .weatherWidget,
+body[class*="profile-"] .recent,
+body[class*="profile-"] .shortcuts button,
+body[class*="profile-"] .voidShortcuts button {
+  border: 0 !important;
+}
+body[class*="profile-"] .home .search.box {
+  border: 0 !important;
+}
+/* Make #surface.landing fill cleanly edge-to-edge with zero black bottom bar! */
+body[class*="profile-"] #surface.landing > .home {
+  min-height: 100%;
+  box-sizing: border-box;
+}
+body[class*="profile-"] #wall {
+  filter: blur(var(--blur, 0px)) brightness(var(--opacity, 0.72));
+  transform: scale(1.04);
+  transition: filter 0.25s ease;
+}
+
+/* 6. Sleek Range Sliders (fixes ugly vertical square thumbs in Settings!) */
+body[class*="profile-"] .control input[type="range"] {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  height: 18px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+body[class*="profile-"] .control input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--accent) var(--fill, 50%), rgba(255,255,255,0.18) var(--fill, 50%));
+}
+body[class*="profile-"] .control input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid var(--accent);
+  margin-top: -5px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.45);
+  transition: transform 0.14s ease;
+}
+body[class*="profile-"] .control input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.18); }
+
+/* 7. Apply live Studio variables (--r, --density, --fs) everywhere! */
+body[class*="profile-"] .tab { height: var(--density, 34px); border-radius: var(--r, 8px); }
+body[class*="profile-"] button,
+body[class*="profile-"] .control .wrap .row,
+body[class*="profile-"] .control .sections button { border-radius: min(var(--r, 10px), 16px); }
+
+/* 8. True Per-Browser Incognito / Private Window Palettes */
+body.stealth.profile-chrome  { --bg:#323639 !important; --bar:#202124 !important; --card:#3c4043 !important; --accent:#8ab4f8 !important; }
+body.stealth.profile-firefox { --bg:#1f1233 !important; --bar:#140b22 !important; --card:#2d1a4a !important; --accent:#d87aff !important; }
+body.stealth.profile-edge    { --bg:#1b1e24 !important; --bar:#12151a !important; --card:#262b34 !important; --accent:#4cc2ff !important; }
+body.stealth.profile-safari  { --bg:#1c1c1e !important; --bar:#141416 !important; --card:#2c2c30 !important; --accent:#98989f !important; }
+body.stealth.profile-brave   { --bg:#211432 !important; --bar:#160d24 !important; --card:#301d48 !important; --accent:#fb542b !important; }
+body.stealth.profile-opera-gx{ --bg:#13080e !important; --bar:#0b0408 !important; --card:#240e1a !important; --accent:#fa1e4e !important; }
+body.stealth.profile-zen     { --bg:#0d0c10 !important; --bar:#151418 !important; --card:#222127 !important; --accent:#c8a8ff !important; }
+body.stealth.profile-void    { --bg:#0a0b12 !important; --bar:#10121d !important; --card:#191d2e !important; --accent:#818cf8 !important; }
+body.stealth #rail, body.stealth #strip, body.stealth #nav { background: var(--bar) !important; }
+body.stealth #surface { background: var(--bg) !important; }
+
+/* 9. Authentic Minimal Zen Media Player (zen_audio.png style + real Zen SVGs!) */
+.miniTopProg {
+  position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  background: rgba(255,255,255,0.08); border-radius: 9px 9px 0 0; overflow: hidden;
+}
+.miniTopProg i { display: block; height: 100%; background: var(--accent, #f26545); transition: width 0.25s linear; }
+.miniPlayer { position: relative; overflow: visible; }
+.miniPlayer.isZenPlayer {
+  padding: 6px 7px 5px !important;
+  gap: 3px !important;
+  background: rgba(20, 20, 23, 0.94) !important;
+  border: 1px solid rgba(255,255,255,0.09) !important;
+  border-radius: 10px !important;
+}
+.miniPlayer.isZenPlayer .miniExpand {
+  max-height: 0; opacity: 0; overflow: hidden;
+  transition: max-height 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+}
+.miniPlayer.isZenPlayer:hover .miniExpand,
+.miniPlayer.isZenPlayer:focus-within .miniExpand { max-height: 36px; opacity: 1; }
+.zenMediaSvg { width: 15px; height: 15px; filter: invert(1) brightness(0.92); opacity: 0.88; display: block; pointer-events: none; }
+.miniControls button:hover .zenMediaSvg { opacity: 1; }
+
+/* 10. Smooth Polished Animations (respects body.still & reduced motion) */
+@keyframes voidPanelIn {
+  from { opacity: 0; transform: translateY(8px) scale(0.992); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes voidRise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+body:not(.still) .control,
+body:not(.still) .wrap { animation: voidPanelIn 0.24s cubic-bezier(0.22, 1, 0.36, 1); }
+body:not(.still) .home > * { animation: voidRise 0.36s cubic-bezier(0.22, 1, 0.36, 1) both; }
+body:not(.still) button:active:not(:disabled) { transform: scale(0.96); }
+body:not(.still) .tab { transition: background 0.16s cubic-bezier(0.22, 1, 0.36, 1), color 0.16s ease, transform 0.16s ease; }
+body:not(.still) .miniPlayer { animation: voidPanelIn 0.26s cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* ============================================================================
+ * ROUND 4 POLISH — WALLPAPER FIX, BORDERLESS SURFACES, TAB SCROLLER,
+ * BOOKMARK ADD/IMPORT, REFINED RECENT BLOCK, CLEAN WIDGETS
+ * ============================================================================ */
+
+/* Guarantee wallpapers ALWAYS render behind start pages across all 11 profiles (incl. Zen & Arc!) */
+body[class*="profile-"] #surface.landing {
+  position: relative;
+  overflow-x: hidden;
+}
+body[class*="profile-"] #surface.landing > #wall {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 0 !important;
+  pointer-events: none;
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: center;
+  opacity: 1 !important;
+}
+body[class*="profile-"] #surface.landing > .home {
+  position: relative;
+  z-index: 1;
+}
+body[class*="profile-"] #surface.landing > .customize {
+  z-index: 3;
+}
+
+/* Remove harsh faint outer borders on UI objects for a clean borderless modern look */
+body[class*="profile-"] .miniPlayer,
+body[class*="profile-"] .miniPlayer.isZenPlayer {
+  border: 0 !important;
+  background: rgba(255,255,255,0.06) !important;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.28) !important;
+}
+body[class*="profile-"] .miniControls button {
+  border: 0 !important;
+  box-shadow: none !important;
+}
+body[class*="profile-"] .miniControls button.zenPlayBtn {
+  background: rgba(255,255,255,0.12) !important;
+}
+body[class*="profile-"] .miniControls button svg {
+  width: 15px !important;
+  height: 15px !important;
+  color: #f0f1f4 !important;
+  stroke: currentColor !important;
+  fill: none !important;
+  display: block !important;
+}
+body[class*="profile-"] .clockWidget,
+body[class*="profile-"] .weatherWidget {
+  border: 0 !important;
+  box-shadow: none !important;
+  background: color-mix(in srgb, var(--card) 58%, transparent) !important;
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+body[class*="profile-"] .recent {
+  width: 100%;
+  max-width: 560px;
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 0 !important;
+  border-radius: 14px !important;
+  background: color-mix(in srgb, var(--card) 62%, transparent) !important;
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.18) !important;
+}
+body[class*="profile-"] .recent .row {
+  padding: 2px 4px;
+  border-radius: 8px;
+  border: 0 !important;
+}
+body[class*="profile-"] .recent .row:hover {
+  background: rgba(255,255,255,0.08);
+}
+
+/* Strip tab scroller buttons & smooth overflow */
+#strip .tabs {
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+}
+#strip .tabs::-webkit-scrollbar { display: none; }
+.tabScrollBtn {
+  width: 22px !important;
+  min-width: 22px !important;
+  height: 24px !important;
+  min-height: 24px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  opacity: 0.72;
+  flex: none;
+}
+.tabScrollBtn:hover { opacity: 1; background: var(--sel); }
+.tabScrollBtn svg { width: 14px !important; height: 14px !important; }
+
+/* Add Bookmark inline box & Multi-Browser Import card */
+.addBookmarkBox {
+  background: var(--card);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+.addBookmarkBox h3 { margin: 0 0 8px; font-size: 13px; }
+.addBookmarkBox .flex { gap: 8px; }
+.addBookmarkBox input { flex: 1; min-width: 0; }
+.importCard {
+  background: var(--card);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin: 10px 0;
+}
+.importBtns { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* ============================================================================
+ * ROUND 5 POLISH — TRUE FULL-WINDOW GLASS BACKDROP BEHIND #rail,
+ * CRISP CIRCULAR SEARCH ARROWS, AND DARK MODERN EXTENSION CARDS
+ * ============================================================================ */
+
+/* Full-window wallpaper layer:
+ * - When Glass is OFF, fills window behind chrome & start page.
+ * - When Glass is ON, Windows 11 Acrylic lets the REAL PC DESKTOP show through
+ *   #rail / #strip / #nav / #dock / #titlebar, while #appBg sits cleanly behind the Start Page! */
+#appBg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-color: #091124;
+  background-image:
+    radial-gradient(circle at 12% 22%, rgba(37,99,235,0.82) 0%, transparent 52%),
+    radial-gradient(circle at 88% 78%, rgba(190,24,93,0.64) 0%, transparent 54%),
+    linear-gradient(135deg, #07152e 0%, #0f172a 46%, #2b0f2f 100%);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  filter: blur(var(--blur, 0px)) brightness(var(--opacity, 0.78));
+  transform: scale(1.04);
+  opacity: 0;
+  transition: opacity 0.25s ease, filter 0.25s ease;
+}
+body.Glass,
+body.Glass:is(.profile-zen, .profile-void, .profile-chrome, .profile-firefox, .profile-edge, .profile-safari, .profile-opera, .profile-opera-gx, .profile-brave, .profile-vivaldi, .profile-arc),
+html:has(body.Glass) {
+  background: transparent !important;
+}
+body.Glass #appBg {
+  display: none !important;
+  opacity: 0 !important;
+}
+body.profile-zen:not(.Glass) #appBg,
+body.hasWall:not(.Glass) #appBg {
+  opacity: 1;
+}
+/* Start Page #wall ALWAYS reflects the user's chosen wallpaper/gradient/color — even when Glass is ON!
+ * When no wallpaper is chosen (:not(.hasWall)), #wall is transparent so the PC desktop shines through too. */
+body.hasWall #surface.landing {
+  background: transparent !important;
+}
+body.hasWall #surface.landing > #wall {
+  opacity: 1 !important;
+}
+#rail, #dock, main {
+  position: relative;
+  z-index: 1;
+}
+body.Glass main {
+  background: transparent !important;
+}
+body.profile-zen.zenWeb #surface,
+body.Glass #surface:not(.landing) {
+  background: var(--bg);
+}
+body.profile-zen #surface.landing,
+body.Glass #surface.landing {
+  background: transparent !important;
+}
+body:not(.hasWall) #surface.landing > #wall {
+  opacity: 0 !important;
+}
+/* Real Desktop Acrylic Glass chrome — respects user's exact alpha (0% -> 100%) and blur sliders! */
+body.Glass #rail,
+body.Glass:is(.vertical, .horizontal, .unified, .Light, .Paper, .Dark, .Night, .Graphite, .Loft, .Monochrome, .Custom):not(.stealth) #rail,
+body.Glass #strip,
+body.Glass #nav,
+body.Glass #dock,
+body.Glass #statusBar {
+  background: color-mix(in srgb, rgba(16, 18, 24, 1) var(--alpha, 58%), transparent) !important;
+  backdrop-filter: blur(var(--blur, 16px)) saturate(145%) !important;
+  -webkit-backdrop-filter: blur(var(--blur, 16px)) saturate(145%) !important;
+}
+body.Glass:is(.Light, .Paper) #rail,
+body.Glass:is(.Light, .Paper):is(.vertical, .horizontal, .unified):not(.stealth) #rail,
+body.Glass:is(.Light, .Paper) #strip,
+body.Glass:is(.Light, .Paper) #nav,
+body.Glass:is(.Light, .Paper) #dock,
+body.Glass:is(.Light, .Paper) #statusBar {
+  background: color-mix(in srgb, rgba(245, 247, 250, 1) var(--alpha, 58%), transparent) !important;
+  color: #171a20 !important;
+  text-shadow: 0 1px 1px rgba(255,255,255,0.6);
+}
+body.Glass.zeroGlass:is(.vertical, .horizontal, .unified, .Light, .Paper, .Dark, .Night, .Graphite, .Loft, .Monochrome, .Custom) :is(#rail, #strip, #nav, #dock, #statusBar, #titlebar) {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+body.Glass:not(.Light):not(.Paper) :is(#rail, #strip, #nav, #dock, #statusBar) {
+  color: #f2f4f8;
+  text-shadow: 0 1px 3px rgba(0,0,0,0.58);
+}
+body.Glass:not(.Light):not(.Paper) :is(#rail, #strip, #nav, #dock, #statusBar) svg {
+  filter: drop-shadow(0 1px 2px rgba(0,0,0,0.48));
+}
+body.Glass:not(.Light):not(.Paper) .home .search.box {
+  background: rgba(16, 18, 24, 0.62) !important;
+  backdrop-filter: blur(14px) !important;
+  box-shadow: 0 6px 24px rgba(0,0,0,0.28), inset 0 0 0 1px rgba(255,255,255,0.12) !important;
+  color: #f4f6fa !important;
+}
+body.Glass:is(.Light, .Paper) .home .search.box {
+  background: rgba(255, 255, 255, 0.78) !important;
+  backdrop-filter: blur(14px) !important;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.10), inset 0 0 0 1px rgba(0,0,0,0.08) !important;
+  color: #171a20 !important;
+}
+body[class*="profile-"].profile-void .clockWidget,
+body[class*="profile-"].profile-void.Glass .clockWidget {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  padding: 0 !important;
+}
+body.Glass:not(.Light):not(.Paper) .home :is(.ffBrand span, .ffTiles button span.cut, .chromeTiles button span.cut, .edgeTiles button span.cut, .safariSection h2, .safariGrid button span.cut, .voidShortcuts button span.cut, .brandWord, .voidHero .date, .voidHero time) {
+  color: #f4f6fa;
+  text-shadow: 0 2px 12px rgba(0,0,0,0.68), 0 1px 3px rgba(0,0,0,0.62);
+}
+body.Glass:not(.Light):not(.Paper) .ffTiles .ffAddTile {
+  background: rgba(20, 22, 28, 0.66) !important;
+  color: #f4f6fa !important;
+}
+body.Glass:is(.Light, .Paper) .ffTiles .ffAddTile {
+  background: rgba(255, 255, 255, 0.78) !important;
+  color: #171a20 !important;
+}
+body.profile-void .clockWidget time {
+  font-size: clamp(44px, 6vw, 68px);
+  font-weight: 300;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  text-shadow: 0 2px 16px rgba(0,0,0,0.45);
+}
+body.profile-void .clockWidget .date {
+  text-shadow: 0 1px 8px rgba(0,0,0,0.45);
+}
+dialog.quickBmDlg {
+  background: #1a1d24;
+  color: #f0f2f7;
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 14px;
+  padding: 20px;
+  width: min(380px, calc(100vw - 32px));
+  box-shadow: 0 22px 56px rgba(0,0,0,0.65);
+}
+dialog.quickBmDlg::backdrop { background: rgba(0,0,0,0.52); }
+dialog.quickBmDlg h3 { margin: 0 0 12px; font-size: 16px; }
+dialog.quickBmDlg label { display: block; font-size: 12px; color: #a6adbb; margin: 10px 0 4px; }
+dialog.quickBmDlg input { width: 100%; box-sizing: border-box; min-height: 36px; border-radius: 8px; }
+dialog.quickBmDlg .dlgBtns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+/* Subtle top/side frosted edge hairline for crisp desktop glass separation */
+body.Glass:not(.zeroGlass) #rail {
+  box-shadow: inset -1px 0 0 rgba(255,255,255,0.12);
+}
+body.Glass:is(.Light, .Paper):not(.zeroGlass) #rail {
+  box-shadow: inset -1px 0 0 rgba(0,0,0,0.10);
+}
+/* When opacity=0% and blur=0px, glass elements become 100% transparent crystal-clear windows! */
+body.Glass.zeroGlass #rail,
+body.Glass.zeroGlass #strip,
+body.Glass.zeroGlass #nav,
+body.Glass.zeroGlass #dock,
+body.Glass.zeroGlass #statusBar,
+body.Glass.zeroGlass #titlebar,
+body.Glass.zeroGlass .miniPlayer,
+body.Glass.zeroGlass .clockWidget,
+body.Glass.zeroGlass .weatherWidget,
+body.Glass.zeroGlass .recent,
+body.Glass.zeroGlass .home .search.box {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+/* Universal effortless window dragging across ALL 11 profiles */
+#titlebar,
+#strip,
+#rail > .flex,
+#rail .space,
+#rail .railFoot {
+  -webkit-app-region: drag;
+}
+#strip button,
+#strip .tab,
+#strip input,
+#strip select,
+#nav button,
+#nav form,
+#nav input,
+#nav select,
+#nav a,
+#nav #suggest,
+#rail button,
+#rail input,
+#rail select,
+#rail a,
+#rail .tab,
+#rail .miniPlayer,
+#dock button {
+  -webkit-app-region: no-drag;
+}
+body.profile-zen main {
+  background: transparent !important;
+}
+
+/* Crisp circular search submit arrow button across ALL 11 profiles (fixes oversized square button!) */
+body[class*="profile-"] .home .search.box {
+  padding: 0 6px 0 16px !important;
+  gap: 8px !important;
+}
+body[class*="profile-"] .home .search.box > svg {
+  width: 17px !important;
+  height: 17px !important;
+  opacity: 0.7;
+  flex: none;
+}
+body[class*="profile-"] .home .search.box input {
+  padding: 0 4px !important;
+  font-size: 14px !important;
+  line-height: 1.2 !important;
+}
+body[class*="profile-"] .home .search.box button {
+  width: 32px !important;
+  min-width: 32px !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: rgba(255,255,255,0.10) !important;
+  color: inherit !important;
+  display: grid !important;
+  place-items: center !important;
+  flex: none !important;
+}
+body[class*="profile-"] .home .search.box button:hover {
+  background: var(--accent) !important;
+  color: #fff !important;
+}
+body[class*="profile-"] .home .search.box button svg {
+  width: 16px !important;
+  height: 16px !important;
+}
+
+/* Modern Dark Extension Store Cards (replaces glaring white preview rectangles!) */
+.control .wrap {
+  max-width: 1120px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.profile-void .home .voidBrandMark,
+.profile-void .home .brandWord img,
+.profile-void .home img[src*="void-mark"],
+.profile-void .home img[src*="void-symbol"] {
+  mix-blend-mode: screen;
+  filter: brightness(1.55) contrast(1.1);
+}
+.extGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+.extCard {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+.extCard:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.extCardTop { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.extCardIcon {
+  width: 38px; height: 38px; border-radius: 10px; flex: none;
+  display: grid; place-items: center; color: #fff;
+}
+.extCardIcon svg { width: 19px; height: 19px; }
+.extCardMeta { flex: 1; min-width: 0; }
+.extCardMeta strong { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.extCardMeta small { display: block; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.extBadge {
+  font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 99px;
+  background: rgba(255,255,255,0.08); color: var(--muted);
+}
+.extBadge.on { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); }
+.extCardDesc { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.4; flex: 1; }
+.extCardFoot { display: flex; gap: 6px; }
+.extCardFoot button { flex: 1; padding: 6px 10px; font-size: 12px; min-height: 30px; border-radius: 8px; }
+.extCardFoot button.primary { background: var(--accent) !important; color: #0f1116 !important; font-weight: 600; border: 0; }
+.extCardFoot button.primary:hover { filter: brightness(1.08); }
+.extDetailHero { display: flex; align-items: center; gap: 14px; margin: 12px 0; }
+.extDetailHero h2 { margin: 0; }
+.extDetailHero small { color: var(--muted); }
+
+/* Multi-browser importer cards with logos (fixed horizontal overflow!) */
+.importGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.importCard {
+  overflow: hidden;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+/* Extension Toolbar Icons & Side-Rail Pinned Strip */
+.extToolbar { display: inline-flex; align-items: center; gap: 2px; flex: none; -webkit-app-region: no-drag; }
+.extTbBtn {
+  width: 28px !important; min-width: 28px !important; height: 28px !important; min-height: 28px !important;
+  padding: 0 !important; border: 0 !important; border-radius: 7px !important;
+  background: transparent; display: inline-grid !important; place-items: center !important;
+  flex: none;
+}
+.extTbBtn:hover { background: var(--sel); }
+.extTbBtn img { width: 16px; height: 16px; object-fit: contain; display: block; border-radius: 3px; }
+.extTbBtn svg { width: 15px; height: 15px; display: block; }
+.railExtStrip {
+  order: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 1px;
+  border-top: 1px solid rgba(255,255,255,0.06);
+  -webkit-app-region: no-drag;
+}
+.railExtStrip:empty { display: none; }
+.extCatBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 4px;
+}
+.extCatBtn {
+  min-height: 28px !important;
+  padding: 0 11px !important;
+  border-radius: 99px !important;
+  font-size: 11.5px !important;
+  border: 1px solid var(--border) !important;
+  background: var(--card);
+  color: var(--muted);
+}
+.extCatBtn.on {
+  background: var(--accent) !important;
+  color: #0f1116 !important;
+  border-color: transparent !important;
+  font-weight: 600;
+}
+.extToolbarRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.extToolbarRow input[type="search"] { flex: 1; min-width: 0; min-height: 36px; }
+.extPinBtn {
+  width: 28px !important;
+  min-width: 28px !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  padding: 0 !important;
+  border-radius: 7px !important;
+  display: grid !important;
+  place-items: center !important;
+  color: var(--muted);
+}
+.extPinBtn.on { color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.extPinBtn svg { width: 14px; height: 14px; }
+.newTabGlyph {
+  width: 14px;
+  height: 14px;
+  display: inline-grid;
+  place-items: center;
+  opacity: 0.65;
+  flex: none;
+}
+.newTabGlyph svg { width: 13px !important; height: 13px !important; }
+.miniControls button {
+  display: inline-grid !important;
+  place-items: center !important;
+  padding: 0 !important;
+}
+.miniControls button svg { display: block; margin: auto; }
+.importCats { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 10px 0 4px; }
+.importCats label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer; }
+.importCats label.impDisabled { opacity: 0.55; cursor: not-allowed; }
+.importCats input[type="checkbox"] {
+  width: 34px !important; min-width: 34px !important; flex: 0 0 34px !important; height: 19px !important; min-height: 19px !important;
+}
+.importCats input[type="checkbox"]::after { width: 13px !important; height: 13px !important; top: 3px !important; left: 3px !important; }
+.importCats input[type="checkbox"]:checked::after { transform: translateX(15px) !important; }
+.importProg { height: 4px; width: 100%; border-radius: 99px; background: rgba(255,255,255,0.10); overflow: hidden; margin-top: 8px; }
+.importProg > i { display: block; height: 100%; background: var(--accent); transition: width 0.25s ease; }
+.siteLogoGlobe svg { width: 55% !important; height: 55% !important; opacity: 0.8; }
+
+/* Interactive Gradient Wallpaper Studio */
+.gradStudio {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--card);
+  border-radius: 14px;
+  padding: 12px;
+  margin: 8px 0 14px;
+}
+.gradPresets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 6px;
+}
+.gradPreset {
+  height: 40px;
+  border-radius: 9px;
+  border: 0 !important;
+  padding: 0 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #fff;
+  text-shadow: 0 1px 6px rgba(0,0,0,0.65);
+  justify-content: center;
+  cursor: pointer;
+}
+.gradPreset:hover { filter: brightness(1.12); }
+.gradCanvasWrap { width: 100%; }
+.gradCanvas {
+  position: relative;
+  width: 100%;
+  height: 170px;
+  border-radius: 12px;
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: none;
+}
+.gradLine {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 130%;
+  height: 2px;
+  margin-left: -65%;
+  background: rgba(255,255,255,0.45);
+  pointer-events: none;
+}
+.gradDot {
+  position: absolute;
+  width: 22px !important;
+  min-width: 22px !important;
+  height: 22px !important;
+  min-height: 22px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  border: 2px solid #fff !important;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.6) !important;
+  transform: translate(-50%, -50%);
+  cursor: grab;
+  z-index: 2;
+}
+.gradDot.on {
+  width: 26px !important;
+  min-width: 26px !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  box-shadow: 0 0 0 3px var(--accent), 0 4px 14px rgba(0,0,0,0.7) !important;
+}
+.gradDot:active { cursor: grabbing; }
+.gradRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.gradModes { display: flex; flex-wrap: wrap; gap: 4px; }
+.gradModes button {
+  padding: 5px 10px;
+  min-height: 28px;
+  border-radius: 8px;
+  background: rgba(255,255,255,0.06);
+  font-size: 11.5px;
+  border: 0 !important;
+}
+.gradModes button.on { background: var(--accent); color: #0f1116; font-weight: 600; }
+.gradPointActions { display: flex; align-items: center; gap: 6px; }
+.gradPointActions input[type="color"] {
+  width: 30px; height: 28px; padding: 0; border: 0; border-radius: 6px; cursor: pointer; background: transparent;
+}
+.gradPointActions button { min-height: 28px; padding: 0 10px; font-size: 12px; }
+.importBrowserBtn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid var(--border);
+  text-align: left;
+  min-width: 0;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.importBrowserBtn:hover:not(:disabled) {
+  background: rgba(255,255,255,0.09);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+}
+.importBrowserBtn:disabled { opacity: 0.45; cursor: default; }
+.importBrowserBtn img { width: 20px; height: 20px; object-fit: contain; flex: none; }
+body.dark .importBrowserBtn img[src*="operagx"],
+body.dark .importBrowserBtn img[src*="brave_simple"] { filter: invert(1) brightness(1.3); }
+.importBrowserBtn .impMeta { display: flex; flex-direction: column; min-width: 0; }
+.importBrowserBtn .impMeta strong { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.importBrowserBtn .impMeta small { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Bulletproof Responsive Settings Grid (fixes .wrap overlapping .sections at narrow widths!) */
+body[class*="profile-"] .control {
+  display: grid !important;
+  grid-template-columns: 220px minmax(0, 1fr) !important;
+  width: 100% !important;
+  height: 100% !important;
+  overflow: hidden !important;
+  gap: 0 !important;
+}
+body[class*="profile-"] .control .sections {
+  width: 220px !important;
+  min-width: 0 !important;
+  max-width: 220px !important;
+  height: 100% !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  padding: 12px 8px !important;
+  position: relative !important;
+  z-index: 2 !important;
+}
+body[class*="profile-"] .control .sections button {
+  width: 100% !important;
+  justify-content: flex-start !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+body[class*="profile-"] .control .wrap {
+  min-width: 0 !important;
+  width: 100% !important;
+  max-width: 860px !important;
+  height: 100% !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  padding: 20px 26px 40px !important;
+  margin: 0 !important;
+  position: relative !important;
+  z-index: 1 !important;
+  box-sizing: border-box !important;
+}
+body[class*="profile-"] .control .wrap .row {
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+body[class*="profile-"] .control .wrap .row > span {
+  min-width: 0;
+  flex: 1 1 160px;
+}
+body[class*="profile-"] .control .wrap .actionRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@media (max-width: 680px) {
+  body[class*="profile-"] .control {
+    grid-template-columns: 1fr !important;
+    grid-template-rows: auto minmax(0, 1fr) !important;
+  }
+  body[class*="profile-"] .control .sections {
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: none !important;
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    gap: 4px !important;
+    padding: 8px 10px !important;
+    border-right: 0 !important;
+    border-bottom: 1px solid var(--border);
+  }
+  body[class*="profile-"] .control .sections > :not([data-keywords]) {
+    display: none !important;
+  }
+  body[class*="profile-"] .control .sections > [data-keywords] {
+    flex: none !important;
+  }
+  body[class*="profile-"] .control .sections button {
+    width: auto !important;
+    flex: none !important;
+    padding: 6px 12px !important;
+    border-radius: 99px !important;
+    white-space: nowrap !important;
+  }
+}
+
+/* Floating Split View Exit / Swap Bar (super clear 1-click return!) */
+#splitBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px;
+  background: color-mix(in srgb, var(--bar) 92%, var(--accent));
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  flex: none;
+  z-index: 5;
+}
+body.profile-zen #splitBar {
+  padding-right: 146px;
+  -webkit-app-region: drag;
+}
+body.profile-zen #splitBar button { -webkit-app-region: no-drag; }
+#splitBar[hidden] { display: none !important; }
+#splitBar .splitNames { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
+#splitBar .splitPill {
+  background: rgba(255,255,255,0.08);
+  padding: 2px 10px;
+  border-radius: 99px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 240px;
+}
+#splitBar button { min-height: 24px; height: 24px; padding: 0 10px; font-size: 11.5px; border-radius: 6px; }
+#splitBar button.splitExit { background: var(--accent); color: #0f1116; font-weight: 600; }
+
+/* Chrome Web Store 1-click Install Banner & Card */
+#storeBar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  padding: 0 12px;
+  background: color-mix(in srgb, var(--bar) 88%, #1d4ed8);
+  border-bottom: 1px solid rgba(255,255,255,0.12);
+  font-size: 12.5px;
+  flex: none;
+  z-index: 6;
+}
+#storeBar[hidden] { display: none !important; }
+#storeBar svg { width: 16px; height: 16px; color: #93c5fd; flex: none; }
+#storeBar code { font-size: 11px; opacity: 0.78; }
+#storeBar .storeBarBtn {
+  height: 26px; min-height: 26px; padding: 0 14px; border-radius: 99px;
+  background: #3b82f6; color: #fff; font-weight: 600; font-size: 12px; border: 0;
+  white-space: nowrap; flex: none;
+}
+#storeBar .storeBarBtn:hover:not(:disabled) { background: #2563eb; }
+#storeBar .storeBarBtn:disabled { opacity: 0.65; }
+#storeBar .storeBarDone { color: #34d399; font-weight: 600; white-space: nowrap; flex: none; }
+body.profile-zen #storeBar { margin-top: 32px; padding-right: 16px; }
+body.profile-zen #storeBar button { -webkit-app-region: no-drag; }
+.cwsBox {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+.cwsBox strong { display: block; font-size: 13.5px; margin-bottom: 3px; }
+.cwsBox small { display: block; color: var(--muted); font-size: 11.5px; line-height: 1.4; }
+.cwsBox input { flex: 1; min-width: 0; min-height: 36px; }
+.cwsBox button.primary {
+  background: var(--accent) !important; color: #0f1116 !important;
+  font-weight: 600; min-height: 36px; padding: 0 16px; border-radius: 9px; white-space: nowrap; border: 0;
+}
+#catalogQuery { flex: 1; min-width: 180px; }
+.cwsStatus { margin-top: 8px; font-size: 12px; min-height: 16px; }
+
+/* Remove remaining faint borders inside popups & tab strip */
+body.profile-chrome #strip .tabScrollBtn { background: transparent; border: 0; }
+body[class*="profile-"] button:focus:not(:focus-visible) { outline: none; }
+
