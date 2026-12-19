@@ -271,7 +271,7 @@ function buildMainMenu(d) {
         sep() +
         row("panel", "studio", "sparkles", "Zen Mods и режимы") +
         row("panel", "amo", "puzzle", "Дополнения Firefox (AMO)") +
-        row("panel", "store", "layout-grid", "Менеджер расширений") +
+        row("extManage", "", "layout-grid", "Менеджер расширений") +
         row("panel", "adblock", "shield-check", "Блокировка рекламы") +
         sep() +
         row("panel", "downloads", "download", "Загрузки", "Ctrl+J") +
@@ -407,7 +407,7 @@ function buildExtensions(d) {
   return (
     `<div class="p-head">${ic("puzzle")}<strong>Расширения</strong><span class="p-head-badge">MV3/MV2</span></div>` +
     `<div class="p-scroll">${items}</div>` +
-    `<div class="p-foot"><button type="button" data-op="panel" data-val="store">Центр расширений</button><button type="button" data-op="panel" data-val="amo">AMO</button></div>`
+    `<div class="p-foot"><button type="button" data-op="extManage">Центр расширений</button><button type="button" data-op="panel" data-val="amo">AMO</button></div>`
   );
 }
 

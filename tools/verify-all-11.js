@@ -6,7 +6,7 @@ const http = require("node:http");
 const { _electron: electron } = require("playwright-core");
 
 const ROOT = path.resolve(__dirname, "..");
-const OUT = path.join(ROOT, "visual-comparisons");
+const OUT = path.join(ROOT, "release","Build-Logs","polish-panels");
 const PROFILES = [
   "chrome",
   "firefox",
@@ -80,9 +80,10 @@ async function run() {
   let app;
   try {
     app = await electron.launch({
-      args: ["."],
+      executablePath:path.resolve(process.argv[2]||".tools/electron/electron.exe"),
+      args: process.argv[2]?[]:["."],
       cwd: ROOT,
-      env: { ...process.env, APPDATA: tmpProfile, LOCALAPPDATA: tmpProfile },
+      env: { ...process.env, PORTABLE_EXECUTABLE_DIR:tmpProfile, APPDATA: tmpProfile, LOCALAPPDATA: tmpProfile },
       timeout: 30000,
     });
     const ui = await waitForUiPage(app);
@@ -137,6 +138,9 @@ async function run() {
         // 2. Floating Popup screenshots (menu, downloads, shield)
         info.checks.menuPopup = await capturePopup(app, ui, "menu", path.join(dir, "menu.png"));
         info.checks.downloadsPopup = await capturePopup(app, ui, "downloads", path.join(dir, "downloads.png"));
+        for (const kind of ["history","bookmarks","store","media"]) {
+          info.checks[kind]=await capturePopup(app,ui,kind,path.join(dir,kind+".png"));
+        }
         if (["brave", "firefox", "safari", "vivaldi", "void"].includes(id)) {
           info.checks.shieldPopup = await capturePopup(app, ui, "shield", path.join(dir, "shield.png"));
         }
@@ -184,9 +188,10 @@ async function run() {
 
     // Verify persistence on restart
     app = await electron.launch({
-      args: ["."],
+      executablePath:path.resolve(process.argv[2]||".tools/electron/electron.exe"),
+      args: process.argv[2]?[]:["."],
       cwd: ROOT,
-      env: { ...process.env, APPDATA: tmpProfile, LOCALAPPDATA: tmpProfile },
+      env: { ...process.env, PORTABLE_EXECUTABLE_DIR:tmpProfile, APPDATA: tmpProfile, LOCALAPPDATA: tmpProfile },
       timeout: 30000,
     });
     const ui2 = await waitForUiPage(app);

@@ -233,7 +233,7 @@ function layout() {
     };
   const cwsMatch = /^https:\/\/(?:chromewebstore\.google\.com|chrome\.google\.com\/webstore)\/detail\/[^?#]*\/([a-p]{32})(?:[/?#]|$)/i.exec(active?.url || "");
   const storeBarH = cwsMatch && !panel ? 38 : 0;
-  const top = (id === "zen"
+  const top = (p.bookmarksBar && !active.private ? 32 : 0) + (id === "zen"
       ? ((split || storeBarH) && !panel ? 32 : topHeights.zen) + storeBarH
       : (topHeights[id] ?? 80) + (split && !panel ? 32 : 0) + storeBarH) + chromePopupHeight,
     bottom = statusBarDesignProfile(p) ? 24 : (id === "arc" ? 8 : (id === "zen" && active?.url && !panel ? 6 : 0)),
@@ -291,6 +291,7 @@ function add(url = "", priv = false, meta = {}) {
 }
 function select(t) {
   if (!t) return;
+  store.closePopup();
   if (active && tabs.includes(active)) active.last = true;
   for (let other of tabs) if (other.space === t.space) other.last = other === t;
   remoteSearch?.abort();
@@ -1056,6 +1057,9 @@ async function command(c, v) {
     case "suggestPopup":
       chromePopupHeight = Number.isFinite(v) ? Math.max(0, Math.min(380, Math.round(v))) : 0;
       layout();
+      return;
+    case "openCws":
+      select(add("https://chromewebstore.google.com/", t.private));
       return;
     case "new":
       select(add(p.start, t.private));
@@ -1835,7 +1839,10 @@ else
       switch (op) {
         case "new": select(add(data.prefs.start, active.private)); break;
         case "private": await command("private"); break;
-        case "panel": show(value || ""); break;
+        case "panel":
+          if (value === "store") await command("openCws");
+          else show(value || "");
+          break;
         case "go": if (safe(value)) { panel = ""; navigate(active, value); } break;
         case "bookmark": await command("bookmark"); return { state: buildPopupPayload("bookmarks") };
         case "addBookmark": await command("addBookmark", value); return { state: buildPopupPayload("bookmarks") };

@@ -1,6 +1,7 @@
+param([string]$BuildRoot='release/Windows', [string]$Asar='.tools/dist/win-unpacked/resources/app.asar')
 $ErrorActionPreference='Stop'
 $dest=New-Item -ItemType Directory -Path (Join-Path '.tools' ('launch-'+[guid]::NewGuid().ToString()))
-Copy-Item release/Windows/VOID-Browser-Portable.exe $dest.FullName
+Copy-Item (Join-Path $BuildRoot 'VOID-Browser-Portable.exe') $dest.FullName
 $launcher=Start-Process -FilePath "$dest\VOID-Browser-Portable.exe" -WindowStyle Hidden -PassThru
 for($i=0;$i -lt 30;$i++){
  Start-Sleep -Seconds 2
@@ -17,5 +18,5 @@ for($i=0;$i -lt 30;$i++){
 }
 $launcher.WaitForExit(15000)
 if(!(Test-Path "$dest\VOID Profile\state.json")){throw 'Profile missing'}
-if($hash -ne (Get-FileHash .tools/dist/win-unpacked/resources/app.asar).Hash){throw 'Portable differs'}
+if($hash -ne (Get-FileHash -LiteralPath $Asar).Hash){throw 'Portable differs'}
 "Portable profile and code OK"

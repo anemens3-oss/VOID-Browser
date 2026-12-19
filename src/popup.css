@@ -389,7 +389,8 @@ body.profile-opera-gx {
   --p-pad: 5px; --p-row-h: 29px;
   --p-shadow: 0 0 0 1px #fa1e4e33, 0 16px 40px rgba(0,0,0,0.8);
 }
-body.profile-opera-gx #root { clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%); }
+body.profile-opera-gx { background:#fa1e4e; clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%) }
+body.profile-opera-gx #root { width:calc(100% - 2px); margin:1px !important; max-height:calc(100vh - 2px); border-radius:0; clip-path: polygon(0 0, calc(100% - 9.42px) 0, 100% 9.42px, 100% 100%, 0 100%); }
 body.profile-opera-gx .p-head strong { text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; color: #fa1e4e; }
 
 /* 7. Brave */

@@ -205,7 +205,11 @@ exports.updateCws = async (win, id) => {
   return { ok: true, name: user.name, version: user.version };
 };
 
-exports.openExtensionWindow = async (win, id, kind = "popup") => {
+let currentPopup;
+exports.closePopup = () => {
+  if (currentPopup && !currentPopup.isDestroyed()) currentPopup.destroy();
+};
+exports.openExtensionWindow = async (win, id, kind = "popup", anchor) => {
   const ext = loaded.get(id);
   if (!ext) return false;
   const entry = custom.find((x) => x.id === id);
@@ -213,13 +217,18 @@ exports.openExtensionWindow = async (win, id, kind = "popup") => {
     ? entry.dir
     : path.join(__dirname, "addons", id).replace(/app\.asar([\\/])/, "app.asar.unpacked$1");
   const meta = readManifestMeta(dir);
-  const targetPage = kind === "options" ? (meta.optionsPage || "options.html") : (meta.popup || meta.optionsPage);
+  if (kind === "popup" && !meta.popup && meta.optionsPage)
+    return exports.openExtensionWindow(win,id,"options");
+  const targetPage = kind === "options" ? meta.optionsPage : meta.popup;
   if (!targetPage) return false;
   const url = `chrome-extension://${ext.id}/${targetPage.replace(/^\/+/, "")}`;
+  const popup = kind === "popup";
+  if (popup) exports.closePopup();
   const w = new BrowserWindow({
     parent: win,
-    width: kind === "options" ? 560 : 420,
-    height: kind === "options" ? 480 : 560,
+    width: popup ? 320 : 560,
+    height: popup ? 160 : 480,
+    frame: !popup, show: !popup, skipTaskbar: popup, resizable: !popup,
     backgroundColor: "#14161c",
     webPreferences: {
       session,
@@ -229,12 +238,19 @@ exports.openExtensionWindow = async (win, id, kind = "popup") => {
     },
   });
   w.removeMenu();
+  if (popup) {
+    currentPopup = w;
+    require("./extension-anchor")(win,w,id,anchor);
+  }
   w.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   w.webContents.on("dom-ready", () => {
     w.webContents.executeJavaScript(crx.VOID_SW_SHIM).catch(() => {});
   });
   const extName = entry?.name || catalog.find((x) => x.id === id)?.name || id;
-  await w.loadURL(url).catch(() => {});
+  try { await w.loadURL(url); } catch {
+    if (!w.isDestroyed()) w.destroy();
+    return false;
+  }
   setTimeout(async () => {
     if (w.isDestroyed()) return;
     try {
@@ -255,10 +271,10 @@ exports.openExtensionWindow = async (win, id, kind = "popup") => {
   return true;
 };
 
-exports.manage = async (win, { id, op, input }) => {
+exports.manage = async (win, { id, op, input, anchor }) => {
   if (op === "cws") return exports.installFromWebStore(win, input || id);
   if (op === "updateCws") return exports.updateCws(win, id);
-  if (op === "popup") return exports.openExtensionWindow(win, id, "popup");
+  if (op === "popup") return exports.openExtensionWindow(win, id, "popup", anchor);
   if (op === "options") return exports.openExtensionWindow(win, id, "options");
   if (op === "pin") return exports.togglePin(id);
   if (op === "import") {

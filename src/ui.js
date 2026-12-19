@@ -606,6 +606,15 @@ function render(next, force = false) {
       splitBar.innerHTML = "";
     }
   }
+  const saved = $("savedSites");
+  saved.hidden = !p.bookmarksBar || t.private;
+  if (!saved.hidden && saved._items !== s.bookmarks) {
+    saved._items = s.bookmarks;
+    saved.innerHTML = '<div class="savedList">' + s.bookmarks.slice(0,40).map(x =>
+      '<button data-act="go" data-val="'+esc(x.url)+'" title="'+esc(x.title || x.url)+'">' +
+      renderSiteLogo(x,"savedLogo")+'<span class="cut">'+esc(x.title || x.url)+'</span></button>'
+    ).join("") + '</div>' + btn("panel","bookmark","Все закладки",s.bookmarks.length ? "Все" : "Открыть закладки","bookmarks");
+  }
   const storeBar = $("storeBar");
   if (storeBar) {
     const cwsMatch = /^https:\/\/(?:chromewebstore\.google\.com|chrome\.google\.com\/webstore)\/detail\/[^?#]*\/([a-p]{32})(?:[/?#]|$)/i.exec(t.url || "");
@@ -1374,8 +1383,7 @@ document.onclick = async (e) => {
     return;
   }
   if (a === "openCws") {
-    await cmd("panel", "");
-    return cmd("go", "https://chromewebstore.google.com/");
+    return cmd("openCws");
   }
   if (a === "quickAddBookmark") {
     document.querySelector("dialog.quickBmDlg")?.remove();
@@ -1450,7 +1458,7 @@ document.onclick = async (e) => {
     return;
   }
   if (a === "extToolbarOpen") {
-    const ok = await cmd("addon", { id: v, op: "popup" });
+    const ok = await cmd("addon", { id: v, op: "popup", anchor: b.getBoundingClientRect().toJSON() });
     if (!ok) { detail = v; cmd("panel", "store"); }
     return;
   }
