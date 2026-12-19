@@ -311,6 +311,78 @@ function toolbarButton(key, design) {
   const [act, icon, title, value = ""] = cfg;
   return btn(act, icon, title, "", value);
 }
+let activeBmFolder = "";
+let dragBmUrl = "";
+function renderBookmarksBar(side) {
+  const bar = $("bookmarksBar");
+  if (!bar) return;
+  const show = !!(p.bookmarksBar && !s.panel && p.designProfile !== "zen");
+  bar.hidden = !show;
+  if (!show) { bar.innerHTML = ""; bar.dataset.sig = ""; return; }
+  const bms = s.bookmarks || [];
+  const sig = bms.map((b) => b.url + "|" + (b.title || "") + "|" + (b.folder || "") + "|" + (b.favicon ? 1 : 0)).join(";;") + "::" + activeBmFolder;
+  if (bar.dataset.sig === sig) return;
+  bar.dataset.sig = sig;
+  const folders = [...new Set(bms.map((b) => b.folder || "").filter(Boolean))].sort();
+  const visible = bms.filter((b) => !activeBmFolder || (b.folder || "") === activeBmFolder);
+  bar.innerHTML =
+    '<div class="bmScroll">' +
+    (folders.length
+      ? '<button type="button" class="bmChip bmFolderChip' + (!activeBmFolder ? " on" : "") + '" data-act="bmFolder" data-val="">' + (icons.folder || "") + '<span>Все</span></button>' +
+        folders.map((f) => '<button type="button" class="bmChip bmFolderChip' + (activeBmFolder === f ? " on" : "") + '" data-act="bmFolder" data-val="' + esc(f) + '">' + (icons.folder || "") + '<span class="cut">' + esc(f) + '</span></button>').join("") +
+        '<span class="bmSep"></span>'
+      : '') +
+    visible.slice(0, 40).map((b) =>
+      '<button type="button" class="bmChip" draggable="true" data-bm-url="' + esc(b.url) + '" data-act="go" data-val="' + esc(b.url) + '" title="' + esc((b.title || b.url) + "\n" + b.url + "\nПКМ — меню") + '">' +
+      (typeof renderSiteLogo === "function" ? renderSiteLogo(b, "bmFav") : icons.globe) +
+      '<span class="cut">' + esc(b.title || b.url) + '</span></button>'
+    ).join("") +
+    '</div>' +
+    '<button type="button" class="bmAddBtn" data-act="quickAddBookmark" title="Добавить закладку" aria-label="Добавить закладку">' + (icons.plus || "+") + '</button>';
+}
+function openEditBookmarkModal(url) {
+  const bm = (s?.bookmarks || []).find((x) => x.url === url);
+  if (!bm) return;
+  document.querySelector("dialog.quickBmDlg")?.remove();
+  const dlg = document.createElement("dialog");
+  dlg.className = "quickBmDlg";
+  const folders = [...new Set((s?.bookmarks || []).map((b) => b.folder || "").filter(Boolean))].sort();
+  dlg.innerHTML =
+    '<h3>Изменить закладку</h3>' +
+    '<form method="dialog">' +
+    '<label for="ebmTitle">Название</label>' +
+    '<input id="ebmTitle" type="text" value="' + esc(bm.title || "") + '" autocomplete="off">' +
+    '<label for="ebmUrl">Ссылка (URL)</label>' +
+    '<input id="ebmUrl" type="text" value="' + esc(bm.url || "") + '" autocomplete="off" required>' +
+    '<label for="ebmFolder">Папка</label>' +
+    '<input id="ebmFolder" type="text" list="ebmFolders" placeholder="Без папки" value="' + esc(bm.folder || "") + '" autocomplete="off">' +
+    '<datalist id="ebmFolders">' + folders.map((f) => '<option value="' + esc(f) + '">').join("") + '</datalist>' +
+    '<div id="ebmErr" style="color:#ff6b6b;font-size:12px;margin-top:8px;min-height:14px"></div>' +
+    '<div class="dlgBtns">' +
+    '<button type="button" class="btn" id="ebmCancel">Отмена</button>' +
+    '<button type="submit" class="primary">Сохранить</button>' +
+    '</div></form>';
+  dlg.querySelector("#ebmCancel").onclick = () => dlg.close();
+  dlg.querySelector("form").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const res = await cmd("editBookmark", {
+      oldUrl: bm.url,
+      title: dlg.querySelector("#ebmTitle").value.trim(),
+      url: dlg.querySelector("#ebmUrl").value.trim(),
+      folder: dlg.querySelector("#ebmFolder").value.trim(),
+    });
+    if (res && res.ok === false) {
+      dlg.querySelector("#ebmErr").textContent = res.error || "Проверьте адрес ссылки";
+      return;
+    }
+    dlg.close();
+    render(await cmd("state"), true);
+  };
+  dlg.onclose = () => dlg.remove();
+  document.body.append(dlg);
+  dlg.showModal();
+  dlg.querySelector("#ebmTitle")?.focus();
+}
 function renderStatusBar(design) {
   const bar = $("statusBar");
   if (!bar) return;
@@ -587,6 +659,7 @@ function render(next, force = false) {
     } else if (badge) badge.remove();
   }
   renderStatusBar(design);
+  renderBookmarksBar(side);
   const splitBar = $("splitBar");
   if (splitBar) {
     const splitTab = s.split ? s.tabs.find((x) => x.id === s.split) : null;
@@ -1279,20 +1352,41 @@ function panels() {
     case "history":
       body = action("clearHistory", "Очистить") + rows(s.history);
       break;
-    case "bookmarks":
+    case "bookmarks": {
+      const folders = [...new Set((s.bookmarks || []).map((b) => b.folder || "").filter(Boolean))].sort();
+      const shown = (s.bookmarks || []).filter((b) => !activeBmFolder || (b.folder || "") === activeBmFolder);
       body =
         '<div class="addBookmarkBox">' +
         '<h3>' + tr("addBookmark") + '</h3>' +
-        '<div class="flex"><input id="bmTitle" placeholder="' + tr("bookmarkTitle") + '" aria-label="Название"><input id="bmUrl" placeholder="' + tr("bookmarkUrl") + '" aria-label="Ссылка"><button type="button" class="primary" data-act="addBookmarkForm">' + tr("add") + '</button></div>' +
+        '<div class="flex"><input id="bmTitle" placeholder="' + tr("bookmarkTitle") + '" aria-label="Название"><input id="bmUrl" placeholder="' + tr("bookmarkUrl") + '" aria-label="Ссылка"><input id="bmFolderInput" placeholder="Папка (необязательно)" aria-label="Папка" value="' + esc(activeBmFolder) + '"><button type="button" class="primary" data-act="addBookmarkForm">' + tr("add") + '</button></div>' +
         '</div>' +
+        (folders.length
+          ? '<div class="extCatBar" style="margin-bottom:8px">' +
+            '<button type="button" class="extCatBtn' + (!activeBmFolder ? " on" : "") + '" data-act="bmFolder" data-val="">Все (' + s.bookmarks.length + ')</button>' +
+            folders.map((f) => '<button type="button" class="extCatBtn' + (activeBmFolder === f ? " on" : "") + '" data-act="bmFolder" data-val="' + esc(f) + '">' + esc(f) + '</button>').join("") +
+            '</div>'
+          : '') +
         '<div class="actionRow">' +
         action("openBrowserImport", tr("importBrowser"), "download") +
         action("import", tr("importHtml"), "folder-open") +
         action("export", tr("exportHtml"), "share") +
         '</div>' +
         '<div id="browserImportList"></div>' +
-        rows(s.bookmarks, true);
+        '<div class="bmCards">' +
+        (shown.length
+          ? shown.map((x) =>
+              '<div class="bmCardRow" draggable="true" data-bm-url="' + esc(x.url) + '">' +
+              '<button type="button" class="grow rowSiteBtn" data-act="go" data-val="' + esc(x.url) + '" title="' + esc(x.url) + '">' +
+              (typeof renderSiteLogo === "function" ? renderSiteLogo(x, "rowSiteLogo") : icons.globe) +
+              '<span class="bmCardMeta"><strong class="cut">' + esc(x.title || x.url) + '</strong><small class="cut">' + esc(x.folder ? x.folder + " · " : "") + esc(x.url) + '</small></span></button>' +
+              btn("editBmBtn", "settings", "Изменить", "", x.url) +
+              btn("remove", "trash-2", "Удалить", "", x.url) +
+              '</div>'
+            ).join("")
+          : '<p class="muted">Список пуст</p>') +
+        '</div>';
       break;
+    }
     case "find":
       body =
         '<form><input id="find" placeholder="Текст"><button class="btn">Найти</button></form>';
@@ -1374,8 +1468,7 @@ document.onclick = async (e) => {
     return;
   }
   if (a === "openCws") {
-    await cmd("panel", "");
-    return cmd("go", "https://chromewebstore.google.com/");
+    return cmd("openUrlNewTab", "https://chromewebstore.google.com/");
   }
   if (a === "quickAddBookmark") {
     document.querySelector("dialog.quickBmDlg")?.remove();
@@ -1417,7 +1510,8 @@ document.onclick = async (e) => {
   if (a === "addBookmarkForm") {
     const title = $("bmTitle")?.value?.trim() || "";
     const url = $("bmUrl")?.value?.trim() || "";
-    const res = await cmd("addBookmark", { title, url });
+    const folder = $("bmFolderInput")?.value?.trim() || "";
+    const res = await cmd("addBookmark", { title, url, folder });
     if (res && res.ok === false) { alert(res.error || "Проверьте ссылку"); return; }
     if ($("bmTitle")) $("bmTitle").value = "";
     if ($("bmUrl")) $("bmUrl").value = "";
@@ -1450,8 +1544,22 @@ document.onclick = async (e) => {
     return;
   }
   if (a === "extToolbarOpen") {
-    const ok = await cmd("addon", { id: v, op: "popup" });
+    const r = b.getBoundingClientRect();
+    const ok = await cmd("addon", {
+      id: v,
+      op: "popup",
+      anchor: { x: Math.round(r.left), y: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) },
+    });
     if (!ok) { detail = v; cmd("panel", "store"); }
+    return;
+  }
+  if (a === "bmFolder") {
+    activeBmFolder = v || "";
+    render(s, true);
+    return;
+  }
+  if (a === "editBmBtn") {
+    openEditBookmarkModal(v);
     return;
   }
   if (a === "extPin") {
@@ -1789,6 +1897,13 @@ document.oncontextmenu = (e) => {
     cmd("extContextMenu", { id: extBtn.dataset.extCtx, x: r.left, y: r.top, width: r.width, height: r.height });
     return;
   }
+  const bmEl = e.target.closest("[data-bm-url]");
+  if (bmEl) {
+    e.preventDefault();
+    const r = bmEl.getBoundingClientRect();
+    cmd("bmContextMenu", { url: bmEl.dataset.bmUrl, x: r.left, y: r.top, width: r.width, height: r.height });
+    return;
+  }
   if (tab(e)) {
     e.preventDefault();
     cmd("context", { id: tab(e), x: e.clientX, y: e.clientY });
@@ -1796,16 +1911,31 @@ document.oncontextmenu = (e) => {
 };
 let dragDropped = false;
 document.ondragstart = (e) => {
+  const bmEl = e.target.closest("[data-bm-url]");
+  if (bmEl) {
+    dragBmUrl = bmEl.dataset.bmUrl;
+    dragDropped = false;
+    if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+    return;
+  }
   drag = tab(e);
   dragDropped = false;
   if (drag && e.dataTransfer) e.dataTransfer.effectAllowed = "move";
 };
 document.ondragover = (e) => {
+  if (dragBmUrl && e.target.closest("[data-bm-url]")) { e.preventDefault(); return; }
   if (tab(e)) e.preventDefault();
 };
 document.ondrop = (e) => {
   e.preventDefault();
   dragDropped = true;
+  const targetBm = e.target.closest("[data-bm-url]")?.dataset.bmUrl;
+  if (dragBmUrl && targetBm && dragBmUrl !== targetBm) {
+    cmd("moveBookmark", [dragBmUrl, targetBm]);
+    dragBmUrl = "";
+    return;
+  }
+  dragBmUrl = "";
   if (drag && tab(e) && drag !== tab(e)) cmd("move", [drag, tab(e)]);
   drag = null;
 };

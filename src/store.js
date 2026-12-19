@@ -1,4 +1,4 @@
-const { app, dialog, BrowserWindow, net } = require("electron"),
+const { app, dialog, BrowserWindow, net, screen } = require("electron"),
   fs = require("fs"),
   path = require("path"),
   crypto = require("crypto");
@@ -205,7 +205,67 @@ exports.updateCws = async (win, id) => {
   return { ok: true, name: user.name, version: user.version };
 };
 
-exports.openExtensionWindow = async (win, id, kind = "popup") => {
+let activeExtPopup = null;
+let activeExtPopupId = "";
+let lastExtPopupClosedAt = 0;
+
+exports.closeExtensionPopup = () => {
+  if (activeExtPopup && !activeExtPopup.isDestroyed()) {
+    lastExtPopupClosedAt = Date.now();
+    activeExtPopup.destroy();
+  }
+  activeExtPopup = null;
+  activeExtPopupId = "";
+};
+
+function computePopupBounds(win, anchor, w, h) {
+  const cb = win.getContentBounds();
+  const display = screen.getDisplayMatching(cb);
+  const wa = display.workArea;
+  const maxW = Math.max(240, Math.min(780, wa.width - 16));
+  const maxH = Math.max(160, Math.min(680, wa.height - 16));
+  const pw = Math.max(220, Math.min(maxW, Math.round(w || 320)));
+  const ph = Math.max(120, Math.min(maxH, Math.round(h || 260)));
+
+  const hasAnchor = anchor && Number.isFinite(anchor.x) && Number.isFinite(anchor.y);
+  let x, y;
+  if (hasAnchor) {
+    const ax = cb.x + Math.round(anchor.x);
+    const ay = cb.y + Math.round(anchor.y);
+    const aw = Math.round(anchor.width || 28);
+    const ah = Math.round(anchor.height || 28);
+    // Side-rail icon near left edge: open to the right or upward above icon
+    const sideBottom = anchor.x < 260 && anchor.y > cb.height * 0.45;
+    if (sideBottom) {
+      x = ax;
+      y = ay - ph - 8;
+      if (y < wa.y + 8) {
+        x = ax + aw + 8;
+        y = Math.max(wa.y + 8, Math.min(ay, wa.y + wa.height - ph - 8));
+      }
+    } else {
+      // Align popup right edge with icon right edge (Chrome behavior!), flip left if needed
+      x = ax + aw - pw;
+      if (x < wa.x + 8) x = ax;
+      const spaceBelow = (wa.y + wa.height) - (ay + ah + 6);
+      const spaceAbove = ay - wa.y - 6;
+      if (spaceBelow >= ph || spaceBelow >= spaceAbove) {
+        y = ay + ah + 6;
+      } else {
+        y = ay - ph - 6;
+      }
+    }
+  } else {
+    // Fallback: top-right of main window content (never blind center!)
+    x = cb.x + cb.width - pw - 12;
+    y = cb.y + 82;
+  }
+  x = Math.max(wa.x + 8, Math.min(x, wa.x + wa.width - pw - 8));
+  y = Math.max(wa.y + 8, Math.min(y, wa.y + wa.height - ph - 8));
+  return { x: Math.round(x), y: Math.round(y), width: pw, height: ph };
+}
+
+exports.openExtensionWindow = async (win, id, kind = "popup", anchor = null) => {
   const ext = loaded.get(id);
   if (!ext) return false;
   const entry = custom.find((x) => x.id === id);
@@ -216,11 +276,54 @@ exports.openExtensionWindow = async (win, id, kind = "popup") => {
   const targetPage = kind === "options" ? (meta.optionsPage || "options.html") : (meta.popup || meta.optionsPage);
   if (!targetPage) return false;
   const url = `chrome-extension://${ext.id}/${targetPage.replace(/^\/+/, "")}`;
+
+  // Options pages remain standard resizable windows
+  if (kind === "options") {
+    const ow = new BrowserWindow({
+      parent: win,
+      width: 600,
+      height: 520,
+      minWidth: 420,
+      minHeight: 340,
+      backgroundColor: "#14161c",
+      webPreferences: {
+        session,
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+      },
+    });
+    ow.removeMenu();
+    ow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    ow.webContents.on("dom-ready", () => {
+      ow.webContents.executeJavaScript(crx.VOID_SW_SHIM).catch(() => {});
+    });
+    await ow.loadURL(url).catch(() => {});
+    return true;
+  }
+
+  // Toggle closed if clicking the same extension icon while open (or right after blur)
+  if (activeExtPopup && !activeExtPopup.isDestroyed() && activeExtPopupId === id) {
+    exports.closeExtensionPopup();
+    return true;
+  }
+  if (!activeExtPopup && activeExtPopupId === id && Date.now() - lastExtPopupClosedAt < 380) {
+    activeExtPopupId = "";
+    return true;
+  }
+  exports.closeExtensionPopup();
+
+  const initBounds = computePopupBounds(win, anchor, 320, 260);
   const w = new BrowserWindow({
     parent: win,
-    width: kind === "options" ? 560 : 420,
-    height: kind === "options" ? 480 : 560,
+    show: false,
+    frame: false,
+    resizable: false,
+    skipTaskbar: true,
+    roundedCorners: true,
+    hasShadow: true,
     backgroundColor: "#14161c",
+    ...initBounds,
     webPreferences: {
       session,
       sandbox: true,
@@ -228,38 +331,95 @@ exports.openExtensionWindow = async (win, id, kind = "popup") => {
       nodeIntegration: false,
     },
   });
+  activeExtPopup = w;
+  activeExtPopupId = id;
   w.removeMenu();
   w.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  w.webContents.on("before-input-event", (_e, input) => {
+    if (input.type === "keyDown" && input.key === "Escape") {
+      exports.closeExtensionPopup();
+    }
+  });
+  w.on("blur", () => {
+    if (activeExtPopup === w) {
+      lastExtPopupClosedAt = Date.now();
+      activeExtPopup = null;
+      if (!w.isDestroyed()) w.destroy();
+    }
+  });
+  w.on("closed", () => {
+    if (activeExtPopup === w) activeExtPopup = null;
+  });
+
+  const autoSize = async () => {
+    if (w.isDestroyed()) return;
+    try {
+      const m = await w.webContents.executeJavaScript(`(() => {
+        const de = document.documentElement;
+        const bd = document.body;
+        if (!bd) return null;
+        const bs = getComputedStyle(bd);
+        const ds = getComputedStyle(de);
+        const cssW = parseFloat(bs.width) || parseFloat(ds.width) || 0;
+        const cssH = parseFloat(bs.height) || parseFloat(ds.height) || 0;
+        const rect = bd.getBoundingClientRect();
+        const w = Math.ceil(Math.max(bd.scrollWidth || 0, de.scrollWidth || 0, rect.width || 0, cssW));
+        const h = Math.ceil(Math.max(bd.scrollHeight || 0, de.scrollHeight || 0, rect.height || 0, cssH));
+        return { w, h, textLen: (bd.innerText || "").trim().length, inputs: bd.querySelectorAll("input,button,a,select").length };
+      })()`);
+      if (!m || w.isDestroyed()) return;
+      const next = computePopupBounds(win, anchor, m.w, m.h);
+      w.setBounds(next);
+      if (!w.isVisible()) {
+        w.show();
+        w.focus();
+      }
+      return m;
+    } catch {
+      if (!w.isDestroyed() && !w.isVisible()) { w.show(); w.focus(); }
+      return null;
+    }
+  };
+
   w.webContents.on("dom-ready", () => {
     w.webContents.executeJavaScript(crx.VOID_SW_SHIM).catch(() => {});
+    setTimeout(autoSize, 90);
   });
+
   const extName = entry?.name || catalog.find((x) => x.id === id)?.name || id;
   await w.loadURL(url).catch(() => {});
+  if (!w.isDestroyed()) {
+    await autoSize();
+    if (!w.isVisible()) { w.show(); w.focus(); }
+  }
+  for (const delay of [200, 500, 1000, 1800]) {
+    setTimeout(autoSize, delay);
+  }
   setTimeout(async () => {
     if (w.isDestroyed()) return;
     try {
-      const state = await w.webContents.executeJavaScript(`(() => {
-        const txt = (document.body?.innerText || "").trim();
-        const inputs = document.querySelectorAll("input, button, a, select").length;
-        return { len: txt.length, inputs };
-      })()`);
+      const state = await w.webContents.executeJavaScript(`(() => ({
+        len: (document.body?.innerText || "").trim().length,
+        inputs: document.querySelectorAll("input, button, a, select").length,
+      }))()`);
       if (state.len < 4 && state.inputs === 0) {
-        const html = `<!doctype html><meta charset="utf-8"><body style="margin:0;padding:24px;background:#14161c;color:#e8eaef;font:13px/1.5 Segoe UI,sans-serif">` +
-          `<h3 style="margin:0 0 8px">${String(extName).replace(/[<>&]/g, "")}</h3>` +
-          `<p style="color:#a6abb8;margin:0 0 12px">Окно этого расширения не смогло инициализироваться в Electron. Некоторые расширения (например, менеджеры паролей с chrome.identity / nativeMessaging) требуют полноценный Google Chrome или Firefox.</p>` +
-          `<p style="color:#7c8290;font-size:12px;margin:0">Страница расширения: <code>${targetPage.replace(/[<>&]/g, "")}</code></p></body>`;
-        w.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(html)).catch(() => {});
+        const html = `<!doctype html><meta charset="utf-8"><body style="margin:0;padding:18px;width:320px;box-sizing:border-box;background:#14161c;color:#e8eaef;font:13px/1.5 Segoe UI,sans-serif">` +
+          `<h3 style="margin:0 0 6px;font-size:14px">${String(extName).replace(/[<>&]/g, "")}</h3>` +
+          `<p style="color:#a6abb8;margin:0 0 8px;font-size:12px">Окно этого расширения не смогло инициализироваться в Electron. Некоторые расширения (например, менеджеры паролей с chrome.identity / nativeMessaging) требуют Google Chrome или Firefox.</p>` +
+          `<p style="color:#7c8290;font-size:11px;margin:0">Страница: <code>${targetPage.replace(/[<>&]/g, "")}</code></p></body>`;
+        await w.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(html)).catch(() => {});
+        setTimeout(autoSize, 80);
       }
     } catch {}
   }, 4500);
   return true;
 };
 
-exports.manage = async (win, { id, op, input }) => {
+exports.manage = async (win, { id, op, input, anchor }) => {
   if (op === "cws") return exports.installFromWebStore(win, input || id);
   if (op === "updateCws") return exports.updateCws(win, id);
-  if (op === "popup") return exports.openExtensionWindow(win, id, "popup");
-  if (op === "options") return exports.openExtensionWindow(win, id, "options");
+  if (op === "popup") return exports.openExtensionWindow(win, id, "popup", anchor);
+  if (op === "options") return exports.openExtensionWindow(win, id, "options", anchor);
   if (op === "pin") return exports.togglePin(id);
   if (op === "import") {
     const result = await dialog.showOpenDialog(win, { title: "Выберите папку распакованного Chromium расширения", properties: ["openDirectory"] });

@@ -215,6 +215,7 @@ const items = (a) =>
           url: safe(t.url),
           title: String(t.title || t.url).slice(0, 300),
           favicon: /^data:image\/(png|svg\+xml|x-icon|jpeg|webp);base64,[A-Za-z0-9+/=]{1,30000}$/.test(t?.favicon || "") ? t.favicon : "",
+          folder: String(t.folder || "").trim().slice(0, 60),
         }))
     : [];
 function cleanGradient(g) {

@@ -769,9 +769,11 @@ body.hasWall:not(.Glass) #appBg {
  * When no wallpaper is chosen (:not(.hasWall)), #wall is transparent so the PC desktop shines through too. */
 body.hasWall #surface.landing {
   background: transparent !important;
+  overflow: hidden;
 }
 body.hasWall #surface.landing > #wall {
   opacity: 1 !important;
+  transform: scale(1.04);
 }
 #rail, #dock, main {
   position: relative;
@@ -791,27 +793,127 @@ body.Glass #surface.landing {
 body:not(.hasWall) #surface.landing > #wall {
   opacity: 0 !important;
 }
-/* Real Desktop Acrylic Glass chrome — respects user's exact alpha (0% -> 100%) and blur sliders! */
+/* Real Desktop Acrylic Glassmorphism — crisp frosted layers with inner hairline & balanced depth */
 body.Glass #rail,
 body.Glass:is(.vertical, .horizontal, .unified, .Light, .Paper, .Dark, .Night, .Graphite, .Loft, .Monochrome, .Custom):not(.stealth) #rail,
 body.Glass #strip,
 body.Glass #nav,
+body.Glass #bookmarksBar,
 body.Glass #dock,
 body.Glass #statusBar {
   background: color-mix(in srgb, rgba(16, 18, 24, 1) var(--alpha, 58%), transparent) !important;
-  backdrop-filter: blur(var(--blur, 16px)) saturate(145%) !important;
-  -webkit-backdrop-filter: blur(var(--blur, 16px)) saturate(145%) !important;
+  backdrop-filter: blur(var(--blur, 16px)) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(var(--blur, 16px)) saturate(150%) !important;
+}
+body.Glass:not(.zeroGlass):not(.Light):not(.Paper) :is(#nav, #bookmarksBar) {
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), inset 0 -1px 0 rgba(255,255,255,0.05);
+}
+body.Glass:not(.zeroGlass):not(.Light):not(.Paper) #rail {
+  box-shadow: inset -1px 0 0 rgba(255,255,255,0.10), inset 0 1px 0 rgba(255,255,255,0.06);
 }
 body.Glass:is(.Light, .Paper) #rail,
 body.Glass:is(.Light, .Paper):is(.vertical, .horizontal, .unified):not(.stealth) #rail,
 body.Glass:is(.Light, .Paper) #strip,
 body.Glass:is(.Light, .Paper) #nav,
+body.Glass:is(.Light, .Paper) #bookmarksBar,
 body.Glass:is(.Light, .Paper) #dock,
 body.Glass:is(.Light, .Paper) #statusBar {
   background: color-mix(in srgb, rgba(245, 247, 250, 1) var(--alpha, 58%), transparent) !important;
   color: #171a20 !important;
   text-shadow: 0 1px 1px rgba(255,255,255,0.6);
 }
+body.Glass:is(.Light, .Paper):not(.zeroGlass) :is(#nav, #bookmarksBar) {
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.65), inset 0 -1px 0 rgba(0,0,0,0.07);
+}
+/* Compact horizontal Bookmarks Bar with crisp favicon pills, folders, and overflow scroll */
+#bookmarksBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 8px;
+  background: var(--bar);
+  border-bottom: 1px solid var(--border);
+  box-sizing: border-box;
+  flex: none;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-app-region: no-drag;
+}
+#bookmarksBar[hidden] { display: none !important; }
+.bmScroll {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.bmScroll::-webkit-scrollbar { display: none; }
+.bmChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  min-height: 24px !important;
+  max-width: 170px;
+  padding: 0 8px !important;
+  border-radius: 6px !important;
+  border: 1px solid transparent !important;
+  background: transparent;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink);
+  flex: none;
+  white-space: nowrap;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+.bmChip:hover { background: var(--sel); border-color: var(--border) !important; }
+.bmChip.on { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 32%, transparent) !important; }
+.bmChip svg { width: 13px !important; height: 13px !important; flex: none; }
+.bmFav {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  display: inline-grid;
+  place-items: center;
+  overflow: hidden;
+  flex: none;
+}
+.bmFav img, .bmFav svg { width: 13px !important; height: 13px !important; object-fit: contain; display: block; }
+.bmSep { width: 1px; height: 14px; background: var(--border); margin: 0 3px; flex: none; }
+.bmAddBtn {
+  width: 24px !important;
+  min-width: 24px !important;
+  height: 24px !important;
+  min-height: 24px !important;
+  padding: 0 !important;
+  border-radius: 6px !important;
+  display: inline-grid !important;
+  place-items: center !important;
+  flex: none;
+  color: var(--muted);
+}
+.bmAddBtn:hover { color: var(--ink); background: var(--sel); }
+.bmAddBtn svg { width: 14px !important; height: 14px !important; }
+.bmCards { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.bmCardRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--card) 72%, transparent);
+  border: 1px solid transparent;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+.bmCardRow:hover { background: var(--sel); border-color: var(--border); }
+.bmCardRow .rowSiteBtn { display: flex; align-items: center; gap: 10px; padding: 3px 4px; min-width: 0; text-align: left; }
+.bmCardMeta { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+.bmCardMeta strong { font-size: 12.5px; font-weight: 550; }
+.bmCardMeta small { font-size: 11px; color: var(--muted); }
 body.Glass.zeroGlass:is(.vertical, .horizontal, .unified, .Light, .Paper, .Dark, .Night, .Graphite, .Loft, .Monochrome, .Custom) :is(#rail, #strip, #nav, #dock, #statusBar, #titlebar) {
   background: transparent !important;
   backdrop-filter: none !important;

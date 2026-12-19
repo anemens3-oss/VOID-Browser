@@ -233,9 +233,10 @@ function layout() {
     };
   const cwsMatch = /^https:\/\/(?:chromewebstore\.google\.com|chrome\.google\.com\/webstore)\/detail\/[^?#]*\/([a-p]{32})(?:[/?#]|$)/i.exec(active?.url || "");
   const storeBarH = cwsMatch && !panel ? 38 : 0;
+  const bmBarH = p.bookmarksBar && !panel && id !== "zen" ? 32 : 0;
   const top = (id === "zen"
       ? ((split || storeBarH) && !panel ? 32 : topHeights.zen) + storeBarH
-      : (topHeights[id] ?? 80) + (split && !panel ? 32 : 0) + storeBarH) + chromePopupHeight,
+      : (topHeights[id] ?? 80) + bmBarH + (split && !panel ? 32 : 0) + storeBarH) + chromePopupHeight,
     bottom = statusBarDesignProfile(p) ? 24 : (id === "arc" ? 8 : (id === "zen" && active?.url && !panel ? 6 : 0)),
     insetRight = id === "arc" ? 8 : (id === "zen" && active?.url && !panel ? 6 : 0);
   const visible =
@@ -291,6 +292,7 @@ function add(url = "", priv = false, meta = {}) {
 }
 function select(t) {
   if (!t) return;
+  store.closeExtensionPopup();
   if (active && tabs.includes(active)) active.last = true;
   for (let other of tabs) if (other.space === t.space) other.last = other === t;
   remoteSearch?.abort();
@@ -1279,12 +1281,24 @@ async function command(c, v) {
         else data.bookmarks = data.bookmarks.filter((_, index) => index !== i);
       }
       break;
+    case "openUrlNewTab": {
+      const targetUrl = safe(v || "");
+      if (!targetUrl) return;
+      panel = "";
+      split = null;
+      const nt = add(targetUrl, t.private);
+      select(nt);
+      navigate(nt, targetUrl);
+      web(nt)?.focus();
+      break;
+    }
     case "addBookmark": {
       const url = safe(v?.url || "");
       const title = String(v?.title || "").trim().slice(0, 200) || url;
+      const folder = String(v?.folder || "").trim().slice(0, 60);
       if (!url) return { ok: false, error: "Введите корректную ссылку (https://…)" };
       if (!data.bookmarks.some((b) => b.url === url)) {
-        const entry = { url, title, favicon: "" };
+        const entry = { url, title, favicon: "", folder };
         data.bookmarks = [entry, ...data.bookmarks];
         lastBookmarks = null;
         fetchBookmarkFavicon(url).then((icon) => {
@@ -1296,6 +1310,45 @@ async function command(c, v) {
         }).catch(() => {});
       }
       break;
+    }
+    case "editBookmark": {
+      const oldUrl = String(v?.oldUrl || "");
+      const newUrl = safe(v?.url || oldUrl);
+      if (!newUrl) return { ok: false, error: "Введите корректную ссылку (https://…)" };
+      const title = String(v?.title || "").trim().slice(0, 200) || newUrl;
+      const folder = String(v?.folder || "").trim().slice(0, 60);
+      const bm = data.bookmarks.find((b) => b.url === oldUrl);
+      if (bm) {
+        bm.url = newUrl;
+        bm.title = title;
+        bm.folder = folder;
+        lastBookmarks = null;
+      }
+      break;
+    }
+    case "moveBookmark": {
+      const [fromUrl, toUrl] = Array.isArray(v) ? v : [];
+      const fromIdx = data.bookmarks.findIndex((b) => b.url === fromUrl);
+      const toIdx = data.bookmarks.findIndex((b) => b.url === toUrl);
+      if (fromIdx >= 0 && toIdx >= 0 && fromIdx !== toIdx) {
+        const [item] = data.bookmarks.splice(fromIdx, 1);
+        data.bookmarks.splice(toIdx, 0, item);
+        lastBookmarks = null;
+      }
+      break;
+    }
+    case "bmContextMenu": {
+      const bm = data.bookmarks.find((b) => b.url === v?.url);
+      if (!bm) return;
+      const items = [
+        { type: "label", label: bm.title || bm.url },
+        { op: "openBmNewTab", val: bm.url, icon: "external-link", label: "Открыть в новой вкладке" },
+        { op: "editBm", val: bm.url, icon: "settings", label: "Изменить закладку…" },
+        { type: "separator" },
+        { op: "removeBookmark", val: bm.url, icon: "trash-2", label: "Удалить закладку", danger: true },
+      ];
+      openPopup("context", { x: v.x, y: v.y, width: v.width || 0, height: v.height || 0 }, { items });
+      return;
     }
     case "detectBrowsers":
       return importer.detectBrowsers();
@@ -1839,6 +1892,12 @@ else
         case "go": if (safe(value)) { panel = ""; navigate(active, value); } break;
         case "bookmark": await command("bookmark"); return { state: buildPopupPayload("bookmarks") };
         case "addBookmark": await command("addBookmark", value); return { state: buildPopupPayload("bookmarks") };
+        case "openBmNewTab":
+          if (safe(value)) { panel = ""; const nt = add(value, active.private); select(nt); navigate(nt, value); }
+          break;
+        case "editBm":
+          win.webContents.executeJavaScript(`openEditBookmarkModal(${JSON.stringify(String(value || ""))});`).catch(() => {});
+          break;
         case "removeBookmark": await command("remove", value); return { state: buildPopupPayload("bookmarks") };
         case "clearHistory": await command("clearHistory"); return { state: buildPopupPayload("history") };
         case "selectTab": { const tgt = tabs.find((x) => x.id === Number(value)); if (tgt) select(tgt); break; }
@@ -1929,12 +1988,13 @@ else
       }
       emit(true);
     });
-    win.on("resize", () => { closePopup(); layout(); });
-    win.on("move", closePopup);
+    win.on("resize", () => { closePopup(); store.closeExtensionPopup(); layout(); });
+    win.on("move", () => { closePopup(); store.closeExtensionPopup(); });
     nativeTheme.on("updated", () => { updateTitlebar(); emit(); });
     win.on("close", () => {
       quitting = true;
       closePopup();
+      store.closeExtensionPopup();
       if (popupWin && !popupWin.isDestroyed()) popupWin.destroy();
       adblocker?.saveMeta();
       try {
