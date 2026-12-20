@@ -1,35 +1,245 @@
-# VOID Browser 0.4.0 для Windows и Android
+<!--
+  VOID Browser — project README
+  When the official website is launched, replace the "Website coming soon" link below.
+-->
 
-Тестовая версия для Windows x64 и Android 12+. На Windows используются Electron 45.7.0 и Chromium 156.0.8078.129. Приложение для Android написано на Kotlin с GeckoView 162.0.20261214154921. 
+<div align="center">
 
-Изменения интерфейса и известные ограничения приведены в CHANGELOG.md, AUDIT.md, EXTENSIONS_REPORT.md и SITE_COMPATIBILITY_REPORT.md. В release/Documentation актуальный отчёт называется TEST_REPORT.md.
+# ◈ VOID Browser
 
-## Восстановление 0.4.0
+### Your web. Your space.
 
-Итоговые сведения — TEST_REPORT.md и RECOVERY_PROGRESS.md. Ctrl+Shift+P открывает команды. В меню настроек ищите blur, tabs, VPN или mouse wheel. Сетевые подсказки Google требуют явного включения. Media Center открывается кнопкой волны. Встроенные фотографии уже включены, атрибуция — assets/wallpapers/LICENSES.md. В Android поддерживается выбранный список дополнений AMO. На Windows каталог Mozilla доступен для просмотра.
+**Один браузер. Одиннадцать способов пользоваться интернетом.**
 
-## Как запустить
+[![Windows](https://img.shields.io/badge/Windows-in%20development-111111?style=flat-square&logo=windows)](https://github.com/anemens3-oss/VOID-Browser)
+[![Android](https://img.shields.io/badge/Android-in%20development-111111?style=flat-square&logo=android)](https://github.com/anemens3-oss/VOID-Browser)
+[![Android TV](https://img.shields.io/badge/Android%20TV-in%20development-111111?style=flat-square&logo=androidtv)](https://github.com/anemens3-oss/VOID-Browser)
+[![License](https://img.shields.io/badge/License-see%20repository-333333?style=flat-square)](THIRD_PARTY_LICENSES.md)
 
-В release/Windows находятся установщик NSIS и отдельный Portable. В release/Android лежит APK для тестирования. Инструкции, список функций, проверка безопасности и результаты тестирования собраны в release/Documentation. В этой папке после экспорта пути к соседним каталогам начинаются с ../.
+[**Исходный код**](https://github.com/anemens3-oss/VOID-Browser) · [**Загрузки**](https://github.com/anemens3-oss/VOID-Browser/releases) · **Официальный сайт — скоро**
 
-## Структура
+</div>
 
-- src/main.js управляет окнами, жизненным циклом WebContentsView, навигацией, разрешениями, загрузками и файлом профиля. Обычные вкладки используют persist:void, приватные разделяют временную сессию до закрытия последней приватной вкладки. При перезапуске загружается только активная страница.
-- src/profile.js проверяет адреса и состояние, формирует запросы к поисковикам. Совместим со списком URL прототипа 0.1.
-- src/preload.js предоставляет интерфейсу команды и события. Страницы сайтов загружаются без этого preload. src/ui.* рисует элементы браузера, Studio и локальную начальную страницу.
-- src/guide содержит кадры интерфейса и GIF. tools/guide.js генерирует их из запущенного приложения. tools/assets.js подготавливает локальные значки Lucide, файлы лицензий, Mozilla Readability и значок приложения.
-- android/app/src/main/java/space/voidbrowser/MainActivity.kt связывает AndroidX Activity, один GeckoRuntime и GeckoSession для каждой вкладки. Файлы сохраняются через MediaStore, обычные URL и закладки через SharedPreferences.
-- tools/test.js, tools/features.js и tools/acceptance.js проверяют Windows через Playwright. tools/mobile.js рассчитан на одноразовый тестовый AVD 1080 × 2340 с серийным номером emulator-5576 и русским интерфейсом приложения.
+---
 
-- src/extras.js формирует галерею, локальный профиль и витрину. src/store.js проверяет файлы каталога и регистрирует распакованные расширения в обычной сессии. src/photos содержит локальные JPG. tools/extensions.js собирает комплект и контрольные суммы. Все эти ресурсы уже включены в исходный код.
-- Для повторения проверок укажите путь к EXE вторым аргументом, например `node tools/redesign.js "C:\Users\albina\AppData\Local\Programs\VOID Browser\VOID Browser.exe"`. Предварительно создайте папку release/Build-Logs для протоколов и снимков.
+> **Статус проекта: Alpha.** VOID Browser активно разрабатывается. Интерфейсы и платформенные версии находятся на разных этапах готовности. Не все функции могут быть доступны или стабильно работать во всех сборках.
 
-## Сборка из исходников
+## ✦ Что такое VOID Browser?
 
-Для Windows нужны Node.js от 22.12, npm и сеть. Здесь использованы Node 24.24.0 в .tools и npm 10.5.0. Системный Node 21 не менялся. На этой машине откройте PowerShell в корне проекта, выполните `. ./tools/env.ps1`, затем `Invoke-VoidNpm ci`. На другой машине с подходящим Node используйте `npm ci`. Далее выполните `node tools/assets.js`, `npm start` и `npm run dist`. После сборки скопируйте .tools/dist/VOID-Browser-*.exe в release/Windows. При использовании локального Electron можно передать electron-builder параметр --config.electronDist=.tools/electron. В экспорт исходников не включены кэши, node_modules и окружение .tools.
+VOID Browser — экспериментальный браузер, который объединяет разные подходы к работе с интернетом в одном приложении. Выбирай интерфейс, который тебе нравится, и настраивай браузер под себя.
 
-Для Android укажите JAVA_HOME на JDK 17, ANDROID_HOME на Android SDK с платформой android-37.2 и build-tools 36.0.0. Из каталога android запустите `.\gradlew.bat assembleDebug`. Переименуйте app/build/outputs/apk/debug/app-debug.apk в VOID-Browser.apk. Проверяйте через apksigner verify --verbose. Gradle 9.4.1, AGP 9.2.1, Kotlin 2.4.21, compileSdk 37.2, targetSdk 34, minSdk 31. Ключ отладочной подписи хранится за пределами проекта. Для публикации создайте свой постоянный ключ и защищённую конфигурацию подписи.
+В проекте предусмотрено **11 дизайн-профилей**:
 
-## Дальнейшая разработка
+| Профиль | Идея интерфейса |
+|---|---|
+| Chrome | Знакомая компактная навигация |
+| Firefox | Акцент на приватность и управление |
+| Edge | Инструменты и быстрые действия |
+| Safari | Минимализм и нижняя панель |
+| Opera | Быстрый доступ и визуальные карточки |
+| Brave | Приватность и блокировка трекеров |
+| Vivaldi | Гибкая организация вкладок |
+| Opera GX | Тёмный игровой стиль |
+| Arc | Пространства и фокус |
+| Zen | Минимализм и концентрация |
+| VOID Original | Собственный фирменный интерфейс VOID |
 
-В первую очередь следует изолировать права камеры и микрофона по отдельности, проверить восстановление после аварии и обновления движков, провести тесты на Windows 11 и физическом Android. Для релиза потребуются подпись, проверенные обновления и аудит сторонних зависимостей. Собственный форк Chromium имеет смысл оценивать при необходимости поддержки API расширений и полной интеграции с ОС. Сетевой синхронизации сейчас нет. Возможной основой локальной синхронизации служит сериализация профиля без истории и приватных вкладок. Перед реализацией потребуются устойчивые идентификаторы, журнал версий и разрешение конфликтов.
+Профили вдохновлены знакомыми браузерами и не являются официальными версиями или продуктами Google, Mozilla, Microsoft, Apple, Opera, Brave, Vivaldi, The Browser Company или Zen Browser.
+
+## ✦ Возможности проекта
+
+В зависимости от платформы и текущей сборки:
+
+- Несколько дизайн-профилей в одном приложении.
+- Вкладки и управление ими.
+- Закладки и история.
+- Загрузки файлов.
+- Приватный режим.
+- Защита от рекламы и трекеров.
+- Управление разрешениями сайтов.
+- Дополнения и расширения — с учётом совместимости платформы.
+- VOID AI и подключение AI-провайдеров.
+- Отдельная концепция интерфейса для Android TV.
+
+Список реализованных функций и ограничений может меняться. Подробности смотри в [отчёте о возможностях Android](VOID_ANDROID_FEATURES.md), [аудите проекта](VOID_MULTIPLATFORM_AUDIT.md) и [журнале изменений](CHANGELOG.md).
+
+## ✦ Интерфейсы
+
+Ниже — скриншоты мобильных профилей из проекта.
+
+<div align="center">
+  <img src="android-profile-screenshots/profile-picker.png" alt="VOID Browser — выбор профиля" width="31%">
+  <img src="android-profile-screenshots/profile-safari.png" alt="Safari-inspired profile" width="31%">
+  <img src="android-profile-screenshots/profile-chrome.png" alt="Chrome-inspired profile" width="31%">
+</div>
+<div align="center">
+  <img src="android-profile-screenshots/profile-firefox.png" alt="Firefox-inspired profile" width="31%">
+  <img src="android-profile-screenshots/profile-arc.png" alt="Arc-inspired profile" width="31%">
+  <img src="android-profile-screenshots/profile-void.png" alt="VOID Original profile" width="31%">
+</div>
+
+## ↓ Скачать VOID Browser
+
+Все готовые публичные сборки будут размещаться на GitHub в разделе **Releases**.
+
+<div align="center">
+
+### [ОТКРЫТЬ РАЗДЕЛ ЗАГРУЗОК →](https://github.com/anemens3-oss/VOID-Browser/releases)
+
+</div>
+
+**Пока в Releases нет опубликованных установочных файлов.** Когда появится первый релиз, выбирай файл для своего устройства по инструкции ниже.
+
+### 🖥️ Windows — компьютер и ноутбук
+
+Для Windows планируются два варианта:
+
+- **Installer (.exe)** — обычная установка VOID Browser в Windows.
+- **Portable (.exe)** — запуск без стандартной установки.
+
+**Как установить:**
+
+1. Открой [страницу Releases](https://github.com/anemens3-oss/VOID-Browser/releases).
+2. Найди последнюю стабильную или предварительную версию.
+3. В разделе Assets скачай `VOID-Browser-Setup.exe`.
+4. Запусти установщик и следуй инструкциям.
+5. После установки открой VOID Browser через меню «Пуск».
+
+Если хочешь вариант без установки, скачай `VOID-Browser-Portable.exe` и запусти его.
+
+*Эти имена соответствуют настройкам сборки проекта. Ссылки на сами файлы появятся после публикации Windows-релиза.*
+
+### 📱 Android — смартфон и планшет
+
+Для Android будет отдельный APK-файл.
+
+**Как установить APK:**
+
+1. Открой [страницу Releases](https://github.com/anemens3-oss/VOID-Browser/releases) на телефоне.
+2. Скачай файл мобильной версии VOID Browser с пометкой **Android / Mobile APK**.
+3. Открой скачанный APK.
+4. Если Android попросит разрешение, разреши установку приложений из этого источника.
+5. Нажми «Установить» и дождись завершения.
+6. Запусти VOID Browser.
+
+**Важно:** скачивай APK только из официального репозитория VOID Browser. Android может показать предупреждение для приложения, установленного не через Google Play.
+
+### 📺 Android TV — телевизор и TV-приставка
+
+Для телевизоров предусмотрена отдельная сборка с интерфейсом для большого экрана и управления пультом.
+
+**Как установить:**
+
+1. Открой [страницу Releases](https://github.com/anemens3-oss/VOID-Browser) на компьютере.
+2. После публикации TV-релиза скачай файл с пометкой **Android TV APK**.
+3. Перенеси APK на телевизор через USB-накопитель или доступный способ передачи файлов.
+4. Открой APK на телевизоре и подтверди установку.
+
+Также APK можно установить с компьютера через ADB, если на телевизоре включена отладка по сети или USB:
+
+```bash
+adb install VOID-Browser-TV.apk
+```
+
+Для установки через ADB компьютер должен видеть телевизор как подключённое Android-устройство.
+
+*Мобильный APK и TV APK — разные варианты сборки. Для Android TV используй именно TV-версию.*
+
+### 🍎 iPhone и iPad — в будущем
+
+iOS-версия находится на этапе подготовки исходного кода. Для её сборки, подписи и распространения потребуются macOS и Xcode. Готового IPA и публикации в App Store пока нет.
+
+Следи за обновлениями проекта — информация появится здесь после подготовки версии.
+
+## ✦ Установка из исходного кода
+
+Если хочешь самостоятельно собрать приложение, используй инструкции ниже. Это способ для разработчиков, а не обычная установка.
+
+### Windows
+
+Требуется Node.js 22.12 или новее и npm.
+
+```powershell
+git clone https://github.com/anemens3-oss/VOID-Browser.git
+cd VOID-Browser
+npm ci
+npm start
+```
+
+Чтобы собрать установщик и Portable-версию:
+
+```powershell
+npm run dist
+```
+
+Результаты сборки создаются в каталоге `.tools/dist`.
+
+### Android Mobile
+
+Требуется JDK 17, Android SDK и Android Build Tools, настроенные для Gradle.
+
+```powershell
+git clone https://github.com/anemens3-oss/VOID-Browser.git
+cd VOID-Browser/android
+.\gradlew.bat assembleMobileDebug
+```
+
+### Android TV
+
+Для отдельной TV-сборки:
+
+```powershell
+.\gradlew.bat assembleTvDebug
+```
+
+APK-файлы Gradle помещает в подкаталоги:
+
+```
+android/app/build/outputs/apk/
+```
+
+Debug-сборки предназначены для тестирования. Для публичного релиза необходима корректная release-подпись.
+
+## ✦ Документация
+
+| Документ | Описание |
+|---|---|
+| [CHANGELOG.md](CHANGELOG.md) | История изменений |
+| [VOID_ANDROID_FEATURES.md](VOID_ANDROID_FEATURES.md) | Возможности Android-версии |
+| [VOID_ANDROID_ARCHITECTURE.md](VOID_ANDROID_ARCHITECTURE.md) | Архитектура Android |
+| [VOID_ANDROID_TEST_REPORT.md](VOID_ANDROID_TEST_REPORT.md) | Результаты тестирования Android |
+| [VOID_MULTIPLATFORM_AUDIT.md](VOID_MULTIPLATFORM_AUDIT.md) | Аудит Windows, Android, TV и iOS |
+| [EXTENSIONS_COMPATIBILITY.md](EXTENSIONS_COMPATIBILITY.md) | Совместимость расширений |
+| [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) | Сторонние компоненты и лицензии |
+
+## ✦ Официальный сайт
+
+**Сайт VOID Browser находится в планах.**
+
+Позже здесь появится ссылка на официальный сайт с:
+- описанием браузера и его возможностей;
+- скриншотами и видео;
+- страницей загрузок для всех платформ;
+- инструкциями и документацией;
+- новостями и журналом обновлений.
+
+До запуска сайта используй этот GitHub-репозиторий как основной источник информации и загрузок.
+
+## ✦ Обратная связь
+
+Нашёл ошибку или хочешь предложить улучшение?
+
+- [Сообщить об ошибке](https://github.com/anemens3-oss/VOID-Browser/issues)
+- [Предложить идею](https://github.com/anemens3-oss/VOID-Browser/issues)
+- [Посмотреть исходный код](https://github.com/anemens3-oss/VOID-Browser)
+
+---
+
+<div align="center">
+
+**VOID Browser**  
+*Your web. Your space.*
+
+© VOID Browser — проект находится в активной разработке.
+
+</div>
