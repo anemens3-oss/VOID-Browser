@@ -155,7 +155,7 @@ async function launchApp(tmpDir) {
     await ui.evaluate(() => window.void.command("panel", "keys"));
     await ui.waitForTimeout(300);
     const cats = await ui.evaluate(() => [...document.querySelectorAll(".hkCatTitle")].map((el) => el.textContent.trim()));
-    assert.equal(cats.length, 11, `expected 11 hotkey categories, got ${cats.length}: ${cats.join(", ")}`);
+    assert.equal(cats.length, 12, `expected 11 built-in + 1 custom hotkey categories, got ${cats.length}: ${cats.join(", ")}`);
 
     // Rebind "history" -> Ctrl+Alt+KeyY
     await ui.locator('input[data-bind="history"]').click();

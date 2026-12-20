@@ -9,6 +9,29 @@
 
 ---
 
+## -2. Tabs Alignment, Alt+Click Save As & Custom/Alt Hotkeys Verification (2026-12-20)
+
+### Suite G: `tools/verify-tabs-alt-hotkeys.js` (10/10 PASS, 0 page errors)
+- **Per-browser tab shapes & folder positioning (`src/design-profiles/chrome-layout.css`)**:
+  - Verified across 7 desktop modes (`chrome`, `firefox`, `edge`, `brave`, `opera`, `opera-gx`, `vivaldi`): `+` sits immediately after the last tab (`plusGap: 10–13 px`), `.classicSpace` folder follows right after `+` (`spaceGapFromPlus: 2–12 px`, `608–727 px` from right edge), vertical center aligned within `0–1 px` (`labelMidY ≈ plusMidY ≈ spaceMidY`).
+  - Chrome active tab concave bottom radial ears render unclipped without triggering scroll chevrons (`padding-inline: 11px`); Safari full-width tab rule preserved (`body:not(.profile-safari)`).
+  - Visually inspected all 7 screenshots (`visual-comparisons/tabs-{chrome,firefox,edge,brave,opera,opera-gx,vivaldi}.png`) and `visual-comparisons/hotkeys-upgraded.png`.
+- **Alt + Left Click → Native Windows Save As (`src/media-page.js`, `src/main.js`)**:
+  - Direct `<img>` wrapped in `<a href="/navigated">` did NOT navigate; fetched original PNG bytes, proposed `sample.png` with deduplicated image filters, saved byte-exact file (`saved1Ok: true`).
+  - Image hidden behind overlay `<div>` (YouTube thumbnail scenario) resolved via `elementsFromPoint()`; saved byte-exact file (`saved2Ok: true`).
+  - Protected `blob:` image displayed clear Russian warning dialog instead of failing silently.
+- **Alternative & Custom Hotkey Actions (`src/profile.js`, `src/preload.js`, `src/main.js`, `src/ui.js`)**:
+  - Added `tab1`–`tab9`, `hardReload`, `openDownloadsFolder`, `cancelActiveDownload`, `saveActiveImage`, `aiVoice`, `modeClassic`, `modeZen`, alternative bindings (`altKeys`), and safe allowlisted `customHotkeys` (`openUrl`, `newTab`, `switchTabIndex`, `voidCommand` — no shell/arbitrary code execution).
+  - Fixed global `document.onsubmit` bug that hijacked `<dialog>` form submits (`Open Local Demo` closed the Settings panel) by guarding `e.target.closest?.("dialog")` and calling `ev.stopPropagation()`.
+  - Conflict detection spans primary, alternative & custom shortcuts (`modalConflictWarn` verified on `Ctrl+T`); Windows-reserved warnings shown (`Win+L`, `Win+D`, `Alt+Tab`, `Alt+F4`, `Ctrl+Alt+Del`).
+  - Custom shortcut `Ctrl+Alt+KeyS` executed live (`panelAfterCustom: "studio"`); `altKeys.tab2` and 2 custom actions persisted across restart.
+
+### Regressions Re-verified After Edits
+- `tools/verify-branding-hotkeys-ui.js`: **ALL PASSED** (0 console/page errors; updated expected `.hkCatTitle` count `11 → 12` for new `Пользовательские действия` header).
+- `tools/verify-user-5bugs.js`: **PASS** (`zen1.bf: "none"`, `safariCheck`, `ffCheck`, `storeBarCheck`, `gxCheck`, `errs: []`).
+
+---
+
 ## -1. Branding, Layout & 11-Category Hotkeys Verification (2026-12-20)
 
 ### Suite E: `tools/verify-branding-hotkeys-ui.js` (PASS on Source & Packaged `VOID Browser.exe`)

@@ -1,13 +1,52 @@
 # VOID Browser 11-in-1 — Performance Report (`VOID_PERFORMANCE.md`)
 
-**Date:** 2026-12-19  
+**Date:** 2026-12-20 (updated with 10+10 YouTube benchmark & ablation)  
 **Machine:** Windows 11 x64 (`d:\браузер`)  
-**Benchmark Script:** [`tools/bench-compare.js`](file:///d:/браузер/tools/bench-compare.js)  
-**Raw JSON Data:** `visual-comparisons/bench-baseline.json`, `visual-comparisons/bench-postfix.json`
+**Benchmark Scripts:** [`tools/bench-youtube.js`](file:///d:/браузер/tools/bench-youtube.js), [`tools/bench-void-yt-runner.js`](file:///d:/браузер/tools/bench-void-yt-runner.js), [`tools/bench-compare.js`](file:///d:/браузер/tools/bench-compare.js)  
+**Raw JSON Data:** `visual-comparisons/yt-bench-baseline.json`, `visual-comparisons/yt-bench-final.json`, `visual-comparisons/bench-baseline.json`, `visual-comparisons/bench-postfix.json`
 
 ---
 
-## 1. Real Optimizations Implemented
+## 0. 2026-12-20 YouTube Deep-Dive Audit & 10+10 Benchmark (Chrome vs VOID)
+
+### Real Bottlenecks Found via Ablation (6 isolated Electron runs)
+- Unconditional `onBeforeSendHeaders` & `onHeadersReceived` forced every YouTube subresource through main-process IPC even when `doNotTrack` was off & cookies were enabled (`~77 ms` saved via conditional `s._applyHeaderHooks()`).
+- Repeating Ghostery `@ghostery/adblocker-electron` matching across 253,887 rules without caching subresource verdicts (`~268 ms` overhead on YouTube's requests) → added bounded `verdictCache` (1,500 entries, invalidated on `configure`, `toggleSite`, `addCustomRule`, `removeCustomRule`, `updateLists`) in [`src/adblock.js`](file:///d:/браузер/src/adblock.js) + cached regex `extractHost()`.
+- Missing Chromium rendering/download flags → added `CanvasOopRasterization,ParallelDownloading` and `enable-tcp-fast-open` (removed deprecated `UseSkiaRenderer`) (`~228 ms` saved in ablation).
+- Stripped `Electron/` and `void-browser/` tokens from session User-Agent so YouTube serves standard desktop Chromium bundles.
+- No security protections (`sandbox`, `contextIsolation`, `webSecurity`, `site-per-process`, AdBlock) were disabled.
+- **Note on signed-out YouTube homepage:** fresh unauthenticated sessions receive YouTube's signed-out empty feed shell (`cards=0`), so the benchmark waits cleanly for `ytd-masthead` / `ytd-app` + `loadEventEnd > 0` (matching Chrome's `waitUntil: "domcontentloaded"`).
+
+### Summary: 10 Cold + 10 Warm Runs (`https://www.youtube.com/`)
+
+| Mode | Browser | TTFB (med) | FCP (med) | DCL (med) | UI Ready (med) | Load (med) | Wall med (mean) | Res avg | RAM avg* |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **Cold** | **Google Chrome** | 162 ms | 614 ms | **611 ms** | **613 ms** | 2,275 ms | 2,784 ms (3,083 ms) | 41 | 209 MB (`JSHeap`) |
+| **Cold** | VOID Baseline (`opt=0`) | 158 ms | 484 ms | 891 ms | 1,882 ms | 1,879 ms | 1,974 ms (2,208 ms) | 38 | 886 MB (`WorkingSet`) |
+| **Cold** | **VOID Final (`opt=1`)** | **160 ms** | **492 ms** | 1,004 ms | 1,958 ms | **1,951 ms** | **1,968 ms (2,581 ms)** | 51 | 1,011 MB (`WorkingSet`) |
+| **Warm** | **Google Chrome** | **158 ms** | **330 ms** | 540 ms | **550 ms** | **615 ms** | **678 ms** (1,434 ms) | 21 | 180 MB (`JSHeap`) |
+| **Warm** | VOID Baseline (`opt=0`) | 167 ms | 342 ms | 537 ms | 935 ms | 897 ms | 962 ms (1,086 ms) | 20 | 903 MB (`WorkingSet`) |
+| **Warm** | **VOID Final (`opt=1`)** | 162 ms | 388 ms | **386 ms** | 1,125 ms | 1,123 ms | 1,142 ms (**1,158 ms**) | 17 | 864 MB (`WorkingSet`) |
+| **Both** | **Mozilla Firefox** | — | — | — | — | — | — | — | **Не установлен** |
+
+*\*RAM & CPU methodology note:* Chrome reports renderer `JSHeapUsedSize` (CDP `Performance.getMetrics`) and cumulative `TaskDuration * 100`. VOID reports full Electron multi-process OS `workingSetSize` and `percentCPUUsage` (`app.getAppMetrics()`). These are **different metrics** and are labeled honestly above.
+
+### Per-Run Results (`yt-bench-final.json`)
+
+**Chrome Cold:** `1` 1263/2016/2788/2820/4465/4507 · `2` 230/664/662/658/1774/3577 · `3` 156/396/509/509/1559/3268 · `4` 161/628/621/623/2468/2493 · `5` 158/592/588/591/2139/2156 · `6` 163/484/482/489/2223/2297 · `7` 932/1356/1351/1354/3046/3075 · `8` 161/600/600/603/2279/2293 · `9` 1240/1672/1671/1671/3290/4858 · `10` 153/368/473/477/2271/2309 ms (`TTFB/FCP/DCL/UI/Load/Wall`).  
+**Chrome Warm:** `1` 151/524/1858/1882/1954/2119 · `2` 168/468/468/467/1505/2931 · `3` 155/456/1661/1675/1751/1773 · `4` 143/308/516/527/575/603 · `5` 152/316/537/542/587/603 · `6` 179/700/912/923/969/3705 · `7` 162/340/551/561/615/645 · `8` 167/304/524/529/583/610 · `9` 159/320/542/557/615/641 · `10` 156/296/495/507/566/711 ms.  
+**VOID Final Cold:** `1` 177/544/541/2217/2212/5363 · `2` 161/356/1200/1257/1244/1284 · `3` 302/4072/4699/5933/5929/5942 · `4` 277/820/815/2888/2884/2895 · `5` 176/388/1315/1377/1360/1395 · `6` 155/568/568/2299/2295/2311 · `7` 148/364/1303/1366/1364/1429 · `8` 158/524/523/1945/1941/1958 · `9` 159/364/1192/1233/1230/1251 · `10` 153/460/460/1970/1961/1977 ms.  
+**VOID Final Warm:** `1` 170/356/1185/1238/1224/1267 · `2` 159/388/383/1123/1116/1137 · `3` 157/384/380/1126/1124/1144 · `4` 172/400/397/1125/1124/1134 · `5` 182/412/406/1139/1137/1156 · `6` 160/388/385/1123/1117/1136 · `7` 152/376/376/1113/1108/1127 · `8` 168/396/392/1124/1122/1140 · `9` 163/392/387/1133/1127/1147 · `10` 148/380/377/1120/1119/1188 ms.
+
+### Honest Conclusion
+- **Where VOID beats Chrome:** Cold `TTFB` (`160` vs `162 ms`), Cold `FCP` (`492` vs `614 ms`), Cold `Load` (`1,951` vs `2,275 ms`), Cold `Wall` (`1,968` vs `2,784 ms`), Warm `DCL` (`386` vs `540 ms`, **-154 ms**), Warm **mean** `Wall` (`1,158` vs `1,434 ms`, **-276 ms**, zero spikes across runs 2–10).
+- **Where Chrome still beats VOID:** Cold `DCL` / `UI Ready` (`611 / 613 ms` vs `1,004 / 1,958 ms`), Warm `FCP` (`330` vs `388 ms`), Warm `UI Ready` (`550` vs `1,125 ms`), Warm `Load` (`615` vs `1,123 ms`), Warm **median** `Wall` (`678` vs `1,142 ms`).
+- **Root cause why Chrome retains an edge on Warm `Load` / `UI Ready`:** Chrome executes network filtering natively in C++ without an Electron JS `webRequest.onBeforeRequest` round-trip, ships PGO-tuned native builds with built-in HTTP/3 warmup, and doesn't inject a JS `media-page.js` preload + Ghostery 253K-rule engine.
+- **Mozilla Firefox:** Not installed on this PC — no measurements fabricated.
+
+---
+
+## 1. Real Optimizations Implemented (2026-12-19)
 
 | Bottleneck Found | Fix Applied | Location |
 |---|---|---|

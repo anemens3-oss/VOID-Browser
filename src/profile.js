@@ -8,6 +8,15 @@ const hotkeys = {
   pin: "Alt+KeyP",
   duplicate: "Ctrl+Shift+KeyD",
   tabs: "Ctrl+Shift+KeyA",
+  tab1: "Ctrl+Digit1",
+  tab2: "Ctrl+Digit2",
+  tab3: "Ctrl+Digit3",
+  tab4: "Ctrl+Digit4",
+  tab5: "Ctrl+Digit5",
+  tab6: "Ctrl+Digit6",
+  tab7: "Ctrl+Digit7",
+  tab8: "Ctrl+Digit8",
+  tab9: "Ctrl+Digit9",
   // Окна
   newWindow: "Ctrl+KeyN",
   fullscreen: "F11",
@@ -15,12 +24,16 @@ const hotkeys = {
   // Навигация
   address: "Ctrl+KeyL",
   reload: "Ctrl+KeyR",
+  hardReload: "Ctrl+Shift+KeyR",
   back: "Alt+ArrowLeft",
   forward: "Alt+ArrowRight",
   home: "Alt+Home",
   find: "Ctrl+KeyF",
-  // Загрузки
+  // Загрузки и изображения
   downloads: "Ctrl+KeyJ",
+  openDownloadsFolder: "Ctrl+Alt+KeyJ",
+  cancelActiveDownload: "",
+  saveActiveImage: "Alt+Shift+KeyS",
   // Закладки
   bookmark: "Ctrl+KeyD",
   bookmarks: "Ctrl+Shift+KeyO",
@@ -30,7 +43,10 @@ const hotkeys = {
   screenshot: "Ctrl+Shift+KeyS",
   // VOID AI
   ai: "Ctrl+Shift+KeyI",
+  aiVoice: "Ctrl+Shift+KeyV",
   // Режимы Classic и Zen
+  modeClassic: "",
+  modeZen: "",
   toggleMode: "Ctrl+Shift+KeyZ",
   spacePrev: "Ctrl+Alt+ArrowLeft",
   spaceNext: "Ctrl+Alt+ArrowRight",
@@ -311,6 +327,37 @@ function clean(p = {}) {
       else if (typeof p.keys[k] === "string" && KEY_RE.test(p.keys[k])) merged[k] = p.keys[k];
     }
     obj.keys = merged;
+  }
+  obj.altKeys = {};
+  if (p.altKeys && typeof p.altKeys === "object") {
+    for (const k of Object.keys(hotkeys)) {
+      if (typeof p.altKeys[k] === "string" && KEY_RE.test(p.altKeys[k])) obj.altKeys[k] = p.altKeys[k];
+    }
+  }
+  const ALLOWED_VOID_CMDS = ["adblock", "media", "downloads", "history", "bookmarks", "ai", "settings", "studio", "privacy", "snapshot", "split", "tabs", "commands", "private"];
+  obj.customHotkeys = [];
+  if (Array.isArray(p.customHotkeys)) {
+    for (const item of p.customHotkeys.slice(0, 40)) {
+      if (!item || typeof item !== "object") continue;
+      const actionType = ["openUrl", "newTab", "switchTabIndex", "voidCommand"].includes(item.actionType) ? item.actionType : "";
+      if (!actionType) continue;
+      let target = "";
+      if (actionType === "openUrl") {
+        target = safe(String(item.target || "").trim());
+        if (!target) continue;
+      } else if (actionType === "switchTabIndex") {
+        const n = Math.max(1, Math.min(9, Number(item.target) || 1));
+        target = String(n);
+      } else if (actionType === "voidCommand") {
+        if (!ALLOWED_VOID_CMDS.includes(item.target)) continue;
+        target = item.target;
+      }
+      const shortcut = typeof item.shortcut === "string" && KEY_RE.test(item.shortcut) ? item.shortcut : "";
+      const altShortcut = typeof item.altShortcut === "string" && KEY_RE.test(item.altShortcut) ? item.altShortcut : "";
+      const id = String(item.id || "").replace(/[^a-z0-9_-]/gi, "").slice(0, 32) || ("ch_" + obj.customHotkeys.length);
+      const label = String(item.label || target || actionType).trim().slice(0, 60);
+      obj.customHotkeys.push({ id, label, actionType, target, shortcut, altShortcut });
+    }
   }
   return obj;
 }

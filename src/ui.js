@@ -395,6 +395,7 @@ function openEditBookmarkModal(url) {
   dlg.querySelector("#ebmCancel").onclick = () => dlg.close();
   dlg.querySelector("form").onsubmit = async (ev) => {
     ev.preventDefault();
+    ev.stopPropagation();
     const res = await cmd("editBookmark", {
       oldUrl: bm.url,
       title: dlg.querySelector("#ebmTitle").value.trim(),
@@ -412,6 +413,172 @@ function openEditBookmarkModal(url) {
   document.body.append(dlg);
   dlg.showModal();
   dlg.querySelector("#ebmTitle")?.focus();
+}
+const WIN_RESERVED_KEYS = {
+  "Win+KeyL": "блокировка экрана Windows",
+  "Win+KeyD": "показать рабочий стол Windows",
+  "Win+KeyE": "проводник Windows",
+  "Win+KeyR": "окно «Выполнить» Windows",
+  "Win+KeyX": "системное меню Windows",
+  "Win+Tab": "представление задач Windows",
+  "Alt+Tab": "переключение окон Windows",
+  "Alt+F4": "закрытие окна Windows",
+  "Ctrl+Alt+Delete": "экран безопасности Windows",
+};
+const CUSTOM_VOID_CMDS = [
+  ["adblock", "Открыть панель AdBlock"],
+  ["media", "Открыть медиаплеер"],
+  ["downloads", "Открыть загрузки"],
+  ["history", "Открыть историю"],
+  ["bookmarks", "Открыть закладки"],
+  ["ai", "Открыть VOID AI"],
+  ["settings", "Открыть настройки"],
+  ["studio", "Открыть VOID Studio"],
+  ["privacy", "Открыть приватность"],
+  ["snapshot", "Сделать скриншот"],
+  ["split", "Разделить экран"],
+  ["tabs", "Поиск по вкладкам"],
+  ["commands", "Командная палитра"],
+  ["private", "Новое приватное окно"],
+];
+function fmtKeyLabel(raw) {
+  return String(raw || "")
+    .replaceAll("Key", "")
+    .replaceAll("Digit", "")
+    .replace("Comma", ",")
+    .replace("Period", ".")
+    .replace("Slash", "/")
+    .replace("Minus", "-")
+    .replace("Equal", "=")
+    .replace("BracketLeft", "[")
+    .replace("BracketRight", "]");
+}
+function captureShortcutFromEvent(e) {
+  if (
+    !/^(Key[A-Z]|Digit[0-9]|Comma|Period|Slash|Minus|Equal|BracketLeft|BracketRight|Space|Tab|Home|End|Delete|Backspace|ArrowLeft|ArrowRight|ArrowUp|ArrowDown|F(?:[1-9]|1[0-2]))$/.test(e.code) ||
+    (!e.ctrlKey && !e.altKey && !e.metaKey && !/^F(?:[1-9]|1[0-2])$/.test(e.code))
+  ) return "";
+  return (e.ctrlKey ? "Ctrl+" : "") + (e.altKey ? "Alt+" : "") + (e.shiftKey ? "Shift+" : "") + (e.metaKey ? "Win+" : "") + e.code;
+}
+function buildHotkeyOwners(prefs) {
+  const owners = {};
+  const push = (k, label) => { if (k) (owners[k] ||= []).push(label); };
+  for (const [kid, kval] of Object.entries(prefs?.keys || {})) push(kval, kid);
+  for (const [kid, kval] of Object.entries(prefs?.altKeys || {})) push(kval, kid + ":alt");
+  for (const ch of (prefs?.customHotkeys || [])) {
+    if (ch.shortcut) push(ch.shortcut, "custom:" + ch.id);
+    if (ch.altShortcut) push(ch.altShortcut, "custom:" + ch.id + ":alt");
+  }
+  return owners;
+}
+function openCustomHotkeyModal(editId = "") {
+  document.querySelector("dialog.customHkDlg")?.remove();
+  const list = Array.isArray(p?.customHotkeys) ? p.customHotkeys : [];
+  const ex = editId ? list.find((x) => x.id === editId) : null;
+  const dlg = document.createElement("dialog");
+  dlg.className = "aiDlg narrow customHkDlg";
+  const curType = ex?.actionType || "openUrl";
+  dlg.innerHTML =
+    '<div class="aiDlgHead"><h3>' + (ex ? "Изменить пользовательское действие" : "Добавить собственное действие") + '</h3>' +
+    '<button type="button" class="btn sm" id="chkClose" aria-label="Закрыть">✕</button></div>' +
+    '<form method="dialog" class="aiDlgBody">' +
+    '<p class="muted" style="margin-top:0;font-size:11.5px">Поддерживаются только безопасные действия браузера (URL, новая вкладка, номер вкладки, команды VOID). Произвольные команды ОС и скрипты запрещены.</p>' +
+    '<div class="aiFormGrid">' +
+    '<label class="aiSpan2">Название действия<input id="chkLabel" type="text" maxlength="60" placeholder="Например: Открыть YouTube" value="' + esc(ex?.label || "") + '" required></label>' +
+    '<label class="aiSpan2">Тип действия<select id="chkType">' +
+    '<option value="openUrl"' + (curType === "openUrl" ? " selected" : "") + '>Открыть сайт (URL)</option>' +
+    '<option value="newTab"' + (curType === "newTab" ? " selected" : "") + '>Открыть новую вкладку</option>' +
+    '<option value="switchTabIndex"' + (curType === "switchTabIndex" ? " selected" : "") + '>Переключить на вкладку (1–9)</option>' +
+    '<option value="voidCommand"' + (curType === "voidCommand" ? " selected" : "") + '>Команда VOID</option>' +
+    '</select></label>' +
+    '<label class="aiSpan2" id="chkUrlWrap">Адрес (https://… или http://localhost…)<input id="chkUrl" type="text" placeholder="https://www.youtube.com" value="' + esc(curType === "openUrl" ? (ex?.target || "") : "") + '"></label>' +
+    '<label class="aiSpan2" id="chkIdxWrap">Номер вкладки (1–9)<input id="chkIdx" type="number" min="1" max="9" value="' + esc(curType === "switchTabIndex" ? (ex?.target || "1") : "1") + '"></label>' +
+    '<label class="aiSpan2" id="chkCmdWrap">Команда VOID<select id="chkCmd">' + CUSTOM_VOID_CMDS.map(([id, lbl]) => '<option value="' + esc(id) + '"' + (curType === "voidCommand" && ex?.target === id ? " selected" : "") + '>' + esc(lbl) + '</option>').join("") + '</select></label>' +
+    '<label>Основное сочетание<div class="hkCtrl"><input id="chkKey1" readonly data-bind-custom="primary" data-raw="' + esc(ex?.shortcut || "") + '" placeholder="Нажмите клавиши" value="' + esc(fmtKeyLabel(ex?.shortcut || "")) + '"><button type="button" class="btn sm" id="chkKey1Clear" title="Очистить">×</button></div></label>' +
+    '<label>Альтернативное сочетание<div class="hkCtrl"><input id="chkKey2" readonly data-bind-custom="alt" data-raw="' + esc(ex?.altShortcut || "") + '" placeholder="Необязательно" value="' + esc(fmtKeyLabel(ex?.altShortcut || "")) + '"><button type="button" class="btn sm" id="chkKey2Clear" title="Очистить">×</button></div></label>' +
+    '</div>' +
+    '<div id="chkWarn" class="hkWarnNote" role="status"></div>' +
+    '<div id="chkErr" style="color:#ff8080;font-size:12px;margin-top:6px;min-height:14px"></div>' +
+    '<div class="dlgBtns" style="margin-top:12px">' +
+    '<button type="button" class="btn" id="chkCancel">Отмена</button>' +
+    '<button type="submit" class="primary">Сохранить</button>' +
+    '</div></form>';
+  const syncType = () => {
+    const t = dlg.querySelector("#chkType").value;
+    dlg.querySelector("#chkUrlWrap").hidden = t !== "openUrl";
+    dlg.querySelector("#chkIdxWrap").hidden = t !== "switchTabIndex";
+    dlg.querySelector("#chkCmdWrap").hidden = t !== "voidCommand";
+  };
+  const refreshWarn = () => {
+    const warn = [];
+    const k1 = dlg.querySelector("#chkKey1").dataset.raw || "";
+    const k2 = dlg.querySelector("#chkKey2").dataset.raw || "";
+    const owners = buildHotkeyOwners(p);
+    for (const [lbl, k] of [["Основное", k1], ["Альтернативное", k2]]) {
+      if (!k) continue;
+      if (WIN_RESERVED_KEYS[k]) warn.push(`${lbl} (${fmtKeyLabel(k)}) зарезервировано Windows: ${WIN_RESERVED_KEYS[k]}.`);
+      const others = (owners[k] || []).filter((o) => !ex || !o.startsWith("custom:" + ex.id));
+      if (others.length) warn.push(`${lbl} (${fmtKeyLabel(k)}) пересекается с существующей командой (${others.length}).`);
+    }
+    if (k1 && k2 && k1 === k2) warn.push("Основное и альтернативное сочетания совпадают.");
+    dlg.querySelector("#chkWarn").textContent = warn.join(" ");
+  };
+  dlg.querySelector("#chkType").onchange = syncType;
+  dlg.querySelector("#chkKey1Clear").onclick = () => { const el = dlg.querySelector("#chkKey1"); el.dataset.raw = ""; el.value = ""; refreshWarn(); };
+  dlg.querySelector("#chkKey2Clear").onclick = () => { const el = dlg.querySelector("#chkKey2"); el.dataset.raw = ""; el.value = ""; refreshWarn(); };
+  dlg.querySelector("#chkClose").onclick = () => dlg.close();
+  dlg.querySelector("#chkCancel").onclick = () => dlg.close();
+  dlg._refreshWarn = refreshWarn;
+  dlg.querySelector("form").onsubmit = async (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const errEl = dlg.querySelector("#chkErr");
+    errEl.textContent = "";
+    const label = dlg.querySelector("#chkLabel").value.trim().slice(0, 60);
+    const actionType = dlg.querySelector("#chkType").value;
+    let target = "";
+    if (actionType === "openUrl") {
+      const rawUrl = dlg.querySelector("#chkUrl").value.trim();
+      const full = /^https?:\/\//i.test(rawUrl) ? rawUrl : (rawUrl ? "https://" + rawUrl : "");
+      try {
+        const u = new URL(full);
+        if (!["http:", "https:"].includes(u.protocol) || u.username || u.password) throw new Error();
+        target = u.href;
+      } catch {
+        errEl.textContent = "Введите корректный http:// или https:// адрес.";
+        return;
+      }
+    } else if (actionType === "switchTabIndex") {
+      const n = Math.max(1, Math.min(9, Number(dlg.querySelector("#chkIdx").value) || 1));
+      target = String(n);
+    } else if (actionType === "voidCommand") {
+      target = dlg.querySelector("#chkCmd").value;
+    }
+    const shortcut = dlg.querySelector("#chkKey1").dataset.raw || "";
+    const altShortcut = dlg.querySelector("#chkKey2").dataset.raw || "";
+    if (!shortcut && !altShortcut) {
+      errEl.textContent = "Назначьте хотя бы одно сочетание клавиш.";
+      return;
+    }
+    const nextItem = {
+      id: ex?.id || ("ch_" + Date.now().toString(36)),
+      label: label || target || actionType,
+      actionType,
+      target,
+      shortcut,
+      altShortcut,
+    };
+    const nextList = ex ? list.map((x) => x.id === ex.id ? nextItem : x) : [...list, nextItem];
+    await cmd("prefs", { customHotkeys: nextList });
+    dlg.close();
+    render(await cmd("state"), true);
+  };
+  dlg.onclose = () => dlg.remove();
+  document.body.append(dlg);
+  syncType();
+  refreshWarn();
+  dlg.showModal();
+  dlg.querySelector("#chkLabel")?.focus();
 }
 function renderStatusBar(design) {
   const bar = $("statusBar");
@@ -1253,6 +1420,15 @@ function panels() {
           ["pin", "Закрепить / открепить вкладку"],
           ["duplicate", "Дублировать вкладку"],
           ["tabs", "Поиск по вкладкам"],
+          ["tab1", "Вкладка 1"],
+          ["tab2", "Вкладка 2"],
+          ["tab3", "Вкладка 3"],
+          ["tab4", "Вкладка 4"],
+          ["tab5", "Вкладка 5"],
+          ["tab6", "Вкладка 6"],
+          ["tab7", "Вкладка 7"],
+          ["tab8", "Вкладка 8"],
+          ["tab9", "Вкладка 9"],
         ]],
         ["Окна", [
           ["newWindow", "Новое окно"],
@@ -1262,13 +1438,17 @@ function panels() {
         ["Навигация", [
           ["address", "Адресная строка"],
           ["reload", "Обновить страницу"],
+          ["hardReload", "Обновить без кэша"],
           ["back", "Назад"],
           ["forward", "Вперёд"],
           ["home", "Стартовая страница"],
           ["find", "Поиск на странице"],
         ]],
-        ["Загрузки", [
+        ["Загрузки и изображения", [
           ["downloads", "Менеджер загрузок"],
+          ["openDownloadsFolder", "Открыть папку загрузок"],
+          ["cancelActiveDownload", "Отменить активную загрузку"],
+          ["saveActiveImage", "Сохранить изображение под курсором…"],
         ]],
         ["Закладки", [
           ["bookmark", "Добавить / убрать закладку"],
@@ -1282,9 +1462,12 @@ function panels() {
         ]],
         ["VOID AI", [
           ["ai", "Открыть VOID AI"],
+          ["aiVoice", "Голосовой ввод VOID AI"],
         ]],
         ["Режимы Classic и Zen", [
           ["toggleMode", "Переключить Classic ↔ Zen"],
+          ["modeClassic", "Включить режим Classic"],
+          ["modeZen", "Включить режим Zen"],
           ["spacePrev", "Предыдущее пространство"],
           ["spaceNext", "Следующее пространство"],
           ["studio", "VOID Studio (темы и логотип)"],
@@ -1300,50 +1483,82 @@ function panels() {
         ]],
       ];
       const flatLabels = Object.fromEntries(keyGroups.flatMap(([, rows]) => rows));
-      const fmtKey = (raw) => String(raw || "")
-        .replaceAll("Key", "")
-        .replaceAll("Digit", "")
-        .replace("Comma", ",")
-        .replace("Period", ".")
-        .replace("Slash", "/")
-        .replace("Minus", "-")
-        .replace("Equal", "=")
-        .replace("BracketLeft", "[")
-        .replace("BracketRight", "]");
-      const owners = {};
-      for (const [kid, kval] of Object.entries(p.keys || {})) {
-        if (!kval) continue;
-        (owners[kval] ||= []).push(kid);
-      }
+      const customList = Array.isArray(p.customHotkeys) ? p.customHotkeys : [];
+      const customLabelMap = Object.fromEntries(customList.map((c) => ["custom:" + c.id, c.label]));
+      const ownerLabel = (tag) => {
+        const base = tag.replace(/:alt$/, "");
+        const suffix = tag.endsWith(":alt") ? " (альт.)" : "";
+        return (flatLabels[base] || customLabelMap[base] || base) + suffix;
+      };
+      const owners = buildHotkeyOwners(p);
       const conflictTotal = Object.values(owners).filter((a) => a.length > 1).length;
       const hkQ = String(window._hkQuery || "").trim().toLowerCase();
+      const cmdTypeLabel = (c) => {
+        if (c.actionType === "openUrl") return "URL · " + c.target;
+        if (c.actionType === "newTab") return "Новая вкладка";
+        if (c.actionType === "switchTabIndex") return "Вкладка #" + c.target;
+        const found = CUSTOM_VOID_CMDS.find(([id]) => id === c.target);
+        return "VOID · " + (found ? found[1] : c.target);
+      };
+      const customVis = customList.filter((c) => !hkQ || `${c.label} ${c.target} ${fmtKeyLabel(c.shortcut)} ${fmtKeyLabel(c.altShortcut)}`.toLowerCase().includes(hkQ));
       body =
         field("smooth", "Плавное колесо") +
         field("scrollMs", "Длительность, мс", [50, 450]) +
         field("scrollPower", "Интенсивность, %", [40, 180]) +
         field("gestures", "ПКМ влево/вправо на панелях — назад/вперёд") +
-        '<h3>Настраиваемые сочетания клавиш (11 категорий)</h3>' +
-        '<p class="muted">Нажмите на поле и введите сочетание (Ctrl, Alt, Shift, Win, буквы, цифры, стрелки, Home/End/Delete, Space, F1–F12). Пустое значение отключает комбинацию.</p>' +
-        '<div class="hkFilterBar"><input id="hkSearch" type="search" placeholder="Поиск команды…" value="' + esc(window._hkQuery || "") + '">' +
+        '<h3>Настраиваемые сочетания клавиш (11 категорий + альтернативы + свои действия)</h3>' +
+        '<p class="muted">Для каждой команды можно задать основное и альтернативное сочетание (Ctrl, Alt, Shift, Win, стрелки, Home/End/Delete, Space, F1–F12). Системные комбинации Windows (<code>Win+L</code>, <code>Win+D</code>, <code>Alt+Tab</code>, <code>Alt+F4</code>, <code>Ctrl+Alt+Del</code>) перехватываются самой ОС.</p>' +
+        '<div class="hkFilterBar"><input id="hkSearch" type="search" placeholder="Поиск команды или сочетания…" value="' + esc(window._hkQuery || "") + '">' +
+        '<button type="button" class="primary sm" data-act="addCustomHotkey">+ Добавить собственное действие</button>' +
         '<button type="button" class="btn sm" data-act="resetKeys">По умолчанию</button>' +
         '<button type="button" class="btn sm" data-act="applyBossKey">Проверить Boss Key</button></div>' +
-        (conflictTotal ? '<div class="conflictBanner" role="status">⚠ Обнаружены конфликты сочетаний: ' + conflictTotal + '. Измените или очистите дубликаты.</div>' : '') +
+        (conflictTotal ? '<div class="conflictBanner" role="status">⚠ Обнаружены конфликты сочетаний (основные / альтернативные / свои): ' + conflictTotal + '. Измените или очистите дубликаты.</div>' : '') +
         '<div id="keyError" role="status" style="color:#fde68a;font-size:12px;margin-bottom:6px"></div>' +
+        '<div class="hkCatTitle">Пользовательские действия (' + customList.length + ')</div>' +
+        (customVis.length
+          ? customVis.map((c) => {
+              const dup1 = c.shortcut ? (owners[c.shortcut] || []).filter((x) => x !== "custom:" + c.id) : [];
+              const dup2 = c.altShortcut ? (owners[c.altShortcut] || []).filter((x) => x !== "custom:" + c.id + ":alt") : [];
+              const dup = [...dup1, ...dup2];
+              const resv = [c.shortcut, c.altShortcut].filter((x) => x && WIN_RESERVED_KEYS[x]);
+              return '<div class="hkRow hkCustomRow' + (dup.length ? " conflict" : "") + '">' +
+                '<div class="hkMeta"><strong>' + esc(c.label) + '</strong>' +
+                '<span class="muted" style="font-size:11px">' + esc(cmdTypeLabel(c)) + '</span>' +
+                (dup.length ? '<small>Конфликт с: ' + esc(dup.map(ownerLabel).join(", ")) + '</small>' : '') +
+                (resv.length ? '<small class="hkWarnInline">Windows: ' + esc(resv.map((x) => `${fmtKeyLabel(x)} — ${WIN_RESERVED_KEYS[x]}`).join("; ")) + '</small>' : '') +
+                '</div>' +
+                '<div class="hkCtrl">' +
+                '<span class="hkChip">' + esc(fmtKeyLabel(c.shortcut) || "—") + '</span>' +
+                (c.altShortcut ? '<span class="hkChip alt">' + esc(fmtKeyLabel(c.altShortcut)) + '</span>' : '') +
+                '<button type="button" class="btn sm" data-act="editCustomHotkey" data-val="' + esc(c.id) + '" title="Изменить">✎</button>' +
+                '<button type="button" class="btn sm" data-act="delCustomHotkey" data-val="' + esc(c.id) + '" title="Удалить">×</button>' +
+                '</div></div>';
+            }).join("")
+          : '<p class="muted" style="font-size:12px;margin:0 0 8px">Пока нет собственных действий. Нажмите «+ Добавить собственное действие», чтобы привязать сайт, вкладку или команду VOID.</p>') +
         keyGroups.map(([cat, rows]) => {
-          const vis = rows.filter(([id, lbl]) => !hkQ || `${cat} ${lbl} ${id} ${fmtKey(p.keys[id])}`.toLowerCase().includes(hkQ));
+          const vis = rows.filter(([id, lbl]) => !hkQ || `${cat} ${lbl} ${id} ${fmtKeyLabel(p.keys[id])} ${fmtKeyLabel(p.altKeys?.[id])}`.toLowerCase().includes(hkQ));
           if (!vis.length) return "";
           return '<div class="hkCatTitle">' + esc(cat) + '</div>' + vis.map(([id, label]) => {
             const curVal = p.keys[id] || "";
-            const dupWith = curVal ? (owners[curVal] || []).filter((x) => x !== id) : [];
-            const conflictNote = dupWith.length
-              ? '<small>Конфликт с: ' + esc(dupWith.map((x) => flatLabels[x] || x).join(", ")) + '</small>'
+            const altVal = p.altKeys?.[id] || "";
+            const dup1 = curVal ? (owners[curVal] || []).filter((x) => x !== id) : [];
+            const dup2 = altVal ? (owners[altVal] || []).filter((x) => x !== id + ":alt") : [];
+            const dup = [...dup1, ...dup2];
+            const resv = [curVal, altVal].filter((x) => x && WIN_RESERVED_KEYS[x]);
+            const conflictNote = dup.length
+              ? '<small>Конфликт с: ' + esc(dup.map(ownerLabel).join(", ")) + '</small>'
               : "";
-            return '<div class="hkRow' + (dupWith.length ? " conflict" : "") + '">' +
-              '<div class="hkMeta"><strong>' + esc(label) + '</strong>' + conflictNote + '</div>' +
-              '<div class="hkCtrl">' +
-              '<input readonly data-bind="' + esc(id) + '" placeholder="Не назначено" value="' + esc(fmtKey(curVal)) + '">' +
-              '<button type="button" class="btn sm" data-act="hkClear" data-val="' + esc(id) + '" title="Удалить сочетание">×</button>' +
-              '<button type="button" class="btn sm" data-act="hkResetOne" data-val="' + esc(id) + '" title="Вернуть стандартное">↺</button>' +
+            const resvNote = resv.length
+              ? '<small class="hkWarnInline">Windows: ' + esc(resv.map((x) => `${fmtKeyLabel(x)} — ${WIN_RESERVED_KEYS[x]}`).join("; ")) + '</small>'
+              : "";
+            return '<div class="hkRow' + (dup.length ? " conflict" : "") + '">' +
+              '<div class="hkMeta"><strong>' + esc(label) + '</strong>' + conflictNote + resvNote + '</div>' +
+              '<div class="hkCtrl hkDual">' +
+              '<input readonly data-bind="' + esc(id) + '" placeholder="Основное" value="' + esc(fmtKeyLabel(curVal)) + '">' +
+              '<button type="button" class="btn sm hkMini" data-act="hkClear" data-val="' + esc(id) + '" title="Очистить основное">×</button>' +
+              '<input readonly data-bind-alt="' + esc(id) + '" placeholder="Альт." value="' + esc(fmtKeyLabel(altVal)) + '">' +
+              '<button type="button" class="btn sm hkMini" data-act="hkAltClear" data-val="' + esc(id) + '" title="Очистить альтернативное">×</button>' +
+              '<button type="button" class="btn sm hkMini" data-act="hkResetOne" data-val="' + esc(id) + '" title="Вернуть стандартное">↺</button>' +
               '</div></div>';
           }).join("");
         }).join("");
@@ -1887,10 +2102,27 @@ document.onclick = async (e) => {
     render(await cmd("state"), true);
     return;
   }
+  if (a === "hkAltClear") {
+    const nextAlt = { ...(p.altKeys || {}) };
+    delete nextAlt[v];
+    await cmd("prefs", { altKeys: nextAlt });
+    render(await cmd("state"), true);
+    return;
+  }
   if (a === "hkResetOne") {
     const nextKeys = { ...p.keys };
     delete nextKeys[v];
-    await cmd("prefs", { keys: nextKeys });
+    const nextAlt = { ...(p.altKeys || {}) };
+    delete nextAlt[v];
+    await cmd("prefs", { keys: nextKeys, altKeys: nextAlt });
+    render(await cmd("state"), true);
+    return;
+  }
+  if (a === "addCustomHotkey") { openCustomHotkeyModal(""); return; }
+  if (a === "editCustomHotkey") { openCustomHotkeyModal(v); return; }
+  if (a === "delCustomHotkey") {
+    const nextList = (p.customHotkeys || []).filter((x) => x.id !== v);
+    await cmd("prefs", { customHotkeys: nextList });
     render(await cmd("state"), true);
     return;
   }
@@ -2300,28 +2532,54 @@ document.onkeydown = (e) => {
       return;
     }
   }
-  const id = e.target.dataset.bind;
+  const customSlot = e.target.dataset.bindCustom;
+  if (customSlot) {
+    if (e.code === "Escape") { e.target.blur(); return; }
+    if (e.code === "Backspace" && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      e.preventDefault();
+      e.target.dataset.raw = "";
+      e.target.value = "";
+      e.target.closest("dialog")?._refreshWarn?.();
+      return;
+    }
+    const key = captureShortcutFromEvent(e);
+    if (!key) return;
+    e.preventDefault();
+    e.target.dataset.raw = key;
+    e.target.value = fmtKeyLabel(key);
+    e.target.closest("dialog")?._refreshWarn?.();
+    return;
+  }
+  const id = e.target.dataset.bind || e.target.dataset.bindAlt;
+  const isAlt = !!e.target.dataset.bindAlt;
   if (!id) return;
   if (e.code === "Escape") { e.target.blur(); return; }
   if (e.code === "Backspace" && !e.ctrlKey && !e.altKey && !e.metaKey) {
     e.preventDefault();
-    cmd("prefs", { keys: { ...p.keys, [id]: "" } });
+    if (isAlt) {
+      const nextAlt = { ...(p.altKeys || {}) };
+      delete nextAlt[id];
+      cmd("prefs", { altKeys: nextAlt });
+    } else {
+      cmd("prefs", { keys: { ...p.keys, [id]: "" } });
+    }
     return;
   }
-  if (
-    !/^(Key[A-Z]|Digit[0-9]|Comma|Period|Slash|Minus|Equal|BracketLeft|BracketRight|Space|Tab|Home|End|Delete|Backspace|ArrowLeft|ArrowRight|ArrowUp|ArrowDown|F(?:[1-9]|1[0-2]))$/.test(e.code) ||
-    (!e.ctrlKey && !e.altKey && !e.metaKey && !/^F(?:[1-9]|1[0-2])$/.test(e.code))
-  )
-    return;
+  const key = captureShortcutFromEvent(e);
+  if (!key) return;
   e.preventDefault();
-  let key = (e.ctrlKey ? "Ctrl+" : "") + (e.altKey ? "Alt+" : "") + (e.shiftKey ? "Shift+" : "") + (e.metaKey ? "Win+" : "") + e.code;
-  const dup = Object.entries(p.keys).find(([k, v]) => k !== id && v === key);
-  if (dup) {
-    $("keyError").textContent = `⚠ Сочетание ${key} уже назначено команде «${dup[0]}». Сохранено с предупреждением — очистите или измените дубликат.`;
-  } else if ($("keyError")) {
-    $("keyError").textContent = "";
+  const owners = buildHotkeyOwners(p);
+  const selfTag = isAlt ? id + ":alt" : id;
+  const dup = (owners[key] || []).filter((x) => x !== selfTag);
+  const msgs = [];
+  if (WIN_RESERVED_KEYS[key]) msgs.push(`Сочетание ${fmtKeyLabel(key)} зарезервировано Windows (${WIN_RESERVED_KEYS[key]}).`);
+  if (dup.length) msgs.push(`Сочетание ${fmtKeyLabel(key)} уже назначено (${dup.length}). Сохранено с предупреждением — очистите или измените дубликат.`);
+  if ($("keyError")) $("keyError").textContent = msgs.length ? "⚠ " + msgs.join(" ") : "";
+  if (isAlt) {
+    cmd("prefs", { altKeys: { ...(p.altKeys || {}), [id]: key } });
+  } else {
+    cmd("prefs", { keys: { ...p.keys, [id]: key } });
   }
-  cmd("prefs", { keys: { ...p.keys, [id]: key } });
 };
 document.onchange = async (e) => {
   if (e.target.id === "aiModelFilterSelect") {
@@ -2381,7 +2639,7 @@ document.onchange = async (e) => {
   else if (el.id === "spaces") cmd("space", +el.value);
 };
 document.onsubmit = (e) => {
-  if (e.target.id === "aiProvForm" || e.target.id === "aiModelForm") return;
+  if (e.target.closest?.("dialog") || e.target.id === "aiProvForm" || e.target.id === "aiModelForm") return;
   e.preventDefault();
   let i = e.target.querySelector("input");
   if (e.target.id === "aiForm") {
@@ -2589,6 +2847,9 @@ window.void.onUiAction?.((payload) => {
   if (payload.op === "extManage") { detail = payload.value || ""; render(s, true); }
   if (payload.op === "aiSelection" && typeof sendAiPrompt === "function") {
     sendAiPrompt(payload.prompt || "Объясни этот текст:", { task: payload.task || "selection", selectedText: payload.text || "" });
+  }
+  if (payload.op === "aiVoice" && typeof startAiVoiceInput === "function") {
+    startAiVoiceInput();
   }
 });
 window.void.onPlaySound?.((kind) => {

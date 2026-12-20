@@ -379,12 +379,42 @@ if (process.isMainFrame && /^https?:$/i.test(location.protocol)) {
     e.preventDefault(); el.focus();
     ipcRenderer.send("page-tool", { op: "paste" });
   }, true);
+  let wtHoverImg = "";
+  const wtFindImageAt = (target, x, y) => {
+    const direct = target?.closest?.("img");
+    if (direct?.currentSrc || direct?.src) return direct;
+    if (typeof document.elementsFromPoint === "function" && Number.isFinite(x) && Number.isFinite(y)) {
+      const stack = document.elementsFromPoint(x, y);
+      for (const el of stack) {
+        if (el.tagName === "IMG" && (el.currentSrc || el.src)) return el;
+        const inner = el.querySelector?.("img");
+        if (inner && (inner.currentSrc || inner.src)) {
+          const r = inner.getBoundingClientRect();
+          if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return inner;
+        }
+      }
+    }
+    return null;
+  };
+  document.addEventListener("pointermove", (e) => {
+    const img = wtFindImageAt(e.target, e.clientX, e.clientY);
+    if (img) wtHoverImg = img.currentSrc || img.src || "";
+  }, { passive: true, capture: true });
   document.addEventListener("click", (e) => {
-    if (!wtCfg.altClickSaveImage || !e.altKey || e.button !== 0) return;
-    const img = e.target?.closest?.("img");
-    const src = img?.currentSrc || img?.src || "";
-    if (/^https?:\/\//i.test(src)) { e.preventDefault(); e.stopPropagation(); ipcRenderer.send("page-tool", { op: "download", url: src }); }
+    if (!wtCfg.altClickSaveImage || !e.altKey || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const img = wtFindImageAt(e.target, e.clientX, e.clientY);
+    if (!img) return;
+    const src = img.currentSrc || img.src || "";
+    if (!src) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.stopImmediatePropagation();
+    ipcRenderer.send("page-tool", { op: "altSaveImage", url: src, alt: String(img.alt || "").slice(0, 120) });
   }, true);
+  ipcRenderer.on("void-request-save-image", () => {
+    const src = wtHoverImg || document.querySelector("img[src]")?.currentSrc || document.querySelector("img[src]")?.src || "";
+    ipcRenderer.send("page-tool", { op: "altSaveImage", url: src, alt: "" });
+  });
   let wtDrag = null;
   document.addEventListener("dragstart", (e) => {
     if (!wtCfg.superDrag) { wtDrag = null; return; }
