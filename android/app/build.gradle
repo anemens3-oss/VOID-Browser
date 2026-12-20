@@ -8,8 +8,22 @@ android {
     applicationId 'space.voidbrowser'
     minSdk 31
     targetSdk 34
-    versionCode 5
-    versionName '0.4.1'
+    versionCode 6
+    versionName '0.6.0'
+ }
+ flavorDimensions += 'form'
+ buildFeatures { buildConfig = true }
+ productFlavors {
+    phone { dimension 'form'; buildConfigField 'boolean','TELEVISION','false' }
+    tv { dimension 'form'; applicationIdSuffix '.tv'; buildConfigField 'boolean','TELEVISION','true' }
+ }
+ splits {
+   abi {
+     enable true
+     reset()
+     include 'arm64-v8a','armeabi-v7a','x86_64'
+     universalApk true
+   }
  }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }

@@ -1,0 +1,44 @@
+// !$*UTF8*$!
+{ archiveVersion = 1; classes = {}; objectVersion = 56; objects = {
+/* Begin PBXProject section */
+AAAAAAAAAAAAAAAAAAAAAAA1 = { isa = PBXProject; attributes = { LastUpgradeCheck = 1600; }; buildConfigurationList = AAAAAAAAAAAAAAAAAAAAAAA2; compatibilityVersion = "Xcode 14.0"; developmentRegion = ru; knownRegions = (ru,Base,en,); mainGroup = AAAAAAAAAAAAAAAAAAAAAAA3; productRefGroup = AAAAAAAAAAAAAAAAAAAAAAA4; projectDirPath = ""; projectRoot = ""; targets = (AAAAAAAAAAAAAAAAAAAAAAA5 /* VOID */,); };
+/* End PBXProject section */
+/* Begin PBXGroup section */
+AAAAAAAAAAAAAAAAAAAAAAA3 = { isa = PBXGroup; children = (AAAAAAAAAAAAAAAAAAAAAAA6,AAAAAAAAAAAAAAAAAAAAAAA4,); sourceTree = "<group>"; };
+AAAAAAAAAAAAAAAAAAAAAAA4 = { isa = PBXGroup; children = (AAAAAAAAAAAAAAAAAAAAAAA7,); name = Products; sourceTree = "<group>"; };
+AAAAAAAAAAAAAAAAAAAAAAA6 = { isa = PBXGroup; children = (AAAAAAAAAAAAAAAAAAAAAA12,AAAAAAAAAAAAAAAAAAAAAA13,AAAAAAAAAAAAAAAAAAAAAA14,); path = VOID; sourceTree = "<group>"; };
+/* End PBXGroup section */
+/* Begin PBXNativeTarget section */
+AAAAAAAAAAAAAAAAAAAAAAA5 = { isa = PBXNativeTarget; buildConfigurationList = AAAAAAAAAAAAAAAAAAAAAAA8; buildPhases = (AAAAAAAAAAAAAAAAAAAAAAA9,AAAAAAAAAAAAAAAAAAAAAA10,AAAAAAAAAAAAAAAAAAAAAA11,); buildRules = (); dependencies = (); name = VOID; productName = VOID; productReference = AAAAAAAAAAAAAAAAAAAAAAA7; productType = "com.apple.product-type.application"; };
+/* End PBXNativeTarget section */
+/* Begin PBXFileReference section */
+AAAAAAAAAAAAAAAAAAAAAAA7 = { isa = PBXFileReference; explicitFileType = wrapper.application; path = VOID.app; sourceTree = BUILT_PRODUCTS_DIR; };
+AAAAAAAAAAAAAAAAAAAAAA12 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Browser.swift; sourceTree = "<group>"; };
+AAAAAAAAAAAAAAAAAAAAAA13 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Assistant.swift; sourceTree = "<group>"; };
+AAAAAAAAAAAAAAAAAAAAAA14 = { isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+/* Begin PBXSourcesBuildPhase section */
+AAAAAAAAAAAAAAAAAAAAAAA9 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (AAAAAAAAAAAAAAAAAAAAAA15,AAAAAAAAAAAAAAAAAAAAAA16,); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXSourcesBuildPhase section */
+/* Begin PBXFrameworksBuildPhase section */
+AAAAAAAAAAAAAAAAAAAAAA10 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXFrameworksBuildPhase section */
+/* Begin PBXResourcesBuildPhase section */
+AAAAAAAAAAAAAAAAAAAAAA11 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (AAAAAAAAAAAAAAAAAAAAAA17,); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXResourcesBuildPhase section */
+/* Begin PBXBuildFile section */
+AAAAAAAAAAAAAAAAAAAAAA15 = { isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA12; };
+AAAAAAAAAAAAAAAAAAAAAA16 = { isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA13; };
+AAAAAAAAAAAAAAAAAAAAAA17 = { isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA14; };
+/* End PBXBuildFile section */
+/* Begin XCConfigurationList section */
+AAAAAAAAAAAAAAAAAAAAAAA2 = { isa = XCConfigurationList; buildConfigurations = (AAAAAAAAAAAAAAAAAAAAAA18,AAAAAAAAAAAAAAAAAAAAAA19,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+AAAAAAAAAAAAAAAAAAAAAAA8 = { isa = XCConfigurationList; buildConfigurations = (AAAAAAAAAAAAAAAAAAAAAA20,AAAAAAAAAAAAAAAAAAAAAA21,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+/* End XCConfigurationList section */
+/* Begin XCBuildConfiguration section */
+AAAAAAAAAAAAAAAAAAAAAA18 = { isa = XCBuildConfiguration; name = Debug; buildSettings = { SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 17.0; CLANG_ENABLE_MODULES = YES; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; DEBUG_INFORMATION_FORMAT = "dwarf";}; };
+AAAAAAAAAAAAAAAAAAAAAA19 = { isa = XCBuildConfiguration; name = Release; buildSettings = { SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 17.0; CLANG_ENABLE_MODULES = YES; SWIFT_OPTIMIZATION_LEVEL = "-O"; DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";}; };
+AAAAAAAAAAAAAAAAAAAAAA20 = { isa = XCBuildConfiguration; name = Debug; buildSettings = { GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_CFBundleDisplayName = "VOID Browser"; INFOPLIST_KEY_UILaunchScreen_Generation = YES; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; INFOPLIST_KEY_UIFileSharingEnabled = YES; INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES; INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"; ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = ""; PRODUCT_BUNDLE_IDENTIFIER = space.voidbrowser.ios; PRODUCT_NAME = "$(TARGET_NAME)"; TARGETED_DEVICE_FAMILY = 1; CURRENT_PROJECT_VERSION = 1; MARKETING_VERSION = 0.6.0; SWIFT_VERSION = 5.0;}; };
+AAAAAAAAAAAAAAAAAAAAAA21 = { isa = XCBuildConfiguration; name = Release; buildSettings = { GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_CFBundleDisplayName = "VOID Browser"; INFOPLIST_KEY_UILaunchScreen_Generation = YES; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; INFOPLIST_KEY_UIFileSharingEnabled = YES; INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES; INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"; ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = ""; PRODUCT_BUNDLE_IDENTIFIER = space.voidbrowser.ios; PRODUCT_NAME = "$(TARGET_NAME)"; TARGETED_DEVICE_FAMILY = 1; CURRENT_PROJECT_VERSION = 1; MARKETING_VERSION = 0.6.0; SWIFT_VERSION = 5.0;}; };
+/* End XCBuildConfiguration section */
+}; rootObject = AAAAAAAAAAAAAAAAAAAAAAA1; }

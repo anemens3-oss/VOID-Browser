@@ -95,10 +95,23 @@ function aiStatusPill(status, latencyMs) {
 }
 
 function aiFmtText(raw) {
-  return esc(raw || "")
-    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-    .replace(/`([^`]+)`/g, "<code>$1</code>")
-    .replaceAll("\n", "<br>");
+  // Tokenize before rendering. No HTML or executable URL schemes from messages.
+  return String(raw||"").split(/(`{3}[\s\S]*?`{3})/g).map((part,i)=>{
+    if(i%2){
+      const code=part.slice(3,-3).replace(/^[\w#+.-]*\n/,"");
+      return '<div class="snippet"><button type="button" data-chat="code">Копировать код</button><pre><code>'+esc(code)+'</code></pre></div>';
+    }
+    return part.split(/(\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)|`[^`\n]+`|\*\*[^*]+\*\*)/gi).map(token=>{
+      const link=token.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/i);
+      if(link)return '<button class="chatLink" data-act="openUrlNewTab" data-val="'+esc(link[2])+'" title="'+esc(link[2])+'">'+esc(link[1])+'</button>';
+      if(token.startsWith("`")&&token.endsWith("`")&&token.length>1)return "<code>"+esc(token.slice(1,-1))+"</code>";
+      if(token.startsWith("**")&&token.endsWith("**"))return "<strong>"+esc(token.slice(2,-2))+"</strong>";
+      return esc(token).replaceAll("\n","<br>");
+    }).join("");
+  }).join("");
+}
+function chatConnections(){
+  return (aiState.providers||[]).filter(x=>x.enabled&&(x.hasKey||!x.needsKey)&&(!aiState.localOnly||x.type==="local"));
 }
 
 function aiPrimaryMeta() {
@@ -114,19 +127,11 @@ function renderAiMessagesHtml() {
   const msgs = aiState.messages || [];
   let html = "";
   if (!msgs.length && !aiStreamText && !aiState.running) {
-    html =
-      '<div class="aiEmpty">' +
-      '<span class="aiEmptyGlyph">' + (icons.sparkles || "") + "</span>" +
-      "<strong>VOID AI готов к работе</strong>" +
-      "<p>Использует единое ядро AI Core (28+ провайдеров и локальные модели).</p>" +
-      '<div class="aiChips">' +
-      '<button type="button" data-act="aiQuick" data-val="Найди видео на YouTube о функциях в JavaScript">YouTube: функции в JS</button>' +
-      '<button type="button" data-act="aiQuick" data-val="Открой GitHub и найди документацию Electron">GitHub: Electron docs</button>' +
-      '<button type="button" data-act="aiTaskQuick" data-val="analyze">Объяснить активную страницу</button>' +
-      '<button type="button" data-act="aiTaskQuick" data-val="summarize">Пересказать страницу</button>' +
-      "</div></div>";
+    html = '<div class="aiEmpty"><strong>С чего начнём?</strong><p>'+
+      (chatConnections().length?"Задай вопрос или выбери действие для открытой страницы.":"Выбери модель в AI HUB. Можно подключить локальную модель без ключа.")+
+      '</p><button data-act="aiOpenSettings">'+(chatConnections().length?"Управление моделями":"Подключить модель")+'</button></div>';
   } else {
-    html = msgs.map((m) => {
+    html = msgs.map((m,index) => {
       const isUser = m.role === "user";
       const acts = Array.isArray(m.actions) && m.actions.length
         ? '<div class="aiActions">' + m.actions.map((a) =>
@@ -150,7 +155,9 @@ function renderAiMessagesHtml() {
       return '<div class="aiMsg ' + (isUser ? "user" : m.error ? "err" : "assistant") + '">' +
         acts +
         '<div class="aiMsgBody">' + aiFmtText(m.content) + "</div>" +
-        vids + meta +
+        vids + meta + '<div class="msgTools"><button data-chat="copy" data-index="'+index+'">Копировать</button>'+
+        (!isUser && !aiState.running && msgs[index-1]?.role==="user" && !m.actions?.length?
+          '<button data-chat="retry" data-index="'+(index-1)+'">Повторить</button>':"")+"</div>"+
         "</div>";
     }).join("");
   }
@@ -167,27 +174,30 @@ function renderAiDrawer() {
   if (!el) return;
   el.hidden = !aiDrawerOpen;
   if (!aiDrawerOpen) return;
-  const meta = aiPrimaryMeta();
-  const localBadge = aiState.localOnly
-    ? '<span class="aiDrawerBadge local" title="Все облачные запросы заблокированы">Offline / Local AI</span>'
-    : (meta.type === "local" ? '<span class="aiDrawerBadge local">Local</span>' : "");
+  const previous=$("aiInput")?.value||"";
+  const choices=chatConnections();
+  const picker=choices.length?'<select id="chatProvider" aria-label="Сервис и модель" '+(aiState.running?"disabled":"")+'>'+choices.map(x=>{
+    const models=new Set([x.defaultModel,...(aiState.models||[]).filter(m=>m.providerId===x.id).map(m=>m.id)]);
+    if(x.id===aiState.chatProvider)models.add(aiState.chatModel);
+    return '<optgroup label="'+esc(x.name)+'">'+[...models].filter(Boolean).map(model=>
+      '<option data-provider="'+esc(x.id)+'" value="'+esc(model)+'" '+(aiState.chatProvider===x.id&&aiState.chatModel===model?"selected":"")+'>'+esc(x.name+" / "+model)+'</option>').join("")+'</optgroup>';
+  }).join("")+'</select>':"";
   el.innerHTML =
-    '<div class="aiHead">' +
-    '<span class="aiTitle">' + (icons.sparkles || "") + "<strong>VOID AI</strong>" + localBadge +
-    '<small class="cut">' + esc(meta.name) + (meta.model ? " · " + esc(meta.model) : "") + "</small></span>" +
+    '<div class="aiHead"><strong>VOID AI</strong>'+(aiState.localOnly?'<small>На устройстве</small>':'')+
     '<div class="aiHeadBtns">' +
     btn("aiOpenSettings", "settings", "AI HUB") +
     btn("aiClearHist", "trash-2", "Очистить историю") +
     btn("aiCloseDrawer", "x", "Закрыть") +
     "</div></div>" +
-    '<div class="aiQuickRow">' +
+    picker + '<div class="aiQuickRow">' +
     '<button type="button" data-act="aiTaskQuick" data-val="summarize">Пересказать</button>' +
     '<button type="button" data-act="aiTaskQuick" data-val="translate">Перевести</button>' +
     '<button type="button" data-act="aiTaskQuick" data-val="analyze">Объяснить</button>' +
     "</div>" +
     '<div class="aiBody" id="aiMessages">' + renderAiMessagesHtml() + "</div>" +
     '<form class="aiComposer" id="aiForm">' +
-    '<input id="aiInput" type="text" placeholder="' + (aiState.localOnly ? "Локальный запрос (Local Only)…" : "Спросите или дайте команду…") + '" autocomplete="off"' + (aiState.running ? " disabled" : "") + ">" +
+    '<input type="file" id="chatFile" accept=".txt,.md,.csv,.json" hidden><button type="button" data-chat="file" title="Вставить текст файла" aria-label="Вставить текст файла">'+icons.plus+'</button>'+
+    '<textarea id="aiInput" rows="2" maxlength="8000" aria-label="Сообщение" placeholder="Напиши сообщение…" '+(aiState.running?"disabled":"")+'>'+esc(previous)+'</textarea>'+
     (aiState.running
       ? '<button type="button" class="btn aiStopBtn" data-act="aiStopRun">Стоп</button>'
       : '<button type="submit" class="primary">Отправить</button>') +
@@ -202,9 +212,10 @@ function handleAiStreamChunk(payload) {
   aiStreamText = typeof payload.accumulated === "string" ? payload.accumulated : (aiStreamText + (payload.delta || ""));
   const el = $("aiStreamText");
   if (el) {
-    el.innerHTML = aiFmtText(aiStreamText);
     const body = $("aiMessages");
-    if (body) body.scrollTop = body.scrollHeight;
+    const follow=body&&body.scrollHeight-body.scrollTop-body.clientHeight<60;
+    el.innerHTML = aiFmtText(aiStreamText);
+    if(follow)body.scrollTop=body.scrollHeight;
   } else if (aiDrawerOpen && aiState.running) {
     renderAiDrawer();
   }
@@ -750,3 +761,37 @@ function renderBmEdgeDrawer(open = false) {
     ).join("") || '<p class="muted" style="padding:10px">Закладок нет</p>') +
     "</div>";
 }
+
+document.addEventListener("keydown",event=>{
+  if(event.target.id==="aiInput"&&event.key==="Enter"&&!event.shiftKey&&!event.isComposing){
+    event.preventDefault();
+    if(!aiState.running)$("aiForm").requestSubmit();
+  }
+});
+document.addEventListener("change",async event=>{
+  const field=event.target;
+  if(field.id==="chatProvider"&&await cmd("aiUseForChat",{id:field.selectedOptions[0].dataset.provider,model:field.value})){
+    await refreshAiStatus();renderAiDrawer();
+  }
+  if(field.id==="chatFile"&&field.files.length){
+    const file=field.files[0],input=$("aiInput");
+    field.value="";
+    if(file.size>32000 || !/\.(txt|md|csv|json)$/i.test(file.name))return alert("Выбери небольшой текстовый файл до 32 КБ.");
+    const text=await file.text();
+    if(input.value.length+text.length+1>8000)return alert("Вместе с сообщением можно отправить до 8 000 символов.");
+    input.value+=(input.value?"\n":"")+text;
+    input.focus();
+  }
+});
+document.addEventListener("click",async event=>{
+  const b=event.target.closest("[data-chat]");
+  if(!b)return;
+  const op=b.dataset.chat, msg=aiState.messages?.[Number(b.dataset.index)];
+  if(op==="file")return $("chatFile").click();
+  if(op==="retry"&&msg&&!aiState.running)return sendAiPrompt(msg.content,{task:msg.task});
+  const text=op==="code"?b.parentElement.querySelector("code").textContent:msg?.content;
+  if(!text)return;
+  const original=b.textContent;
+  try{await navigator.clipboard.writeText(text);b.textContent="Скопировано"}catch{b.textContent="Нет доступа"}
+  setTimeout(()=>{b.textContent=original},1400);
+});

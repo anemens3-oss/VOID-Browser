@@ -730,6 +730,7 @@ function configure(s, priv) {
     if (d.resourceType === "mainFrame" || !/^https?:/i.test(reqUrl)) {
       return cb({ cancel: false });
     }
+    if (!priv && store.blockByExtension(d)) return cb({cancel:true});
     let cancel = false;
     if (adblocker && adblocker.shouldBlock(d)) {
       cancel = true;
@@ -1703,7 +1704,7 @@ async function command(c, v) {
     case "aiClear":
       return ai ? ai.clearHistory() : { ok: false };
     case "aiUseForChat":
-      return ai?.useForChat(v);
+      return typeof v==="string"?ai?.useForChat(v):ai?.useForChat(v?.id,v?.model);
     case "aiConnectHub":
       return ai ? ai.connectHub(v) : {ok:false};
     case "aiSaveProvider":

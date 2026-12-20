@@ -1,5 +1,5 @@
 const {_electron}=require("playwright-core"),fs=require("fs"),path=require("path"),assert=require("assert");
-const out=path.resolve("release/Build-Logs/r5"),tmp=fs.mkdtempSync(path.resolve(".tools/polish-"));
+const out=path.resolve(process.env.VOID_QA_DIR ? path.join(process.env.VOID_QA_DIR,"polish-check") : "release/Build-Logs/r5"),tmp=fs.mkdtempSync(path.resolve(".tools/polish-"));
 fs.mkdirSync(out,{recursive:true});
 const user=path.join(tmp,"VOID Profile");
 fs.mkdirSync(user);

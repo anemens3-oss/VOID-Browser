@@ -171,7 +171,7 @@ function renderProfileStartPage(design, s, p, t, catalog) {
     return `<div id="wall" class="wall"></div><div class="home start-${id} is-private">${renderPrivateHero(id, s, p)}</div>`;
   }
 
-  const wallDiv = `<div id="wall" class="wall" style="${wStyle}"></div>`;
+  const wallDiv = `<div id="wall" class="wall" data-default="${bg==="art-0"}" style="${wStyle}"></div>`;
   const dlPill = p.downloads && s.downloads?.length
     ? `<div class="startDownload">${panel("downloads", s.downloads[0].name, "download")}</div>`
     : "";
@@ -205,7 +205,7 @@ function renderProfileStartPage(design, s, p, t, catalog) {
       return (
         `${wallDiv}<div class="home start-firefox ${bg ? "illustrated" : ""}">` +
         `<div class="ffTopRow">` +
-        `<div class="ffBrand"><img src="assets/brands/firefox_logo.svg" alt="Firefox"></div>` +
+        `<div class="ffBrand"><img src="assets/brands/firefox_logo.svg" alt=""><strong>Firefox</strong></div>` +
         `</div>` +
         `<form class="search box ffSearch">${ffGlyph}<input aria-label="Поиск" autocomplete="off" placeholder="Search with ${esc(p.engine)} or enter address"></form>` +
         (p.links
@@ -350,7 +350,7 @@ function renderProfileStartPage(design, s, p, t, catalog) {
       return (
         `${wallDiv}<div class="home start-zen ${bg ? "illustrated" : ""}">` +
         `<div class="zenCenterBrand"><span class="zenConcentric"></span><span>Zen</span></div>` +
-        `<form class="search box zenSearch"><span class="zenSearchGlyph">G</span><input aria-label="Поиск" autocomplete="off" placeholder="Search..."></form>` +
+        `<form class="search box zenSearch">${icons.search}<input aria-label="Поиск" autocomplete="off" placeholder="Поиск или адрес"></form>` +
         `</div>${btn("panel", "image", "Customize", "", "walls", "customize zenCust")}`
       );
 
