@@ -13,6 +13,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.*
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import java.util.Locale
 
 data class MobileTutorialLesson(
@@ -181,13 +184,8 @@ object VoidTutorial {
     )
 
     fun show(activity: Activity, store: VoidStore, onClosed: () -> Unit = {}) {
+        if (activity.isFinishing || activity.isDestroyed) return
         val dlg = Dialog(activity, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
-        dlg.window?.apply {
-            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-            addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-            statusBarColor = Color.parseColor("#08080A")
-            navigationBarColor = Color.parseColor("#08080A")
-        }
         var en = when (store.tutorialLang) {
             "en" -> true
             "ru" -> false
@@ -225,8 +223,10 @@ object VoidTutorial {
             store.tutorialSkipped = skipped
             store.tutorialLastStep = 0
             store.tutorialSeenVersion = store.tutorialVersion
-            dlg.dismiss()
-            onClosed()
+            runCatching { if (dlg.isShowing) dlg.dismiss() }
+            if (!activity.isFinishing && !activity.isDestroyed) {
+                runCatching { onClosed() }
+            }
         }
 
         fun render() {
@@ -413,9 +413,34 @@ object VoidTutorial {
             VoidTheme.applyFadeSlideIn(bodyContainer, 12f, 200L)
         }
 
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            v.setPadding(dp(20) + bars.left, dp(18) + bars.top, dp(20) + bars.right, dp(18) + bars.bottom)
+            insets
+        }
         dlg.setContentView(root)
+        runCatching {
+            dlg.window?.apply {
+                setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+                if (Build.VERSION.SDK_INT < 35) {
+                    @Suppress("DEPRECATION")
+                    statusBarColor = Color.parseColor("#08080A")
+                    @Suppress("DEPRECATION")
+                    navigationBarColor = Color.parseColor("#08080A")
+                }
+                WindowCompat.getInsetsController(this, root).apply {
+                    isAppearanceLightStatusBars = false
+                    isAppearanceLightNavigationBars = false
+                }
+            }
+        }
         dlg.setOnCancelListener { finish(skipped = true) }
         render()
-        dlg.show()
+        runCatching {
+            if (!activity.isFinishing && !activity.isDestroyed) dlg.show()
+        }.onFailure {
+            android.util.Log.w("VOID", "Tutorial dialog failed to show", it)
+        }
     }
 }

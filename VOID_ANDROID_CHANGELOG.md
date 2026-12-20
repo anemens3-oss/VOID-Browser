@@ -1,5 +1,19 @@
 # VOID Browser Android — Changelog (`VOID_ANDROID_CHANGELOG.md`)
 
+## [0.7.0-alpha.6 — Critical Startup Crash Fix] — 2026-12-20
+
+### Fixed
+- **Startup `NullPointerException` on Android 11+ (API 30–35):** `MainActivity.onCreate` previously called `window.insetsController?.setSystemBarsAppearance(...)` **before** `setContentView(rootFrame)`, causing `PhoneWindow.getInsetsController()` to crash with `DecorView.getWindowInsetsController() on a null object reference` (verified live on Android 14 / API 34 emulator via Logcat).
+- Moved `setContentView(rootFrame)` before system bar styling, switched to `WindowCompat.getInsetsController(window, rootFrame)`, and added Android 15/16 edge-to-edge `WindowInsetsCompat` padding on `shell` and `VoidTutorial`.
+- Added process-scoped **`VoidRuntime.kt`** singleton holder for `GeckoRuntime` (prevents duplicate `GeckoRuntime.create()` `IllegalStateException` on recreation) and replaced unsafe `runtime!!` calls across `MainActivity.kt`.
+- Added a **visible GeckoView diagnostic error screen** (`showEngineErrorScreen`) with error details, **Retry**, and **Copy diagnostics** buttons instead of silently closing on engine failure.
+- Hardened lifecycle guards in `MainActivity.kt`, `VoidTutorial.kt` (moved `Dialog.window` styling after `setContentView`, guarded destroyed/finishing activity), `VoidExtras.kt` (`showSplashOverlay` timeout cancellation, error/destroy guards), and `VoidStore.kt` (guarded legacy migration).
+- Bumped `versionCode` to `7` and `versionName` to `'0.7.0-alpha.6'`.
+
+### Verified
+- Live Android 14 (API 34) emulator verification passed for both Debug APK (`space.voidbrowser.debug`) and temporary debug-signed Release APK (`space.voidbrowser`, `debuggable=false`): zero fatal crashes, splash → tutorial (EN/RU/Lesson 2/Skip) → Home → `example.com` + `wikipedia.org` → Zen toggle → Back close tab → minimize/resume → cold `force-stop` relaunch.
+- `zipalign -c -P 16 4` passed (`0`) on both Debug and Release APKs (16 KB page alignment).
+
 ## [0.7.0-alpha.5 — Interactive First-Launch Tutorial] — 2026-12-20
 
 ### Added

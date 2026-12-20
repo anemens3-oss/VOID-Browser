@@ -19,6 +19,7 @@ import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import android.text.InputType
 import android.text.TextUtils
+import android.util.Log
 import android.util.Rational
 import android.view.*
 import android.view.inputmethod.EditorInfo
@@ -27,6 +28,9 @@ import android.widget.*
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import org.json.JSONObject
 import org.mozilla.geckoview.*
 import java.io.File
@@ -46,8 +50,11 @@ import java.util.concurrent.Executors
  */
 class MainActivity : ComponentActivity() {
     companion object {
-        private var runtime: GeckoRuntime? = null
+        private const val TAG = "VOID"
     }
+
+    private var runtime: GeckoRuntime? = null
+    private var engineReady = false
 
     private lateinit var store: VoidStore
     private lateinit var keyStore: VoidKeyStore
@@ -302,10 +309,12 @@ class MainActivity : ComponentActivity() {
                 classicTools.visibility = if (!fullScreen && store.mode == VoidMode.CLASSIC) View.VISIBLE else View.GONE
                 zenPill.visibility = if (!fullScreen && store.mode == VoidMode.ZEN && tab.url.isNotEmpty()) View.VISIBLE else View.GONE
                 statusStrip.visibility = if (fullScreen) View.GONE else statusStrip.visibility
-                if (Build.VERSION.SDK_INT >= 30) {
-                    val ctl = window.insetsController
-                    if (fullScreen) ctl?.hide(WindowInsets.Type.systemBars())
-                    else ctl?.show(WindowInsets.Type.systemBars())
+                if (::rootFrame.isInitialized) {
+                    runCatching {
+                        val ctl = WindowCompat.getInsetsController(window, rootFrame)
+                        if (fullScreen) ctl.hide(WindowInsetsCompat.Type.systemBars())
+                        else ctl.show(WindowInsetsCompat.Type.systemBars())
+                    }
                 }
             }
         }
@@ -387,14 +396,23 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun ensureSessionOpen(tab: Tab) {
+        val rt = runtime ?: run {
+            Log.e(TAG, "ensureSessionOpen called with null GeckoRuntime")
+            return
+        }
         if (tab.hibernated) {
             tab.session = createTabSession(tab.incognito)
             wireSession(tab)
             tab.hibernated = false
         }
         if (!tab.session.isOpen) {
-            tab.session.open(runtime!!)
-            if (VoidUrls.isSafeUrl(tab.url)) tab.session.loadUri(tab.url)
+            runCatching {
+                tab.session.open(rt)
+                if (VoidUrls.isSafeUrl(tab.url)) tab.session.loadUri(tab.url)
+            }.onFailure {
+                Log.e(TAG, "Failed to open GeckoSession", it)
+                toast("Ошибка запуска вкладки: ${it.message ?: it.javaClass.simpleName}")
+            }
         }
     }
 
@@ -1539,18 +1557,29 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openPrivacyDialog() {
+        val rt = runtime
         showMenuDialog("Приватность и данные", listOf(
             "Защита от трекеров: ${if (store.trackingProtection) "Вкл" else "Выкл"}" to { store.trackingProtection = !store.trackingProtection; toast("Применится к новым вкладкам") },
-            "Очистить cookies" to { runtime!!.storageController.clearData(StorageController.ClearFlags.COOKIES).accept({ toast("Cookies очищены") }, { toast("Ошибка") }) },
-            "Очистить кэш" to { runtime!!.storageController.clearData(StorageController.ClearFlags.ALL_CACHES).accept({ toast("Кэш очищен") }, { toast("Ошибка") }) },
-            "Очистить все данные сайтов" to { runtime!!.storageController.clearData(StorageController.ClearFlags.ALL).accept({ toast("Все данные очищены") }, { toast("Ошибка") }) },
+            "Очистить cookies" to {
+                if (rt == null) toast("Движок не готов")
+                else rt.storageController.clearData(StorageController.ClearFlags.COOKIES).accept({ toast("Cookies очищены") }, { toast("Ошибка") })
+            },
+            "Очистить кэш" to {
+                if (rt == null) toast("Движок не готов")
+                else rt.storageController.clearData(StorageController.ClearFlags.ALL_CACHES).accept({ toast("Кэш очищен") }, { toast("Ошибка") })
+            },
+            "Очистить все данные сайтов" to {
+                if (rt == null) toast("Движок не готов")
+                else rt.storageController.clearData(StorageController.ClearFlags.ALL).accept({ toast("Все данные очищены") }, { toast("Ошибка") })
+            },
             "Очистить историю" to { store.clearHistorySince(0L); toast("История очищена") }
         ))
     }
 
-    private val extensions get() = runtime!!.webExtensionController
+    private val extensions: WebExtensionController? get() = runtime?.webExtensionController
     private fun configureExtensions() {
-        extensions.setPromptDelegate(object : WebExtensionController.PromptDelegate {
+        val extCtl = extensions ?: return
+        extCtl.setPromptDelegate(object : WebExtensionController.PromptDelegate {
             override fun onInstallPromptRequest(ext: WebExtension, permissions: Array<String>, origins: Array<String>, collection: Array<String>): GeckoResult<WebExtension.PermissionPromptResponse> {
                 val result = GeckoResult<WebExtension.PermissionPromptResponse>()
                 AlertDialog.Builder(this@MainActivity)
@@ -1566,20 +1595,21 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openAddonsDialog() {
+        val extCtl = extensions ?: return toast("Движок GeckoView не готов")
         val slugs = linkedMapOf("uBlock Origin" to "ublock-origin", "Dark Reader" to "darkreader", "Privacy Badger" to "privacy-badger17", "Ghostery" to "ghostery", "SponsorBlock" to "sponsorblock", "AdGuard" to "adguard-adblocker")
         val opts = mutableListOf<Pair<String, () -> Unit>>()
         opts.add("Установленные расширения" to {
-            extensions.list().accept({ all ->
+            extCtl.list().accept({ all ->
                 val list = all.orEmpty()
                 if (list.isEmpty()) toast("Нет установленных дополнений")
                 else showMenuDialog("Установленные", list.map { ext ->
                     (ext.metaData.name ?: "Addon") to {
                         showMenuDialog(ext.metaData.name ?: "Addon", listOf(
                             (if (ext.metaData.enabled) "Выключить" else "Включить") to {
-                                val op = if (ext.metaData.enabled) extensions.disable(ext, WebExtensionController.EnableSource.USER) else extensions.enable(ext, WebExtensionController.EnableSource.USER)
+                                val op = if (ext.metaData.enabled) extCtl.disable(ext, WebExtensionController.EnableSource.USER) else extCtl.enable(ext, WebExtensionController.EnableSource.USER)
                                 op.accept({ toast("Готово") }, { toast("Ошибка") })
                             },
-                            "Удалить" to { extensions.uninstall(ext).accept({ toast("Удалено") }, { toast("Ошибка") }) }
+                            "Удалить" to { extCtl.uninstall(ext).accept({ toast("Удалено") }, { toast("Ошибка") }) }
                         ))
                     }
                 })
@@ -1596,7 +1626,7 @@ class MainActivity : ComponentActivity() {
                         check(cur.getJSONObject("compatibility").has("android"))
                         val url = cur.getJSONObject("file").getString("url")
                         check(url.startsWith("https://addons.mozilla.org/firefox/downloads/"))
-                        runOnUiThread { if (!isDestroyed) extensions.install(url).accept({ toast("Установлено: $name") }, { toast("Отклонено GeckoView") }) }
+                        runOnUiThread { if (!isDestroyed) extCtl.install(url).accept({ toast("Установлено: $name") }, { toast("Отклонено GeckoView") }) }
                     } catch (_: Exception) {
                         runOnUiThread { toast("Ошибка сети или несовместимость") }
                     }
@@ -1647,6 +1677,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onPictureInPictureModeChanged(inPip: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(inPip, newConfig)
+        if (!engineReady || !::classicBar.isInitialized || !::active.isInitialized) return
         classicBar.visibility = if (!inPip && store.mode == VoidMode.CLASSIC) View.VISIBLE else View.GONE
         classicTools.visibility = if (!inPip && store.mode == VoidMode.CLASSIC) View.VISIBLE else View.GONE
         zenPill.visibility = if (!inPip && store.mode == VoidMode.ZEN && active.url.isNotEmpty()) View.VISIBLE else View.GONE
@@ -1654,7 +1685,7 @@ class MainActivity : ComponentActivity() {
 
     // --- Keyboard Shortcuts (Bluetooth / USB) ---
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.action == KeyEvent.ACTION_DOWN) {
+        if (engineReady && ::active.isInitialized && event.action == KeyEvent.ACTION_DOWN) {
             val combo = VoidHotkeys.formatEvent(event)
             if (combo != null) {
                 val builtIn = VoidHotkeys.effectiveBindings(store).entries.find { it.value == combo }?.key
@@ -1714,9 +1745,80 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun applySystemBars() {
+        runCatching {
+            if (Build.VERSION.SDK_INT < 35) {
+                @Suppress("DEPRECATION")
+                window.statusBarColor = pal.bg
+                @Suppress("DEPRECATION")
+                window.navigationBarColor = pal.surface
+            }
+            WindowCompat.getInsetsController(window, rootFrame).apply {
+                isAppearanceLightStatusBars = !pal.dark
+                isAppearanceLightNavigationBars = !pal.dark
+            }
+        }.onFailure {
+            Log.w(TAG, "applySystemBars failed", it)
+        }
+    }
+
+    private fun showEngineErrorScreen(error: Throwable) {
+        engineReady = false
+        val details = buildString {
+            append(error.javaClass.name)
+            if (!error.message.isNullOrBlank()) append(": ").append(error.message)
+            append("\n\n")
+            append(Log.getStackTraceString(error).take(3000))
+        }
+        Log.e(TAG, "Showing engine error screen: $details")
+        val scroll = ScrollView(this).apply { setBackgroundColor(pal.bg) }
+        val box = vBox().apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(24), dp(48), dp(24), dp(36))
+        }
+        box.addView(ImageView(this).apply {
+            setImageResource(VoidBranding.logoRes(store.voidLogo))
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }, LinearLayout.LayoutParams(dp(56), dp(56)))
+        box.addView(TextView(this).apply {
+            text = "Не удалось запустить движок браузера"
+            textSize = 20f
+            setTextColor(pal.ink)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(16), 0, dp(8))
+        })
+        box.addView(TextView(this).apply {
+            text = "GeckoView сообщил об ошибке при запуске. Приложение не закрылось автоматически, чтобы вы могли увидеть причину."
+            textSize = 13.5f
+            setTextColor(pal.muted)
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, dp(16))
+        })
+        box.addView(TextView(this).apply {
+            text = details
+            textSize = 11.5f
+            typeface = android.graphics.Typeface.MONOSPACE
+            setTextColor(pal.danger)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = VoidTheme.rounded(this@MainActivity, pal.card, 12, pal.border)
+            setTextIsSelectable(true)
+        }, LinearLayout.LayoutParams(-1, -2))
+        box.addView(cardBtn("Повторить запуск") { recreate() }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(16) })
+        box.addView(cardBtn("Скопировать диагностику") { copyText(details, "Диагностика скопирована") }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(8) })
+        scroll.addView(box)
+        ViewCompat.setOnApplyWindowInsetsListener(scroll) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
+        rootFrame.removeAllViews()
+        rootFrame.addView(scroll, FrameLayout.LayoutParams(-1, -1))
+    }
+
     // --- Lifecycle & Layout ---
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Log.i(TAG, "MainActivity.onCreate start (API ${Build.VERSION.SDK_INT})")
         store = VoidStore(applicationContext)
         keyStore = VoidKeyStore(applicationContext)
         aiEngine = VoidAiEngine(keyStore, store)
@@ -1724,21 +1826,38 @@ class MainActivity : ComponentActivity() {
             runOnUiThread { if (downloadsDialogRef?.isShowing == true) renderDownloadsList(list) }
         }
         pal = VoidTheme.palette(isDarkNow())
-        if (runtime == null) runtime = GeckoRuntime.create(applicationContext)
-        configureExtensions()
 
-        @Suppress("DEPRECATION")
-        if (Build.VERSION.SDK_INT >= 30) {
-            window.insetsController?.setSystemBarsAppearance(
-                if (pal.dark) 0 else WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS,
-                WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-            )
-        } else if (!pal.dark) {
-            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-        }
-
+        // Attach rootFrame BEFORE touching WindowInsetsController (prevents DecorView NPE on Android 11+)
         rootFrame = FrameLayout(this).apply { setBackgroundColor(pal.bg) }
+        setContentView(rootFrame)
+        applySystemBars()
+
+        // Initialize GeckoRuntime safely with visible fallback error screen instead of silent crash
+        val rtResult = VoidRuntime.getOrCreate(applicationContext)
+        val rt = rtResult.getOrNull()
+        if (rt == null) {
+            showEngineErrorScreen(rtResult.exceptionOrNull() ?: IllegalStateException("GeckoRuntime is null"))
+            return
+        }
+        runtime = rt
+        runCatching { configureExtensions() }.onFailure { Log.w(TAG, "configureExtensions warning", it) }
+
+        val gv = runCatching { GeckoView(this) }.getOrElse {
+            showEngineErrorScreen(it)
+            return
+        }
+        geckoView = gv
+
         shell = vBox().apply { setBackgroundColor(pal.bg) }
+        ViewCompat.setOnApplyWindowInsetsListener(shell) { v, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or
+                    WindowInsetsCompat.Type.displayCutout() or
+                    WindowInsetsCompat.Type.ime()
+            )
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
 
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100; visibility = View.GONE
@@ -1762,7 +1881,6 @@ class MainActivity : ComponentActivity() {
 
         homeColumn = vBox().apply { setPadding(dp(20), dp(32), dp(20), dp(28)) }
         landingScroll = ScrollView(this).apply { isFillViewport = true; addView(homeColumn) }
-        geckoView = GeckoView(this)
 
         // Content stack with floating Zen pill
         val contentFrame = FrameLayout(this).apply {
@@ -1828,30 +1946,46 @@ class MainActivity : ComponentActivity() {
         shell.addView(classicTools, LinearLayout.LayoutParams(if (isTablet()) dp(620) else -1, -2).apply { gravity = Gravity.CENTER_HORIZONTAL })
 
         rootFrame.addView(shell, FrameLayout.LayoutParams(-1, -1))
-        setContentView(rootFrame)
+        ViewCompat.requestApplyInsets(shell)
+        engineReady = true
 
-        // Restore tabs
-        val (restored, curIdx) = store.loadTabs()
-        restored.forEach { tabs.add(Tab(false, it.url, it.title, it.group, it.pinned)) }
-        val deepLink = intent?.dataString
-        when {
-            deepLink != null && VoidUrls.isSafeUrl(deepLink) -> openTab(deepLink)
-            tabs.isEmpty() -> openTab()
-            else -> selectTab(tabs.getOrElse(curIdx) { tabs.first() })
+        // Restore tabs safely
+        runCatching {
+            val (restored, curIdx) = store.loadTabs()
+            restored.forEach { tabs.add(Tab(false, it.url, it.title, it.group, it.pinned)) }
+            val deepLink = intent?.dataString
+            when {
+                deepLink != null && VoidUrls.isSafeUrl(deepLink) -> openTab(deepLink)
+                tabs.isEmpty() -> openTab()
+                else -> selectTab(tabs.getOrElse(curIdx) { tabs.first() })
+            }
+        }.onFailure {
+            Log.e(TAG, "Tab restore failed", it)
+            showEngineErrorScreen(it)
+            return
         }
 
         // Startup MP4 animation (from real extracted Windows VOID animations) + first-launch interactive tutorial
         val shouldShowTutorial = !store.tutorialCompleted && !store.tutorialSkipped
         if (store.launchSplashEnabled && savedInstanceState == null) {
-            VoidBranding.showSplashOverlay(this, rootFrame, store.launchAnim, store.launchSoundEnabled) {
-                if (shouldShowTutorial && !isDestroyed) VoidTutorial.show(this, store)
+            runCatching {
+                VoidBranding.showSplashOverlay(this, rootFrame, store.launchAnim, store.launchSoundEnabled) {
+                    if (shouldShowTutorial && !isFinishing && !isDestroyed) VoidTutorial.show(this, store)
+                }
+            }.onFailure {
+                Log.w(TAG, "Splash overlay failed", it)
+                if (shouldShowTutorial && !isFinishing && !isDestroyed) VoidTutorial.show(this, store)
             }
         } else if (shouldShowTutorial && savedInstanceState == null) {
-            rootFrame.post { if (!isDestroyed) VoidTutorial.show(this, store) }
+            rootFrame.post { if (!isFinishing && !isDestroyed) VoidTutorial.show(this, store) }
         }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (!engineReady || !::active.isInitialized) {
+                    moveTaskToBack(true)
+                    return
+                }
                 when {
                     findBar.visibility == View.VISIBLE -> toggleFindBar(false)
                     active.back -> active.session.goBack()
@@ -1860,32 +1994,36 @@ class MainActivity : ComponentActivity() {
                 }
             }
         })
+        Log.i(TAG, "MainActivity.onCreate complete (tabs=${tabs.size})")
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (!engineReady) return
         val link = intent.dataString
         if (link != null && VoidUrls.isSafeUrl(link)) openTab(link)
     }
 
     override fun onPause() {
-        persistTabs()
-        if (::active.isInitialized && !active.hibernated) active.session.setActive(false)
+        if (engineReady) {
+            persistTabs()
+            if (::active.isInitialized && !active.hibernated) runCatching { active.session.setActive(false) }
+        }
         super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
-        if (::active.isInitialized) {
+        if (engineReady && ::active.isInitialized) {
             ensureSessionOpen(active)
-            active.session.setActive(true)
+            runCatching { active.session.setActive(true) }
         }
     }
 
     override fun onDestroy() {
-        tts?.shutdown()
-        extensions.setPromptDelegate(null)
-        geckoView.releaseSession()
+        runCatching { tts?.shutdown() }
+        runCatching { extensions?.setPromptDelegate(null) }
+        if (::geckoView.isInitialized) runCatching { geckoView.releaseSession() }
         tabs.filter { it.session.isOpen }.forEach { runCatching { it.session.close() } }
         ioPool.shutdownNow()
         super.onDestroy()

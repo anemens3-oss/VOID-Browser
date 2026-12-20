@@ -11,7 +11,7 @@ class VoidStore(context: Context) {
     private val prefs = context.getSharedPreferences("void", Context.MODE_PRIVATE)
 
     init {
-        migrateLegacyIfNeeded()
+        runCatching { migrateLegacyIfNeeded() }
     }
 
     private fun migrateLegacyIfNeeded() {

@@ -91,30 +91,54 @@ object VoidBranding {
             }
         )
         var done = false
+        var timeoutRunnable: Runnable? = null
         fun finish() {
             if (done) return
             done = true
+            timeoutRunnable?.let { overlay.removeCallbacks(it) }
             runCatching { video.stopPlayback() }
+            if (activity.isFinishing || activity.isDestroyed) {
+                runCatching { if (overlay.parent === root) root.removeView(overlay) }
+                return
+            }
             overlay.animate().alpha(0f).setDuration(200L).withEndAction {
-                root.removeView(overlay)
-                onFinished()
+                runCatching { if (overlay.parent === root) root.removeView(overlay) }
+                if (!activity.isFinishing && !activity.isDestroyed) {
+                    runCatching { onFinished() }
+                }
             }.start()
         }
         overlay.setOnClickListener { finish() }
         video.setOnClickListener { finish() }
         video.setOnCompletionListener { finish() }
-        video.setOnErrorListener { _, _, _ -> finish(); true }
-        video.setOnPreparedListener { mp: MediaPlayer ->
-            val vol = if (withSound) 0.7f else 0f
-            mp.setVolume(vol, vol)
-            mp.isLooping = false
+        video.setOnErrorListener { _, what, extra ->
+            android.util.Log.w("VOID", "Splash video error what=$what extra=$extra")
+            finish()
+            true
         }
-        val uri = Uri.parse("android.resource://${activity.packageName}/${animRawRes(animIndex)}")
-        video.setVideoURI(uri)
+        video.setOnPreparedListener { mp: MediaPlayer ->
+            runCatching {
+                val vol = if (withSound) 0.7f else 0f
+                mp.setVolume(vol, vol)
+                mp.isLooping = false
+            }
+        }
         root.addView(overlay, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        video.start()
+        val started = runCatching {
+            val uri = Uri.parse("android.resource://${activity.packageName}/${animRawRes(animIndex)}")
+            video.setVideoURI(uri)
+            video.start()
+        }.onFailure {
+            android.util.Log.w("VOID", "Splash video start failed", it)
+        }.isSuccess
+        if (!started) {
+            overlay.post { finish() }
+            return overlay
+        }
         // Safety cap (max 5.5s even if device stalls playback)
-        overlay.postDelayed({ finish() }, 5500L)
+        val cap = Runnable { finish() }
+        timeoutRunnable = cap
+        overlay.postDelayed(cap, 5500L)
         return overlay
     }
 }
