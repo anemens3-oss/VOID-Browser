@@ -197,16 +197,40 @@ function pushPageConfig() {
     }
   }
 }
+function voidLogoIconPath(num) {
+  const n = Math.max(1, Math.min(4, Number(num) || 1));
+  const raw = path.join(__dirname, "branding", `void-logo-${n}.ico`);
+  const unpacked = raw.replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`);
+  if (fs.existsSync(unpacked)) return unpacked;
+  return fs.existsSync(raw) ? raw : path.join(__dirname, "void.ico");
+}
+function applyAppLogoIcon(num) {
+  try {
+    const ico = voidLogoIconPath(num);
+    if (win && !win.isDestroyed()) win.setIcon(ico);
+    if (process.platform === "win32") app.setAppUserModelId("space.void.browser");
+    return ico;
+  } catch {
+    return path.join(__dirname, "void.ico");
+  }
+}
 function toElectronAccel(combo) {
   return String(combo || "")
     .replace(/\bComma\b/g, ",")
+    .replace(/\bPeriod\b/g, ".")
+    .replace(/\bSlash\b/g, "/")
+    .replace(/\bMinus\b/g, "-")
+    .replace(/\bEqual\b/g, "=")
+    .replace(/\bBracketLeft\b/g, "[")
+    .replace(/\bBracketRight\b/g, "]")
     .replace(/\bKey([A-Z])\b/g, "$1")
     .replace(/\bDigit([0-9])\b/g, "$1")
     .replace(/\bArrowLeft\b/g, "Left")
     .replace(/\bArrowRight\b/g, "Right")
     .replace(/\bArrowUp\b/g, "Up")
     .replace(/\bArrowDown\b/g, "Down")
-    .replace(/\bCtrl\+/g, "CommandOrControl+");
+    .replace(/\bCtrl\+/g, "CommandOrControl+")
+    .replace(/\bWin\+/g, "Super+");
 }
 function toggleBossKey() {
   if (!win || win.isDestroyed()) return;
@@ -547,11 +571,13 @@ function updateTitlebar() {
     : chromeColors[data.prefs.designProfile] ||
       (data.prefs.style === "Custom" ? data.prefs.customBar : styleColors[data.prefs.style]) ||
       (light ? "#e5e7e8" : "#20242b");
+  const isSide = data.prefs.designProfile === "zen" || data.prefs.designProfile === "arc" || (data.prefs.designProfile === "void" && data.prefs.zen) || (data.prefs.designProfile === "edge" && data.prefs.verticalTabs);
+  const height = isSide ? 44 : 36;
   const symbolColor = light ? "#1f242b" : "#e9edf4";
-  const tbKey = `${color}|${symbolColor}|${glassOn ? 1 : 0}`;
+  const tbKey = `${color}|${symbolColor}|${glassOn ? 1 : 0}|${height}`;
   if (lastTitlebarKey === tbKey) return;
   lastTitlebarKey = tbKey;
-  win?.setTitleBarOverlay({ color, symbolColor, height: 32 });
+  win?.setTitleBarOverlay({ color, symbolColor, height });
 }
 let lastPopupKind = "";
 let lastPopupClosedAt = 0;
@@ -1105,15 +1131,14 @@ function shortcut(e, k) {
     }
     return;
   }
-  let key = (k.control ? "Ctrl+" : "") + (k.alt ? "Alt+" : "") + (k.shift ? "Shift+" : "") + k.code;
-  if (k.meta) return;
+  let key = (k.control ? "Ctrl+" : "") + (k.alt ? "Alt+" : "") + (k.shift ? "Shift+" : "") + (k.meta ? "Win+" : "") + k.code;
   let cmd =
     key === "Escape"
       ? "escape"
       : key === "F5"
         ? "reload"
-        : Object.keys(hotkeys).find((id) => data.prefs.keys[id] === key);
-  if (!cmd && key==="Ctrl+KeyN") {e.preventDefault();newBrowserWindow();return;}
+        : Object.keys(hotkeys).find((id) => data.prefs.keys[id] && data.prefs.keys[id] === key);
+  if (!cmd && key==="Ctrl+KeyN" && !Object.values(data.prefs.keys).includes("Ctrl+KeyN")) {e.preventDefault();newBrowserWindow();return;}
   if (!cmd && key==="Ctrl+F12" && data.prefs.designProfile==="vivaldi") {e.preventDefault();show("settings");return;}
   if (!cmd) return;
   if (cmd === "escape" && fullPage) {
@@ -1130,6 +1155,27 @@ function shortcut(e, k) {
   if (cmd === "bossKey") { toggleBossKey(); return; }
   if (cmd === "screenshot") { command("snapshot").catch(console.error); return; }
   if (cmd === "ai") { show(panel === "ai" ? "" : "ai"); return; }
+  if (cmd === "newWindow") { newBrowserWindow(); return; }
+  if (cmd === "fullscreen") { win.setFullScreen(!win.isFullScreen()); return; }
+  if (cmd === "devtools") { web(active)?.toggleDevTools(); return; }
+  if (cmd === "settings") { show("settings"); return; }
+  if (cmd === "commands") { show("commands"); return; }
+  if (cmd === "bookmarks") { show("bookmarks"); return; }
+  if (cmd === "clearData") { show("privacy"); return; }
+  if (cmd === "pin") { if (active) command("pin", active.id).catch(console.error); return; }
+  if (cmd === "duplicate") { if (active) select(add(active.url, active.private)); return; }
+  if (cmd === "prev") {
+    const list = local();
+    if (list.length > 1) {
+      const i = list.findIndex((x) => x.id === active?.id);
+      select(list[(i - 1 + list.length) % list.length]);
+    }
+    return;
+  }
+  if (cmd === "toggleMode") {
+    command("prefs", { zen: !data.prefs.zen, designProfile: "void" }).catch(console.error);
+    return;
+  }
   if (cmd === "spacePrev") {
     const idx = (data.space - 1 + data.spaces.length) % data.spaces.length;
     command("space", idx).catch(console.error);
@@ -1683,7 +1729,54 @@ async function command(c, v) {
       nativeTheme.themeSource = data.prefs.theme;
       pushPageConfig();
       if (v.keys) registerBossKey();
+      if (v.voidLogo) applyAppLogoIcon(data.prefs.voidLogo);
       break;
+    case "updateShortcutIcon": {
+      if (process.platform !== "win32") return { ok: false, updated: [], note: "Доступно только на Windows." };
+      const num = Math.max(1, Math.min(4, Number(v || data.prefs.voidLogo || 1)));
+      const srcIco = voidLogoIconPath(num);
+      const extDir = path.join(app.getPath("userData"), "branding");
+      fs.mkdirSync(extDir, { recursive: true });
+      const extIco = path.join(extDir, `void-logo-${num}.ico`);
+      fs.copyFileSync(srcIco, extIco);
+      applyAppLogoIcon(num);
+      const { execFile } = require("node:child_process");
+      const psScript = [
+        "$ico = $env:VOID_ICO_PATH",
+        "$ws = New-Object -ComObject WScript.Shell",
+        "$dirs = @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('StartMenu'), (Join-Path $env:APPDATA 'Microsoft\\Windows\\Start Menu\\Programs'))",
+        "$found = @()",
+        "foreach ($d in ($dirs | Select-Object -Unique)) {",
+        "  if (-not $d -or -not (Test-Path $d)) { continue }",
+        "  Get-ChildItem -Path $d -Filter 'VOID*.lnk' -Recurse -ErrorAction SilentlyContinue | ForEach-Object {",
+        "    try {",
+        "      $sc = $ws.CreateShortcut($_.FullName)",
+        "      $sc.IconLocation = $ico + ',0'",
+        "      $sc.Save()",
+        "      $found += $_.FullName",
+        "    } catch {}",
+        "  }",
+        "}",
+        "$found | ConvertTo-Json -Compress",
+      ].join("; ");
+      return await new Promise((resolve) => {
+        execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", psScript], { env: { ...process.env, VOID_ICO_PATH: extIco }, timeout: 10000 }, (err, stdout) => {
+          let updated = [];
+          try {
+            const parsed = JSON.parse(String(stdout || "[]").trim() || "[]");
+            updated = Array.isArray(parsed) ? parsed : [parsed];
+          } catch {}
+          resolve({
+            ok: !err,
+            updated,
+            iconPath: extIco,
+            note: updated.length
+              ? `Обновлено ярлыков: ${updated.length}. Если Windows Explorer кэширует старую иконку, нажмите F5 на рабочем столе.`
+              : "Иконка окна и панели задач обновлена. Ярлыки VOID*.lnk на рабочем столе / в меню Пуск не найдены (для Portable — используйте закрепление или пересоздайте ярлык).",
+          });
+        });
+      });
+    }
     case "aiStatus":
       return ai ? ai.getStatus() : { enabled: false, providers: [], catalog: [], models: [], messages: [], actionLog: [] };
     case "aiSend":
@@ -2258,8 +2351,8 @@ else
       backgroundColor: isGlassActive() ? "#00000000" : "#111318",
       backgroundMaterial: isGlassActive() && process.platform === "win32" ? "acrylic" : "none",
       titleBarStyle: "hidden",
-      titleBarOverlay: { color: isGlassActive() ? "#00000000" : "#20242b", symbolColor:"#e9edf4", height:32 },
-      icon: path.join(__dirname, "void.ico"),
+      titleBarOverlay: { color: isGlassActive() ? "#00000000" : "#20242b", symbolColor:"#e9edf4", height: (data.prefs.designProfile === "zen" || data.prefs.designProfile === "arc" || (data.prefs.designProfile === "void" && data.prefs.zen) || (data.prefs.designProfile === "edge" && data.prefs.verticalTabs)) ? 44 : 36 },
+      icon: voidLogoIconPath(data.prefs.voidLogo),
       webPreferences: { ...prefs, preload: path.join(__dirname, "preload.js") },
     });
     services.backdrop(win, { ...data.prefs, glass: isGlassActive() });

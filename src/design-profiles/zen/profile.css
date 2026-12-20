@@ -132,7 +132,9 @@ body.profile-zen #nav {
   width: calc(var(--side) - 14px); height: 34px; padding: 0; border: 0;
   background: transparent !important;
 }
-body.profile-zen #nav > button { display: none; }
+body.profile-zen #nav > button,
+body.profile-zen #nav .navLeft,
+body.profile-zen #nav .navRight { display: none !important; }
 body.profile-zen #nav form {
   height: 33px; max-width: none; border: 0;
   background: rgba(20, 21, 26, 0.72); border-radius: 8px; padding: 0 10px; font-size: 12px; gap: 6px;

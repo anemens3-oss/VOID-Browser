@@ -1916,5 +1916,104 @@ dialog.aiDlg .primary:hover { background: #fff; }
 .aiFormGrid .aiInlineChk { flex-direction: row; align-items: center; gap: 8px; }
 .aiFormGrid .aiInlineChk input { width: auto; }
 
+/* Centered Search Bar & Single-Line Aligned Controls (vertical / VOID modes, excluding Zen sidebar-stacked #nav) */
+body.profile-zen #nav .navLeft,
+body.profile-zen #nav .navRight { display: contents; }
+body.vertical:not(.profile-zen) #nav {
+  height: 44px !important;
+  min-height: 44px !important;
+  padding: 0 144px 0 10px !important;
+  display: grid !important;
+  grid-template-columns: minmax(40px, 1fr) minmax(220px, 560px) minmax(180px, 1fr) !important;
+  align-items: center !important;
+  gap: 8px !important;
+  -webkit-app-region: drag;
+}
+body.vertical:not(.profile-zen) #nav .navLeft {
+  display: flex; align-items: center; gap: 4px; justify-self: start; min-width: 0;
+}
+body.vertical:not(.profile-zen) #nav .navRight {
+  display: flex; align-items: center; gap: 4px; justify-self: end; min-width: 0;
+}
+body.vertical:not(.profile-zen) #nav form {
+  width: 100% !important;
+  max-width: 560px !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  margin: 0 auto !important;
+  justify-self: center !important;
+  align-items: center !important;
+  display: flex !important;
+  -webkit-app-region: no-drag;
+}
+body.vertical:not(.profile-zen) #nav button,
+body.vertical:not(.profile-zen) #nav .shieldBtn {
+  width: 30px !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 8px;
+  -webkit-app-region: no-drag;
+}
+@media (max-width: 900px) {
+  body.vertical:not(.profile-zen) #nav {
+    grid-template-columns: auto minmax(140px, 1fr) auto !important;
+  }
+}
+body.profile-void .voidBrandLockup {
+  display: flex; align-items: center; justify-content: center;
+}
+body.profile-void .logo img {
+  width: 20px; height: 20px; object-fit: contain;
+}
+/* Start / Appearance Logo & Startup Animation Studio */
+.brandLogoGrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 10px 0; }
+.brandLogoCard {
+  display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 10px;
+  border-radius: 12px; cursor: pointer; background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.09); color: inherit; transition: border-color .15s, background .15s;
+}
+.brandLogoCard:hover { border-color: rgba(138,164,255,0.45); background: rgba(138,164,255,0.08); }
+.brandLogoCard.on { border-color: #60a5fa; background: rgba(96,165,250,0.16); box-shadow: 0 0 0 1px #60a5fa inset; }
+.brandLogoCard img { width: 56px; height: 56px; object-fit: contain; }
+.brandLogoCard strong { font-size: 12px; }
+.brandLogoCard small { font-size: 10.5px; color: var(--muted); }
+.brandPreviewStage {
+  position: relative; width: 100%; max-width: 480px; aspect-ratio: 16 / 9; margin: 10px 0;
+  border-radius: 12px; overflow: hidden; background: #000; border: 1px solid rgba(255,255,255,0.12);
+}
+.brandPreviewStage video { width: 100%; height: 100%; object-fit: contain; display: block; }
+/* Upgraded Hotkeys Editor */
+.hkFilterBar { display: flex; gap: 8px; margin-bottom: 10px; }
+.hkFilterBar input { flex: 1; min-width: 0; }
+.hkCatTitle { margin: 14px 0 6px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.hkRow {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 7px 10px; border-radius: 9px; background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.07); margin-bottom: 5px;
+}
+.hkRow.conflict { border-color: rgba(251,191,36,0.55); background: rgba(251,191,36,0.08); }
+.hkMeta { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.hkMeta strong { font-size: 12.5px; }
+.hkMeta small { font-size: 10.5px; color: #fde68a; }
+.hkCtrl { display: flex; align-items: center; gap: 4px; flex: none; }
+.hkCtrl input[data-bind] { width: 158px; text-align: center; cursor: pointer; font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 7px; padding: 5px 8px; }
+.hkCtrl input[data-bind]:focus { border-color: #60a5fa; outline: none; }
+/* Startup Splash Overlay (streaming video, skip hint) */
+#launch {
+  position: fixed; inset: 0; z-index: 9999; background: #000;
+  display: grid; place-items: center; cursor: pointer;
+}
+#launch video { width: 100%; height: 100%; max-width: 100vw; max-height: 100vh; object-fit: contain; display: block; }
+#launch .launchSkip {
+  position: absolute; bottom: 22px; right: 26px; font-size: 11.5px; color: rgba(255,255,255,0.62);
+  padding: 5px 10px; border-radius: 99px; background: rgba(255,255,255,0.08); pointer-events: none;
+}
+@media (max-width: 680px) { .brandLogoGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
 
 

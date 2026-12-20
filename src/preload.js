@@ -5,16 +5,17 @@ function update(state) {
   return state;
 }
 window.addEventListener("keydown", (e) => {
-  if (e.target?.dataset?.bind || e.metaKey) return;
+  if (e.target?.dataset?.bind) return;
   if (e.target?.id === "address" && !document.getElementById("suggest")?.hidden && e.code === "Escape") return;
-  let id = (e.ctrlKey ? "Ctrl+" : "") + (e.altKey ? "Alt+" : "") + (e.shiftKey ? "Shift+" : "") + e.code;
-  if (keys.includes(id) || id === "Escape" || id === "F5") {
+  let id = (e.ctrlKey ? "Ctrl+" : "") + (e.altKey ? "Alt+" : "") + (e.shiftKey ? "Shift+" : "") + (e.metaKey ? "Win+" : "") + e.code;
+  if (id && (keys.includes(id) || id === "Escape" || id === "F5")) {
     e.preventDefault();
     ipcRenderer.send("ui-key", {
       type: "keyDown",
       control: e.ctrlKey,
       alt: e.altKey,
       shift: e.shiftKey,
+      meta: e.metaKey,
       code: e.code,
     });
   }

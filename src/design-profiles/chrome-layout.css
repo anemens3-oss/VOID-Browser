@@ -28,7 +28,7 @@ body[class*="profile-"] #surface .control .wrap {
   .control .wrap .row:has(input[type=range]) > span {flex-basis:100% !important}
   .control .wrap .row input[type=range] {flex:1; min-width:60px}
 }
-body.Glass:not(.zeroGlass):not(.stealth) :is(#rail,#strip,#nav,#dock,#bookmarksBar):not([hidden]) {
+body.Glass:not(.zeroGlass):not(.stealth):not(.acrylic) :is(#rail,#strip,#nav,#dock,#bookmarksBar):not([hidden]) {
   background-color:color-mix(in srgb,color-mix(in srgb,var(--bar) 82%,var(--tint)) var(--alpha),transparent) !important;
   backdrop-filter:blur(var(--blur)) saturate(125%) !important;
   background-image:-webkit-cross-fade(url(grain.svg),url(blank.svg),calc(1 - var(--grain))) !important;

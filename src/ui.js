@@ -454,12 +454,32 @@ function render(next, force = false) {
   p = s.prefs;
   if (!splashHandled) {
     splashHandled = true;
-    if (p.launchSplash && launch) {
+    const done = () => {
+      if (launchVideo) {
+        try { launchVideo.pause(); launchVideo.removeAttribute("src"); launchVideo.load(); } catch {}
+      }
+      window.removeEventListener("keydown", onSkip, true);
+      launch?.remove();
+    };
+    const onSkip = () => done();
+    if (p.launchSplash && launch && launchVideo) {
+      const animId = Math.max(1, Math.min(4, Number(p.launchAnim || p.voidLogo || 1)));
+      launchVideo.src = `branding/void-startup-${animId}.mp4`;
+      launchVideo.muted = !p.launchSound;
+      launchVideo.volume = Math.max(0, Math.min(1, Number(p.launchVolume ?? 70) / 100));
       launch.hidden = false;
-      launchVideo?.play().catch(finishLaunch);
-      setTimeout(finishLaunch, 2400);
+      launch.onclick = done;
+      window.addEventListener("keydown", onSkip, true);
+      launchVideo.onended = done;
+      launchVideo.onerror = done;
+      launchVideo.play().catch(() => {
+        // Autoplay with audio may be blocked before gesture — fall back smoothly to muted
+        launchVideo.muted = true;
+        launchVideo.play().catch(done);
+      });
+      setTimeout(done, 4600);
     } else {
-      finishLaunch();
+      done();
     }
   }
   t = s.tabs.find((x) => x.id === s.activeId);
@@ -553,7 +573,7 @@ function render(next, force = false) {
   }
   $("welcome").innerHTML = "";
   let logo =
-    '<button class="logo" data-act="' + (p.designProfile === "zen" ? "panel" : "home") + '"' + (p.designProfile === "zen" ? ' data-val="menu" aria-label="Меню"' : "") + '><img src="void-mark.png" alt="VOID">' +
+    '<button class="logo" data-act="' + (p.designProfile === "zen" ? "panel" : "home") + '"' + (p.designProfile === "zen" ? ' data-val="menu" aria-label="Меню"' : "") + '><img src="branding/void-logo-' + (p.voidLogo || 1) + '.png" alt="VOID">' +
     (mini ? "" : "VOID" + (t.private ? '<small class="stealthBadge">STEALTH</small>' : "")) +
     "</button>";
   let spaces =
@@ -597,6 +617,7 @@ function render(next, force = false) {
     btn("home", "house", "Стартовая");
   const railKey = JSON.stringify([
     p.designProfile,
+    p.voidLogo || 1,
     side,
     [...collapsedGroups],
     mini,
@@ -675,13 +696,16 @@ function render(next, force = false) {
   const langKey = p.language || "ru";
   if (n.dataset.mode !== mode + ":" + p.designProfile + ":" + langKey) {
     n.dataset.mode = mode + ":" + p.designProfile + ":" + langKey;
-    n.innerHTML =
-      (mode === "top"
-        ? arrows
-        : btn("panel", "list-filter", "Поиск по вкладкам", "", "tabs")) +
-      '<form><span id="security" class="flex"></span><input id="address" placeholder="' + (p.designProfile === "zen" ? "Search..." : tr("searchPlaceholder")) + '" spellcheck="false" autocomplete="off" aria-controls="suggest"><div id="suggest" class="suggestBox" role="listbox" hidden></div></form>' +
-      (mode === "top" ? '<span id="extToolbar" class="extToolbar"></span>' : '') +
-      (profileToolbar[p.designProfile] || profileToolbar.void).map((k) => toolbarButton(k, design)).join("");
+    const formHtml = '<form><span id="security" class="flex"></span><input id="address" placeholder="' + (p.designProfile === "zen" ? "Search..." : tr("searchPlaceholder")) + '" spellcheck="false" autocomplete="off" aria-controls="suggest"><div id="suggest" class="suggestBox" role="listbox" hidden></div></form>';
+    const tbHtml = (profileToolbar[p.designProfile] || profileToolbar.void).map((k) => toolbarButton(k, design)).join("");
+    if (mode === "side") {
+      n.innerHTML =
+        '<div class="navLeft">' + btn("panel", "list-filter", "Поиск по вкладкам", "", "tabs") + '</div>' +
+        formHtml +
+        '<div class="navRight">' + tbHtml + '</div>';
+    } else {
+      n.innerHTML = arrows + formHtml + '<span id="extToolbar" class="extToolbar"></span>' + tbHtml;
+    }
   }
   const pinnedExts = (s.extensions || []).filter((x) => x.enabled && x.pinned !== false);
   const extSig = pinnedExts.map((x) => x.id + ":" + (x.iconData ? 1 : 0)).join("|");
@@ -1219,48 +1243,110 @@ function panels() {
         "</div>";
       break;
     case "keys": {
-      let labels = {
-        address: "Адресная строка",
-        new: "Новая вкладка",
-        close: "Закрыть вкладку",
-        reload: "Обновить",
-        find: "Поиск на странице",
-        downloads: "Загрузки",
-        history: "История",
-        bookmark: "Закладка",
-        private: "Инкогнито",
-        undo: "Вернуть закрытую вкладку",
-        tabs: "Поиск по вкладкам",
-        studio: "VOID Studio",
-        next: "Следующая вкладка",
-        ai: "Открыть VOID AI",
-        screenshot: "Скриншот страницы",
-        bossKey: "Boss Key (скрыть окна и звук)",
-        spacePrev: "Предыдущее пространство",
-        spaceNext: "Следующее пространство",
-      };
+      const keyGroups = [
+        ["Вкладки", [
+          ["new", "Новая вкладка"],
+          ["close", "Закрыть вкладку"],
+          ["undo", "Восстановить закрытую вкладку"],
+          ["next", "Следующая вкладка"],
+          ["prev", "Предыдущая вкладка"],
+          ["pin", "Закрепить / открепить вкладку"],
+          ["duplicate", "Дублировать вкладку"],
+          ["tabs", "Поиск по вкладкам"],
+        ]],
+        ["Окна", [
+          ["newWindow", "Новое окно"],
+          ["fullscreen", "Полноэкранный режим"],
+          ["bossKey", "Boss Key (скрыть окна и звук)"],
+        ]],
+        ["Навигация", [
+          ["address", "Адресная строка"],
+          ["reload", "Обновить страницу"],
+          ["back", "Назад"],
+          ["forward", "Вперёд"],
+          ["home", "Стартовая страница"],
+          ["find", "Поиск на странице"],
+        ]],
+        ["Загрузки", [
+          ["downloads", "Менеджер загрузок"],
+        ]],
+        ["Закладки", [
+          ["bookmark", "Добавить / убрать закладку"],
+          ["bookmarks", "Менеджер закладок"],
+        ]],
+        ["История", [
+          ["history", "Открыть историю"],
+        ]],
+        ["Скриншоты", [
+          ["screenshot", "Скриншот страницы"],
+        ]],
+        ["VOID AI", [
+          ["ai", "Открыть VOID AI"],
+        ]],
+        ["Режимы Classic и Zen", [
+          ["toggleMode", "Переключить Classic ↔ Zen"],
+          ["spacePrev", "Предыдущее пространство"],
+          ["spaceNext", "Следующее пространство"],
+          ["studio", "VOID Studio (темы и логотип)"],
+        ]],
+        ["Приватность", [
+          ["private", "Новое приватное окно"],
+          ["clearData", "Очистка данных и приватность"],
+        ]],
+        ["Дополнительные инструменты", [
+          ["commands", "Командная палитра"],
+          ["settings", "Настройки браузера"],
+          ["devtools", "Инструменты разработчика"],
+        ]],
+      ];
+      const flatLabels = Object.fromEntries(keyGroups.flatMap(([, rows]) => rows));
+      const fmtKey = (raw) => String(raw || "")
+        .replaceAll("Key", "")
+        .replaceAll("Digit", "")
+        .replace("Comma", ",")
+        .replace("Period", ".")
+        .replace("Slash", "/")
+        .replace("Minus", "-")
+        .replace("Equal", "=")
+        .replace("BracketLeft", "[")
+        .replace("BracketRight", "]");
+      const owners = {};
+      for (const [kid, kval] of Object.entries(p.keys || {})) {
+        if (!kval) continue;
+        (owners[kval] ||= []).push(kid);
+      }
+      const conflictTotal = Object.values(owners).filter((a) => a.length > 1).length;
+      const hkQ = String(window._hkQuery || "").trim().toLowerCase();
       body =
         field("smooth", "Плавное колесо") +
         field("scrollMs", "Длительность, мс", [50, 450]) +
         field("scrollPower", "Интенсивность, %", [40, 180]) +
         field("gestures", "ПКМ влево/вправо на панелях — назад/вперёд") +
-        '<p>Выберите поле и нажмите Ctrl/Alt/Shift с буквой, цифрой, стрелкой, запятой, Tab или F1–F12.</p><div id="keyError" role="status"></div>' +
-        Object.entries(labels)
-          .map(
-            ([id, label]) =>
-              '<label class="row"><span>' +
-              label +
-              '</span><input readonly data-bind="' +
-              id +
-              '" value="' +
-              esc((p.keys[id] || "")
-                .replaceAll("Key", "")
-                .replaceAll("Digit", "")
-                .replace("Comma", ",")) +
-              '"></label>',
-          )
-          .join("") +
-        '<div class="actionRow">' + action("resetKeys", "По умолчанию") + action("applyBossKey", "Проверить Boss Key") + '</div>';
+        '<h3>Настраиваемые сочетания клавиш (11 категорий)</h3>' +
+        '<p class="muted">Нажмите на поле и введите сочетание (Ctrl, Alt, Shift, Win, буквы, цифры, стрелки, Home/End/Delete, Space, F1–F12). Пустое значение отключает комбинацию.</p>' +
+        '<div class="hkFilterBar"><input id="hkSearch" type="search" placeholder="Поиск команды…" value="' + esc(window._hkQuery || "") + '">' +
+        '<button type="button" class="btn sm" data-act="resetKeys">По умолчанию</button>' +
+        '<button type="button" class="btn sm" data-act="applyBossKey">Проверить Boss Key</button></div>' +
+        (conflictTotal ? '<div class="conflictBanner" role="status">⚠ Обнаружены конфликты сочетаний: ' + conflictTotal + '. Измените или очистите дубликаты.</div>' : '') +
+        '<div id="keyError" role="status" style="color:#fde68a;font-size:12px;margin-bottom:6px"></div>' +
+        keyGroups.map(([cat, rows]) => {
+          const vis = rows.filter(([id, lbl]) => !hkQ || `${cat} ${lbl} ${id} ${fmtKey(p.keys[id])}`.toLowerCase().includes(hkQ));
+          if (!vis.length) return "";
+          return '<div class="hkCatTitle">' + esc(cat) + '</div>' + vis.map(([id, label]) => {
+            const curVal = p.keys[id] || "";
+            const dupWith = curVal ? (owners[curVal] || []).filter((x) => x !== id) : [];
+            const conflictNote = dupWith.length
+              ? '<small>Конфликт с: ' + esc(dupWith.map((x) => flatLabels[x] || x).join(", ")) + '</small>'
+              : "";
+            return '<div class="hkRow' + (dupWith.length ? " conflict" : "") + '">' +
+              '<div class="hkMeta"><strong>' + esc(label) + '</strong>' + conflictNote + '</div>' +
+              '<div class="hkCtrl">' +
+              '<input readonly data-bind="' + esc(id) + '" placeholder="Не назначено" value="' + esc(fmtKey(curVal)) + '">' +
+              '<button type="button" class="btn sm" data-act="hkClear" data-val="' + esc(id) + '" title="Удалить сочетание">×</button>' +
+              '<button type="button" class="btn sm" data-act="hkResetOne" data-val="' + esc(id) + '" title="Вернуть стандартное">↺</button>' +
+              '</div></div>';
+          }).join("");
+        }).join("");
       break;
     }
     case "studio": {
@@ -1276,8 +1362,38 @@ function panels() {
         ["nord", "Nord", "#88c0d0"],
         ["paper-light", "Светлая бумага", "#6366f1"],
       ];
+      const logoChoices = [
+        [1, "VOID Logo 1", "Ribbon V · Anim 1"],
+        [2, "VOID Logo 2", "Orbit V · Anim 2"],
+        [3, "VOID Logo 3", "Aperture · Anim 3"],
+        [4, "VOID Logo 4", "Obsidian Sphere · Anim 4"],
+      ];
+      const curLogo = Math.max(1, Math.min(4, Number(p.voidLogo || 1)));
+      const curAnim = Math.max(1, Math.min(4, Number(p.launchAnim || curLogo)));
+      const launchAnimOpts = [1, 2, 3, 4].map((n) => '<option value="' + n + '"' + (curAnim === n ? ' selected' : '') + '>Animation ' + n + ' (VOID Logo ' + n + ')</option>').join("");
       body =
         modeControl() +
+        '<h3>Логотип и запуск</h3>' +
+        '<p class="muted">Выбор логотипа автоматически меняет иконку окна, панели задач, боковой панели и привязанную анимацию запуска (1↔1, 2↔2, 3↔3, 4↔4).</p>' +
+        '<div class="brandLogoGrid">' +
+        logoChoices.map(([num, title, sub]) =>
+          '<button type="button" class="brandLogoCard' + (curLogo === num ? ' on' : '') + '" data-act="setVoidLogo" data-val="' + num + '">' +
+          '<img src="branding/void-logo-' + num + '.png" alt="' + title + '">' +
+          '<strong>' + title + '</strong><small>' + sub + '</small></button>'
+        ).join("") +
+        '</div>' +
+        '<div class="actionRow" style="margin-bottom:10px">' +
+        '<button type="button" class="btn sm" data-act="updateShortcutIcon">Обновить иконку ярлыка Windows</button>' +
+        '<button type="button" class="btn sm primary" data-act="previewLaunchAnim">Предпросмотр анимации ' + curAnim + '</button>' +
+        '</div>' +
+        '<div id="shortcutIconStatus" class="muted" style="font-size:12px;margin-bottom:8px"></div>' +
+        '<div id="brandPreviewBox" class="brandPreviewStage" hidden><video id="brandPreviewVideo" playsinline controls preload="none"></video></div>' +
+        field("launchSplash", "Показывать анимацию запуска (пропуск клавишей или кликом)") +
+        '<label class="row"><span>Анимация запуска</span><select data-pref="launchAnim" aria-label="Анимация запуска">' +
+        [1, 2, 3, 4].map((n) => '<option value="' + n + '"' + (curAnim === n ? ' selected' : '') + '>Animation ' + n + ' (VOID Logo ' + n + ')</option>').join("") +
+        '</select></label>' +
+        field("launchSound", "Звук анимации запуска") +
+        field("launchVolume", "Громкость анимации запуска, %", [0, 100]) +
         '<h3>Цветовая гамма</h3><div class="schemeGrid">' +
         schemes.map(([id, label, color]) =>
           '<button type="button" class="schemeChip' + ((p.colorScheme || "default") === id ? ' on' : '') + '" data-act="colorScheme" data-val="' + id + '">' +
@@ -1736,6 +1852,48 @@ document.onclick = async (e) => {
     }
     return;
   }
+  if (a === "setVoidLogo") {
+    const n = Math.max(1, Math.min(4, Number(v) || 1));
+    await cmd("prefs", { voidLogo: n, launchAnim: n });
+    const box = $("brandPreviewBox");
+    if (box && !box.hidden) {
+      const pv = $("brandPreviewVideo");
+      if (pv) { pv.src = `branding/void-startup-${n}.mp4`; pv.muted = !p.launchSound; pv.play().catch(() => {}); }
+    }
+    render(await cmd("state"), true);
+    return;
+  }
+  if (a === "updateShortcutIcon") {
+    const out = $("shortcutIconStatus");
+    if (out) out.textContent = "Обновление иконки…";
+    const res = await cmd("updateShortcutIcon", p.voidLogo || 1);
+    if (out) out.textContent = res?.note || (res?.ok ? "Иконка обновлена." : "Не удалось обновить ярлык.");
+    return;
+  }
+  if (a === "previewLaunchAnim") {
+    const box = $("brandPreviewBox"), pv = $("brandPreviewVideo");
+    if (!box || !pv) return;
+    const n = Math.max(1, Math.min(4, Number(p.launchAnim || p.voidLogo || 1)));
+    box.hidden = false;
+    pv.src = `branding/void-startup-${n}.mp4`;
+    pv.muted = !p.launchSound;
+    pv.volume = Math.max(0, Math.min(1, Number(p.launchVolume ?? 70) / 100));
+    pv.currentTime = 0;
+    pv.play().catch(() => {});
+    return;
+  }
+  if (a === "hkClear") {
+    await cmd("prefs", { keys: { ...p.keys, [v]: "" } });
+    render(await cmd("state"), true);
+    return;
+  }
+  if (a === "hkResetOne") {
+    const nextKeys = { ...p.keys };
+    delete nextKeys[v];
+    await cmd("prefs", { keys: nextKeys });
+    render(await cmd("state"), true);
+    return;
+  }
   if (a === "aiResetUsage") {
     const res = await cmd("aiResetUsage");
     if (res?.status) aiState = res.status;
@@ -2143,18 +2301,25 @@ document.onkeydown = (e) => {
     }
   }
   const id = e.target.dataset.bind;
+  if (!id) return;
+  if (e.code === "Escape") { e.target.blur(); return; }
+  if (e.code === "Backspace" && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    e.preventDefault();
+    cmd("prefs", { keys: { ...p.keys, [id]: "" } });
+    return;
+  }
   if (
-    !id ||
-    e.metaKey ||
-    !/^(Key[A-Z]|Digit[0-9]|Comma|Tab|ArrowLeft|ArrowRight|ArrowUp|ArrowDown|F(?:[1-9]|1[0-2]))$/.test(e.code) ||
-    (!e.ctrlKey && !e.altKey && !/^F(?:[1-9]|1[0-2])$/.test(e.code))
+    !/^(Key[A-Z]|Digit[0-9]|Comma|Period|Slash|Minus|Equal|BracketLeft|BracketRight|Space|Tab|Home|End|Delete|Backspace|ArrowLeft|ArrowRight|ArrowUp|ArrowDown|F(?:[1-9]|1[0-2]))$/.test(e.code) ||
+    (!e.ctrlKey && !e.altKey && !e.metaKey && !/^F(?:[1-9]|1[0-2])$/.test(e.code))
   )
     return;
   e.preventDefault();
-  let key = (e.ctrlKey ? "Ctrl+" : "") + (e.altKey ? "Alt+" : "") + (e.shiftKey ? "Shift+" : "") + e.code;
-  if (Object.entries(p.keys).some(([k, v]) => k !== id && v === key)) {
-    $("keyError").textContent = "Сочетание уже используется";
-    return;
+  let key = (e.ctrlKey ? "Ctrl+" : "") + (e.altKey ? "Alt+" : "") + (e.shiftKey ? "Shift+" : "") + (e.metaKey ? "Win+" : "") + e.code;
+  const dup = Object.entries(p.keys).find(([k, v]) => k !== id && v === key);
+  if (dup) {
+    $("keyError").textContent = `⚠ Сочетание ${key} уже назначено команде «${dup[0]}». Сохранено с предупреждением — очистите или измените дубликат.`;
+  } else if ($("keyError")) {
+    $("keyError").textContent = "";
   }
   cmd("prefs", { keys: { ...p.keys, [id]: key } });
 };
@@ -2209,7 +2374,7 @@ document.onchange = async (e) => {
       [k]:
         el.type === "checkbox"
           ? el.checked
-          : el.type === "range"
+          : el.type === "range" || k === "launchAnim" || k === "voidLogo"
             ? +el.value
             : el.value,
     });
@@ -2277,6 +2442,14 @@ document.oninput = (e) => {
   if (e.target.id === "catalogQuery") {
     query = e.target.value;
     filterTiles();
+  }
+  if (e.target.id === "hkSearch") {
+    window._hkQuery = e.target.value;
+    const pos = e.target.selectionStart;
+    render(s, true);
+    const ni = $("hkSearch");
+    if (ni) { ni.focus(); try { ni.setSelectionRange(pos, pos); } catch {} }
+    return;
   }
   if (e.target.id === "aiModelSearchInput") {
     aiModelSearch = e.target.value;

@@ -1,5 +1,31 @@
 # VOID Browser — Changelog (`VOID_CHANGELOG.md`)
 
+## [0.7.0-alpha.3 — Branding, Startup Animations, Centered Bar & 11-Category Hotkeys] — 2026-12-20
+
+### Synced from GitHub (`4958f42`)
+- Merged upstream `origin/main` (`AI Hub` onboarding, `src/ai-logos/`, `extension-anchor.js`, `chrome-layout.css`, `browser-registration.nsh`, `popup.js` refinements, `electron-chrome-extensions`, `VOID_DEVELOPMENT_STATUS.md`). Installed `electron-chrome-extensions` via `npm install`.
+
+### Added
+- **Four VOID Brand Logos (`src/branding/void-logo-1..4.{png,ico}`)**:
+  - Cleanly extracted from the user-supplied 4-logo sheet via `tools/extract-branding.js` with transparent border flood-fill matting (`256×256` RGBA PNG + multi-size Windows PNG-in-ICO `16/32/48/64/128/256`).
+  - Selector in `Внешний вид → Логотип и запуск` auto-links logo choice to startup animation (`1↔1`, `2↔2`, `3↔3`, `4↔4`), updates the running window/taskbar icon live (`win.setIcon`), updates sidebar logo (`railKey`), and provides **`Обновить иконку ярлыка Windows`** (copies `.ico` outside `.asar` to `userData/branding/` and updates existing `VOID*.lnk` shortcuts via `WScript.Shell` without modifying Windows system files).
+- **Four Startup Animations (`src/branding/void-startup-1..4.mp4`)**:
+  - Extracted initial `3.80 s` of each scene from the user's videos (`v1`: `0.00–3.80 s` without corner mark; `v2`: `10.00–13.80 s`, `20.25–24.05 s`, `30.22–34.02 s`), preserving original aspect ratio (`1280×720`, H.264 `yuv420p`, `+faststart`, AAC audio with smooth fade-out, `303–422 KB` each, `~1.4 MB` total).
+  - Unpacked via `asarUnpack` (`src/branding/**/*`) for fast byte-range streaming in both Installer and Portable builds.
+  - Settings: enable/disable (`launchSplash`), logo & animation link, inline preview player, sound toggle (`launchSound`) + volume (`launchVolume`), instant skip by any keypress or click, full resource release on end/skip.
+- **Upgraded 11-Category Hotkeys Editor (`src/profile.js`, `src/preload.js`, `src/main.js`, `src/ui.js`)**:
+  - 30+ real commands across all 11 categories (`Вкладки`, `Окна`, `Навигация`, `Загрузки`, `Закладки`, `История`, `Скриншоты`, `VOID AI`, `Режимы Classic и Zen`, `Приватность`, `Дополнительные инструменты`), preserving `Boss Key` (`Ctrl+Shift+KeyB`).
+  - Supports `Ctrl`, `Alt`, `Shift`, `Win` (`Meta`/`Super`), `F1–F12`, `Home/End/Delete/Backspace/Space`, arrows & punctuation; live conflict highlighting with warning text, clear (`×`), single-row reset (`↺`), search box, full reset, real execution, and restart persistence.
+
+### Changed & Fixed
+- **Top Bar Layout & Start Page**:
+  - Centered address bar (`#nav form`) in vertical/VOID modes via CSS Grid (`body.vertical:not(.profile-zen) #nav`), height locked to `44px` matching dynamic `titleBarOverlay.height = isSide ? 44 : 36` (toolbar/caption vertical drift `0.5px`).
+  - Removed Extensions puzzle button (`openCws`) from `#nav` across profiles and moved Extensions cleanly into an in-popup submenu inside the three-dots (`...`) menu (`src/popup.js`).
+  - Removed `.voidHeroMark` logo icon from the Start Page hero, leaving only the `VOID` wordmark.
+- Fixed Zen sidebar `#nav` wrapper selectors (`.navLeft`/`.navRight` hidden in `zen/profile.css`) so Zen's sidebar `Search...` pill stays spotless.
+- Fixed `chrome-layout.css` glass rule (`:not(.acrylic)`) so Windows 11 native Acrylic never double-blurs (`bf: "none"`).
+- Fixed numeric coercion for `launchAnim`/`voidLogo` `<select>` changes and `railKey` cache invalidation when switching `voidLogo`.
+
 ## [0.7.0-alpha.2 — Universal AI Provider System] — 2026-12-20
 
 ### Added

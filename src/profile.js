@@ -1,22 +1,47 @@
 const hotkeys = {
-  address: "Ctrl+KeyL",
+  // Вкладки
   new: "Ctrl+KeyT",
   close: "Ctrl+KeyW",
-  reload: "Ctrl+KeyR",
-  find: "Ctrl+KeyF",
-  downloads: "Ctrl+KeyJ",
-  history: "Ctrl+KeyH",
-  bookmark: "Ctrl+KeyD",
-  private: "Ctrl+Shift+KeyN",
   undo: "Ctrl+Shift+KeyT",
-  tabs: "Ctrl+Shift+KeyA",
-  studio: "Ctrl+Comma",
   next: "Ctrl+Tab",
-  ai: "Ctrl+Shift+KeyI",
-  screenshot: "Ctrl+Shift+KeyS",
+  prev: "Ctrl+Shift+Tab",
+  pin: "Alt+KeyP",
+  duplicate: "Ctrl+Shift+KeyD",
+  tabs: "Ctrl+Shift+KeyA",
+  // Окна
+  newWindow: "Ctrl+KeyN",
+  fullscreen: "F11",
   bossKey: "Ctrl+Shift+KeyB",
+  // Навигация
+  address: "Ctrl+KeyL",
+  reload: "Ctrl+KeyR",
+  back: "Alt+ArrowLeft",
+  forward: "Alt+ArrowRight",
+  home: "Alt+Home",
+  find: "Ctrl+KeyF",
+  // Загрузки
+  downloads: "Ctrl+KeyJ",
+  // Закладки
+  bookmark: "Ctrl+KeyD",
+  bookmarks: "Ctrl+Shift+KeyO",
+  // История
+  history: "Ctrl+KeyH",
+  // Скриншоты
+  screenshot: "Ctrl+Shift+KeyS",
+  // VOID AI
+  ai: "Ctrl+Shift+KeyI",
+  // Режимы Classic и Zen
+  toggleMode: "Ctrl+Shift+KeyZ",
   spacePrev: "Ctrl+Alt+ArrowLeft",
   spaceNext: "Ctrl+Alt+ArrowRight",
+  studio: "Ctrl+Comma",
+  // Приватность
+  private: "Ctrl+Shift+KeyN",
+  clearData: "Ctrl+Shift+Delete",
+  // Дополнительные инструменты
+  commands: "Ctrl+Shift+KeyP",
+  settings: "Alt+Comma",
+  devtools: "F12",
 };
 const { designProfiles } = require("./design-profiles/profiles");
 const defaults = {
@@ -96,7 +121,11 @@ const defaults = {
   gxRamLimit: 0,
   gxNetLimit: 0,
   gxSounds: false,
-  launchSplash: false,
+  voidLogo: 1,
+  launchAnim: 1,
+  launchSplash: true,
+  launchSound: false,
+  launchVolume: 70,
   tabStyle: "standard",
   tabRadius: 8,
   tabCompact: false,
@@ -220,6 +249,9 @@ function clean(p = {}) {
     ["siteDarkIntensity", 20, 100],
     ["eyeCareStrength", 5, 70],
     ["dlParallel", 1, 8],
+    ["voidLogo", 1, 4],
+    ["launchAnim", 1, 4],
+    ["launchVolume", 0, 100],
   ])
     obj[k] = Math.max(min, Math.min(max, Math.round(obj[k])));
   for (let [k, allowed] of Object.entries({
@@ -271,14 +303,14 @@ function clean(p = {}) {
   if (!["top", "center", "bottom", "left", "right"].includes(obj.position))
     obj.position = "center";
   obj.keys = { ...hotkeys };
-  const KEY_RE = /^(?:(?:Ctrl|Shift|Alt)\+)+(?:Key[A-Z]|Digit[0-9]|Comma|Tab|ArrowLeft|ArrowRight|ArrowUp|ArrowDown|F(?:[1-9]|1[0-2]))$|^F(?:[1-9]|1[0-2])$/;
+  const KEY_RE = /^(?:(?:Ctrl|Shift|Alt|Win)\+)+(?:Key[A-Z]|Digit[0-9]|Comma|Period|Slash|Minus|Equal|BracketLeft|BracketRight|Space|Tab|Home|End|Delete|Backspace|ArrowLeft|ArrowRight|ArrowUp|ArrowDown|F(?:[1-9]|1[0-2]))$|^F(?:[1-9]|1[0-2])$/;
   if (p.keys && typeof p.keys === "object") {
     const merged = { ...hotkeys };
     for (const k of Object.keys(hotkeys)) {
-      if (typeof p.keys[k] === "string" && KEY_RE.test(p.keys[k])) merged[k] = p.keys[k];
+      if (p.keys[k] === "") merged[k] = "";
+      else if (typeof p.keys[k] === "string" && KEY_RE.test(p.keys[k])) merged[k] = p.keys[k];
     }
-    const vals = Object.values(merged);
-    if (new Set(vals).size === vals.length) obj.keys = merged;
+    obj.keys = merged;
   }
   return obj;
 }

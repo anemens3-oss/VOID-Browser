@@ -60,7 +60,7 @@ function buildMainMenu(d) {
         row("panel", "downloads", "download", "Загрузки", "Ctrl+J") +
         row("panel", "bookmarks", "star", "Закладки и списки", "", {chev:true}) +
         row("panel", "tabs", "layers", "Группы вкладок", "", {chev:true}) +
-        row("panel", "store", "puzzle", "Расширения", "", {chev:true}) +
+        row("sub", "store", "puzzle", "Расширения", "", { chev: true }) +
         row("panel", "privacy", "trash-2", "Данные браузера", "Ctrl+Shift+Del") +
         sep() + zoomRow(z,true) + sep() +
         row("print", "", "printer", "Печать…", "Ctrl+P", {disabled:!hasUrl}) +
@@ -108,7 +108,7 @@ function buildMainMenu(d) {
         row("panel", "history", "history", "История", "Ctrl+H") +
         row("panel", "tabs", "layers", "Группы вкладок", "", { chev: true }) +
         row("panel", "downloads", "download", "Загрузки", "Ctrl+J") +
-        row("panel", "store", "puzzle", "Расширения") +
+        row("sub", "store", "puzzle", "Расширения", "", { chev: true }) +
         row("toggleVertical", "", "panel-left", d.verticalTabs ? "Горизонтальные вкладки" : "Вертикальные вкладки") +
         sep() +
         row("panel", "privacy", "shield-check", "Удалить данные браузера") +
@@ -154,7 +154,7 @@ function buildMainMenu(d) {
         row("panel", "history", "history", "История", "Ctrl+H") +
         row("panel", "downloads", "download", "Загрузки", "Ctrl+J") +
         row("panel", "bookmarks", "bookmark", "Закладки", "", { chev: true }) +
-        row("panel", "store", "puzzle", "Расширения") +
+        row("sub", "store", "puzzle", "Расширения", "", { chev: true }) +
         row("panel", "adblock", "shield-check", "Блокировка рекламы") +
         sep() +
         row("panel", "studio", "palette", "Быстрая настройка (Easy Setup)") +
@@ -179,7 +179,7 @@ function buildMainMenu(d) {
         row("panel", "downloads", "download", "Загрузки", "Ctrl+J") +
         row("panel", "history", "history", "История", "Ctrl+H") +
         row("panel", "bookmarks", "bookmark", "Закладки") +
-        row("panel", "store", "puzzle", "Расширения") +
+        row("sub", "store", "puzzle", "Расширения", "", { chev: true }) +
         row("panel", "adblock", "shield-check", "Блокировщик рекламы") +
         row("panel", "media", "audio-lines", "GX Плеер") +
         commonTail +
@@ -202,7 +202,7 @@ function buildMainMenu(d) {
         row("panel", "history", "history", "История", "Ctrl+H", { chev: true }) +
         row("panel", "bookmarks", "bookmark", "Закладки и списки", "", { chev: true }) +
         row("panel", "downloads", "download", "Загрузки", "Ctrl+J") +
-        row("panel", "store", "puzzle", "Расширения") +
+        row("sub", "store", "puzzle", "Расширения", "", { chev: true }) +
         row("panel", "privacy", "trash-2", "Удалить данные браузера…") +
         sep() +
         zoomRow(z, true) +
@@ -278,7 +278,7 @@ function buildMainMenu(d) {
         row("panel", "history", "history", "История", "Ctrl+H") +
         row("panel", "bookmarks", "bookmark", "Закладки") +
         row("panel", "downloads", "download", "Загрузки", "Ctrl+J") +
-        row("panel", "store", "puzzle", "Расширения") +
+        row("sub", "store", "puzzle", "Расширения", "", { chev: true }) +
         row("panel", "adblock", "shield-check", "AdBlock и приватность") +
         row("panel", "media", "audio-lines", "Media Center") +
         sep() +
@@ -532,6 +532,15 @@ root.addEventListener("click", async (e) => {
   const val = el.dataset.val;
   if (op === "sub") {
     if (val==="back") return renderPopup({...state,kind:"menu"});
+    if (val==="store") {
+      root.dataset.kind="store";
+      root.innerHTML=row("sub","back","chevron-left","Назад")+sep()+buildExtensions(state);
+      requestAnimationFrame(() => {
+        const rect = root.getBoundingClientRect();
+        window.voidPopup.resize(Math.ceil(rect.width), Math.max(root.scrollHeight, Math.ceil(rect.height)));
+      });
+      return;
+    }
     const groups={
       file:[["new","","Новая вкладка"],["newWindow","","Новое окно"],["private","","Приватное окно"],["print","","Печать…"],["panel","import","Импорт…"]],
       edit:[["edit","undo","Отменить"],["edit","copy","Копировать"],["edit","paste","Вставить"],["panel","find","Найти на странице"]],
