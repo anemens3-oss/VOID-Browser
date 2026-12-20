@@ -439,6 +439,14 @@ function profile(data = {}) {
         }))
       : [],
     welcomed: !!data.welcomed,
+    tutorial: {
+      version: 2,
+      completed: !!data.tutorial?.completed,
+      skipped: !!data.tutorial?.skipped,
+      lastStep: Math.max(0, Math.min(7, Number(data.tutorial?.lastStep) || 0)),
+      seenVersion: Math.max(0, Number(data.tutorial?.seenVersion) || 0),
+      dismissedUpdate: Math.max(0, Number(data.tutorial?.dismissedUpdate) || 0),
+    },
     tabs: (Array.isArray(data.tabs) ? data.tabs : [])
       .slice(0, 300)
       .map((t) => ({

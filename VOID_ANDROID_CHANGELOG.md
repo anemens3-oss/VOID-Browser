@@ -1,5 +1,15 @@
 # VOID Browser Android — Changelog (`VOID_ANDROID_CHANGELOG.md`)
 
+## [0.7.0-alpha.5 — Interactive First-Launch Tutorial] — 2026-12-20
+
+### Added
+- **`VoidTutorial.kt`** & persistent onboarding state in **`VoidStore.kt`** (`tutorial_completed`, `tutorial_skipped`, `tutorial_last_step`, `tutorial_seen_version`, `tutorial_lang`):
+  - Full-screen minimalist black-and-white interactive tutorial (8 lessons, RU ↔ EN, responsive phone vertical / tablet 2-col layout, progress bar, Back/Skip/Next/Finish).
+  - Bundled all 8 real `960×540` GIF demos in `android/app/src/main/assets/tutorial/`, rendered natively via `ImageDecoder` + `AnimatedImageDrawable` (API 28+) with `BitmapFactory` fallback (API 26–27).
+  - Auto-shows after startup splash on first launch, persists progress, never repeats after skip/complete, and reopens anytime from Settings (`Интерактивное обучение (8 уроков)`).
+  - Lesson 3 accurately explains Android long-press image menu alongside Windows `Alt + LMB` Save As.
+- Rebuilt Debug APK (`530.6 MB`), Release APK (`528.6 MB`, unsigned), and Release AAB (`249.2 MB`) cleanly (`BUILD SUCCESSFUL`).
+
 ## [0.7.0-alpha.4 — Full Mobile Ecosystem Upgrade] — 2026-12-20
 
 ### Added

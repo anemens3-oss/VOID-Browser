@@ -1,5 +1,17 @@
 # VOID Browser — Changelog (`VOID_CHANGELOG.md`)
 
+## [0.7.0-alpha.5 — Interactive First-Launch Tutorial (8 Lessons + Real GIFs)] — 2026-12-20
+
+### Added
+- **Minimalist Black-and-White Interactive Onboarding (`src/tutorial.js`, `src/design-profiles/base.css`, `src/ui.html`, `src/ui.js`)**:
+  - Full-screen Apple-style dark monochrome tutorial (`#08080A` / `#F5F5F7` / `#8E8E93`) integrated into `#welcome`.
+  - 8 real-feature lessons with dynamic keyboard shortcuts (`p.keys`), RU ↔ EN switcher, progress bar, clickable lesson dots, `Back` / `Skip` / `Next` / `Finish`, keyboard navigation (`ArrowRight`, `ArrowLeft`, `Enter`, `Escape`), and responsive desktop (`2-col`) / narrow (`1-col`) layout.
+  - Persistent onboarding state in `src/profile.js` (`tutorial: { version: 2, completed, skipped, lastStep, seenVersion, dismissedUpdate }`): auto-opens on first launch, preserves mid-tutorial progress across restart, stays hidden after skip/complete, reopens from Settings (`Обучение` / `Tutorial`), and shows a non-blocking update pill for users from older tutorial versions.
+  - **Honest Lesson 3 copy:** accurately explains VOID's real `Alt + Left Click` behavior (opens native Windows «Сохранить как» dialog rather than writing silently without confirmation).
+- **8 Real 16:9 GIF Demonstrations (`src/assets/tutorial/*.gif` + `manifest.json`)**:
+  - Recorded from the live VOID Browser UI via `tools/record-tutorial-gifs.js` (`960×540`, `gifenc` shared 256-color palette, `3.10–4.85 s`, `~1.88 MB` total).
+- **Automated QA (`tools/verify-tutorial.js`)**: 7/7 checks PASS on both source and packaged `VOID Browser.exe` (`0` console/page errors).
+
 ## [0.7.0-alpha.4 — Tab Fidelity, YouTube Optimization, Alt+Click Save As & Custom Hotkey Actions] — 2026-12-20
 
 ### Added

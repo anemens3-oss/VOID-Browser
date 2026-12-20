@@ -1771,13 +1771,41 @@ async function command(c, v) {
       w?.stopFindInPage("clearSelection");
       show("");
       return;
-    case "welcome":
+    case "welcome": {
+      const reason = typeof v === "object" && v?.reason === "skipped" ? "skipped" : "completed";
       data.welcomed = true;
+      data.tutorial = {
+        version: 2,
+        completed: reason === "completed",
+        skipped: reason === "skipped",
+        lastStep: 0,
+        seenVersion: 2,
+        dismissedUpdate: 2,
+      };
       show("");
       break;
+    }
     case "tutorial":
       data.welcomed = false;
+      data.tutorial = {
+        ...(data.tutorial || {}),
+        version: 2,
+        lastStep: 0,
+      };
       show("");
+      break;
+    case "tutorialProgress":
+      data.tutorial = {
+        ...(data.tutorial || {}),
+        version: 2,
+        lastStep: Math.max(0, Math.min(7, Number(v) || 0)),
+      };
+      break;
+    case "tutorialDismissUpdate":
+      data.tutorial = {
+        ...(data.tutorial || {}),
+        dismissedUpdate: 2,
+      };
       break;
     case "prefs":
       if (v.designProfile && v.designProfile !== data.prefs.designProfile) closePopup();

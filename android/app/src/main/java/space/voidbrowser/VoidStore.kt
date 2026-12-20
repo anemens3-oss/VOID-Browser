@@ -98,6 +98,29 @@ class VoidStore(context: Context) {
         get() = prefs.getBoolean("launch_sound", false)
         set(v) { prefs.edit().putBoolean("launch_sound", v).apply() }
 
+    // --- Interactive First-Launch Tutorial State ---
+    val tutorialVersion: Int get() = 2
+
+    var tutorialCompleted: Boolean
+        get() = prefs.getBoolean("tutorial_completed", false)
+        set(v) { prefs.edit().putBoolean("tutorial_completed", v).apply() }
+
+    var tutorialSkipped: Boolean
+        get() = prefs.getBoolean("tutorial_skipped", false)
+        set(v) { prefs.edit().putBoolean("tutorial_skipped", v).apply() }
+
+    var tutorialLastStep: Int
+        get() = prefs.getInt("tutorial_last_step", 0).coerceIn(0, 7)
+        set(v) { prefs.edit().putInt("tutorial_last_step", v.coerceIn(0, 7)).apply() }
+
+    var tutorialSeenVersion: Int
+        get() = prefs.getInt("tutorial_seen_version", 0)
+        set(v) { prefs.edit().putInt("tutorial_seen_version", v).apply() }
+
+    var tutorialLang: String
+        get() = prefs.getString("tutorial_lang", "") ?: ""
+        set(v) { prefs.edit().putString("tutorial_lang", v).apply() }
+
     var blockPopups: Boolean
         get() = prefs.getBoolean("block_popups", true)
         set(v) { prefs.edit().putBoolean("block_popups", v).apply() }

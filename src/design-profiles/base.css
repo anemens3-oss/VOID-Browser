@@ -2036,5 +2036,291 @@ body.profile-void .logo img {
 }
 @media (max-width: 680px) { .brandLogoGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
+/* ============================================================================
+ * INTERACTIVE FIRST-LAUNCH TUTORIAL (Apple-style Minimalist Black & White)
+ * ============================================================================ */
+#welcome.voidTut {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  background: #08080a !important;
+  color: #f5f5f7 !important;
+  text-align: left !important;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  padding: 0;
+  overflow: auto;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  -webkit-app-region: no-drag;
+}
+#welcome.voidTut[hidden] { display: none !important; }
+.vtShell {
+  width: 100%;
+  max-width: 1440px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(18px, 3vw, 36px) clamp(20px, 4vw, 56px);
+  box-sizing: border-box;
+  gap: 20px;
+}
+.vtTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: none;
+}
+.vtBrand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  color: #f5f5f7;
+}
+.vtBrand img {
+  width: 24px !important;
+  height: 24px !important;
+  max-width: 24px !important;
+  object-fit: contain;
+  margin: 0 !important;
+  border-radius: 0 !important;
+}
+.vtSep { width: 1px; height: 14px; background: rgba(255,255,255,0.18); margin: 0 2px; }
+.vtCount { font-family: ui-monospace, Consolas, monospace; font-size: 12px; letter-spacing: 0.08em; color: #8e8e93; font-weight: 500; }
+.vtTopRight { display: flex; align-items: center; gap: 10px; }
+.vtLang {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 99px;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.10);
+}
+.vtLang button {
+  padding: 4px 10px !important;
+  min-height: 24px !important;
+  font-size: 11px !important;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  border: 0 !important;
+  border-radius: 99px !important;
+  background: transparent;
+  color: #8e8e93;
+  cursor: pointer;
+}
+.vtLang button.on { background: #f5f5f7; color: #08080a; }
+.vtGhost {
+  background: transparent !important;
+  border: 1px solid rgba(255,255,255,0.14) !important;
+  color: #c7c7cc !important;
+  padding: 6px 14px !important;
+  min-height: 30px !important;
+  border-radius: 99px !important;
+  font-size: 12.5px !important;
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+.vtGhost:hover { background: rgba(255,255,255,0.08) !important; color: #fff !important; border-color: rgba(255,255,255,0.28) !important; }
+.vtBody {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: minmax(320px, 0.92fr) minmax(360px, 1.25fr);
+  align-items: center;
+  gap: clamp(24px, 4vw, 64px);
+  animation: vtEnter 260ms cubic-bezier(.22,.61,.36,1);
+}
+@keyframes vtEnter {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.vtLeft { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.vtEyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: #8e8e93;
+}
+.vtTitle {
+  margin: 0 !important;
+  font: 600 clamp(28px, 3.8vw, 48px)/1.08 -apple-system, BlinkMacSystemFont, "Segoe UI Variable", system-ui, sans-serif !important;
+  letter-spacing: -0.03em !important;
+  color: #f5f5f7 !important;
+  text-align: left !important;
+}
+.vtDesc {
+  margin: 0 !important;
+  font-size: 15.5px !important;
+  line-height: 1.55 !important;
+  color: #a1a1a6 !important;
+  text-align: left !important;
+  max-width: 520px;
+}
+.vtSteps {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(255,255,255,0.035);
+  border: 1px solid rgba(255,255,255,0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.vtSteps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: #e5e5ea;
+  text-align: left;
+}
+.vtSteps li > span:last-child { flex: 1; min-width: 0; }
+.vtNum {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(255,255,255,0.10);
+  color: #f5f5f7;
+  margin-top: 1px;
+}
+.vtKeys { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.vtKeyChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.09);
+  font-size: 12px;
+  color: #a1a1a6;
+}
+.vtKeyChip kbd {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11.5px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #f5f5f7;
+  color: #08080a;
+  font-weight: 600;
+}
+.vtRight { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.vtStage {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #111114;
+  border: 1px solid rgba(255,255,255,0.12);
+  box-shadow: 0 28px 80px rgba(0,0,0,0.65);
+  display: grid;
+  place-items: center;
+}
+#welcome.voidTut .vtGif {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  object-fit: cover;
+  display: block;
+  margin: 0 !important;
+  border-radius: 0 !important;
+}
+.vtCap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #8e8e93;
+  padding-left: 4px;
+}
+.vtPulse {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #f5f5f7;
+  opacity: 0.75;
+  flex: none;
+}
+#welcome.voidTut footer.vtFoot {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+  padding: 16px 0 0 !important;
+  margin: 0 !important;
+  border-top: 1px solid rgba(255,255,255,0.08);
+  flex: none;
+}
+.vtProgWrap { flex: 1 1 260px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.vtProgTrack { width: 100%; height: 2px; border-radius: 99px; background: rgba(255,255,255,0.12); overflow: hidden; }
+.vtProgFill { height: 100%; background: #f5f5f7; transition: width 260ms cubic-bezier(.22,.61,.36,1); }
+.vtDots { display: flex; align-items: center; gap: 6px; }
+.vtDot {
+  width: 18px !important;
+  height: 4px !important;
+  min-height: 4px !important;
+  min-width: 18px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 99px !important;
+  background: rgba(255,255,255,0.16) !important;
+  cursor: pointer;
+  transition: width 200ms ease, background 200ms ease;
+}
+.vtDot.done { background: rgba(255,255,255,0.45) !important; }
+.vtDot.on { width: 34px !important; background: #f5f5f7 !important; }
+.vtNav { display: flex; align-items: center; gap: 10px; flex: none; }
+.vtBtn {
+  min-width: 108px;
+  height: 40px !important;
+  min-height: 40px !important;
+  padding: 0 20px !important;
+  border-radius: 99px !important;
+  font-size: 13.5px !important;
+  font-weight: 500;
+  background: rgba(255,255,255,0.08) !important;
+  color: #f5f5f7 !important;
+  border: 1px solid rgba(255,255,255,0.14) !important;
+  cursor: pointer;
+  transition: background 160ms ease, transform 120ms ease;
+}
+.vtBtn:hover:not(:disabled) { background: rgba(255,255,255,0.14) !important; }
+.vtBtn:disabled { opacity: 0.32; cursor: default; }
+.vtBtn.vtPrimary {
+  background: #f5f5f7 !important;
+  color: #08080a !important;
+  border-color: #f5f5f7 !important;
+  font-weight: 600;
+}
+.vtBtn.vtPrimary:hover { background: #ffffff !important; }
+.vtUpdateBanner {
+  display: inline-flex; align-items: center; gap: 12px; padding: 7px 12px; border-radius: 99px;
+  background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.14);
+  font-size: 12px; color: #e5e5ea; margin: 10px auto 0;
+}
+.vtUpdateBanner button { background: transparent; border: 0; color: #fff; font-weight: 600; cursor: pointer; padding: 2px 6px; }
+@media (max-width: 900px) {
+  .vtBody { grid-template-columns: 1fr; gap: 22px; align-items: start; }
+  .vtNav { width: 100%; }
+  .vtBtn { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vtBody { animation: none; }
+  .vtProgFill, .vtDot { transition: none; }
+}
+
 
 

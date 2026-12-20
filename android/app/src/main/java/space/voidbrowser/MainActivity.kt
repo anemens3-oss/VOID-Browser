@@ -1477,6 +1477,7 @@ class MainActivity : ComponentActivity() {
     // --- Settings & Privacy & Mozilla Add-ons ---
     private fun openSettingsDialog() {
         val actions = linkedMapOf<String, () -> Unit>(
+            "Интерактивное обучение (8 уроков)" to { VoidTutorial.show(this, store) },
             "Режим интерфейса: ${store.mode.label}" to { toggleMode() },
             "Логотип и анимации запуска (4 варианта)" to { openBrandingDialog() },
             "VOID AI (провайдеры, ключи, голос)" to { openAiSettingsDialog() },
@@ -1839,9 +1840,14 @@ class MainActivity : ComponentActivity() {
             else -> selectTab(tabs.getOrElse(curIdx) { tabs.first() })
         }
 
-        // Startup MP4 animation (from real extracted Windows VOID animations)
+        // Startup MP4 animation (from real extracted Windows VOID animations) + first-launch interactive tutorial
+        val shouldShowTutorial = !store.tutorialCompleted && !store.tutorialSkipped
         if (store.launchSplashEnabled && savedInstanceState == null) {
-            VoidBranding.showSplashOverlay(this, rootFrame, store.launchAnim, store.launchSoundEnabled) {}
+            VoidBranding.showSplashOverlay(this, rootFrame, store.launchAnim, store.launchSoundEnabled) {
+                if (shouldShowTutorial && !isDestroyed) VoidTutorial.show(this, store)
+            }
+        } else if (shouldShowTutorial && savedInstanceState == null) {
+            rootFrame.post { if (!isDestroyed) VoidTutorial.show(this, store) }
         }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {

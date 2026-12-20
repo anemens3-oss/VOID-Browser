@@ -152,39 +152,11 @@ const lessons = [
     "Ctrl+Shift+N открывает вкладку с временным хранилищем.",
   ],
 ];
+let tutLangOverride = "";
 function welcome() {
-  let l = lessons[step - 1];
-  $("welcome").innerHTML =
-    "<article>" +
-    (step === 0
-      ? '<img class="welcomeMark" src="void-mark.png" alt="VOID"><h1 class="welcomeTitle">Привет<br><span>Это браузер<br>все в одном</span></h1><p>Ваш интернет. Ваше пространство.</p>'
-      : l
-        ? '<img src="guide/' +
-          l[0] +
-          (p.motion && !matchMedia("(prefers-reduced-motion: reduce)").matches
-            ? ".gif"
-            : ".png") +
-          '"><h2>' +
-          step +
-          " / 5 · " +
-          l[1] +
-          "</h2><div>" +
-          l[2] +
-          "</div>"
-        : "<h2>Настройка VOID</h2>" +
-          quick() +
-          action("import", "Импорт закладок")) +
-    "<footer>" +
-    (step ? action("prev", "Назад") : "") +
-    action("welcome", "Пропустить") +
-    action(
-      step === 6 ? "welcome" : "nextStep",
-      step === 6 ? "Начать пользоваться VOID" : "Далее",
-      "",
-      "",
-      "primary",
-    ) +
-    "</footer></article>";
+  if (typeof renderVoidTutorial === "function" && s) {
+    renderVoidTutorial($("welcome"), s, step, tutLangOverride);
+  }
 }
 const styles = ["Dark", "Light", "Monochrome", "Graphite", "Custom", "Minimal", "Glass", "Loft", "Classic", "Night", "Paper"];
 function quick() {
@@ -735,7 +707,12 @@ function render(next, force = false) {
   for (let k in css) document.body.style.setProperty(k, css[k]);
   $("welcome").hidden = s.welcomed;
   if (!s.welcomed) {
-    if (!$("welcome").innerHTML || force) welcome();
+    if (!$("welcome").innerHTML || force) {
+      if (!$("welcome").innerHTML && Number.isInteger(s.tutorial?.lastStep)) {
+        step = Math.max(0, Math.min(7, s.tutorial.lastStep));
+      }
+      welcome();
+    }
     return;
   }
   $("welcome").innerHTML = "";
@@ -1017,7 +994,7 @@ function render(next, force = false) {
           "</div>"
         : t.url
           ? ""
-          : renderProfileStartPage(design, s, p, t, catalog);
+          : renderProfileStartPage(design, s, p, t, catalog) + (typeof tutorialUpdateNoticeHtml === "function" ? tutorialUpdateNoticeHtml(s) : "");
     filterTiles();
     if ($("wall") && wallBg.startsWith("wall-")) {
       cmd("wallData").then((u) => {
@@ -1663,7 +1640,7 @@ function panels() {
       body =
         field("start", "Начальная страница") +
         field("restore", "Восстанавливать вкладки") +
-        '<div class="actionRow">' + action("tutorial", "Обучение") +
+        '<div class="actionRow">' + action("tutorial", p.language === "en" ? "Tutorial" : "Обучение") +
         panel("studio", "Внешний вид", "palette") +
         action("import", tr("importHtml"), "folder-open") + '</div>' +
         '<h3>Импорт из другого браузера</h3>' +
@@ -2456,12 +2433,36 @@ document.onclick = async (e) => {
     await cmd(a);
     return cmd("panel", "");
   }
-  if (a === "nextStep" || a === "prev") {
-    step += a === "prev" ? -1 : 1;
+  if (a === "tutPrev" || a === "tutNext" || a === "nextStep" || a === "prev") {
+    const dir = (a === "tutPrev" || a === "prev") ? -1 : 1;
+    step = Math.max(0, Math.min(7, step + dir));
+    cmd("tutorialProgress", step);
     welcome();
     return;
   }
-  if (a === "tutorial") step = 0;
+  if (a === "tutJump") {
+    step = Math.max(0, Math.min(7, Number(v) || 0));
+    cmd("tutorialProgress", step);
+    welcome();
+    return;
+  }
+  if (a === "tutLang") {
+    tutLangOverride = v === "en" ? "en" : "ru";
+    welcome();
+    return;
+  }
+  if (a === "tutSkip") {
+    tutLangOverride = "";
+    step = 0;
+    return cmd("welcome", { reason: "skipped" });
+  }
+  if (a === "tutFinish") {
+    tutLangOverride = "";
+    step = 0;
+    return cmd("welcome", { reason: "completed" });
+  }
+  if (a === "tutDismissUpdate") return cmd("tutorialDismissUpdate");
+  if (a === "tutorial") { step = 0; tutLangOverride = ""; }
   if (a === "collapse") return cmd("prefs", { collapsed: !p.collapsed });
   if (a === "backupTabs") return cmd("backup", true);
   if (a === "backup") return cmd("backup", false);
@@ -2517,6 +2518,20 @@ document.onclick = async (e) => {
   );
 };
 document.onkeydown = (e) => {
+  if ($("welcome") && !$("welcome").hidden) {
+    if (e.code === "ArrowRight" || e.code === "Enter") {
+      e.preventDefault();
+      if (step >= 7) { tutLangOverride = ""; step = 0; cmd("welcome", { reason: "completed" }); }
+      else { step++; cmd("tutorialProgress", step); welcome(); }
+    } else if (e.code === "ArrowLeft") {
+      e.preventDefault();
+      if (step > 0) { step--; cmd("tutorialProgress", step); welcome(); }
+    } else if (e.code === "Escape") {
+      e.preventDefault();
+      tutLangOverride = ""; step = 0; cmd("welcome", { reason: "skipped" });
+    }
+    return;
+  }
   if (e.target.id === "address" && !$("suggest").hidden) {
     const rows = [...$("suggest").querySelectorAll(".suggestRow")];
     if (e.key === "Escape") { e.preventDefault(); closeSuggest(); return; }
