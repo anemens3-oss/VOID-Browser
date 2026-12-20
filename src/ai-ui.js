@@ -102,10 +102,10 @@ function aiFmtText(raw) {
 }
 
 function aiPrimaryMeta() {
-  const prov = (aiState.providers || []).find((x) => x.id === (aiState.router?.primaryProviderId || aiState.provider));
+  const prov = (aiState.providers || []).find((x) => x.id === (aiState.chatProvider || aiState.router?.primaryProviderId || aiState.provider));
   return {
     name: prov?.name || aiState.provider || "Не настроен",
-    model: aiState.router?.primaryModel || aiState.model || prov?.defaultModel || "",
+    model: prov && prov.id!==aiState.router?.primaryProviderId ? prov.defaultModel : aiState.router?.primaryModel || aiState.model || prov?.defaultModel || "",
     type: prov?.type || "",
   };
 }
@@ -176,7 +176,7 @@ function renderAiDrawer() {
     '<span class="aiTitle">' + (icons.sparkles || "") + "<strong>VOID AI</strong>" + localBadge +
     '<small class="cut">' + esc(meta.name) + (meta.model ? " · " + esc(meta.model) : "") + "</small></span>" +
     '<div class="aiHeadBtns">' +
-    btn("aiOpenSettings", "settings", "Настройки AI Core") +
+    btn("aiOpenSettings", "settings", "AI HUB") +
     btn("aiClearHist", "trash-2", "Очистить историю") +
     btn("aiCloseDrawer", "x", "Закрыть") +
     "</div></div>" +
@@ -255,7 +255,7 @@ function renderAiProvidersTab() {
     return (
       `<div class="aiProvCard${pr.enabled === false ? " disabled" : ""}">` +
       '<div class="aiProvTop">' +
-      `<span class="aiMono" style="background:${esc(pr.color || "#8aa4ff")}">${esc(pr.short || "AI")}</span>` +
+      hubLogo(offerFor(pr.templateId)) +
       '<div class="aiProvTitle">' +
       `<strong>${esc(pr.name)}</strong>` +
       `<small class="cut">${esc(pr.defaultModel || "модель не задана")} · ${esc(pr.apiFormat || "openai")}</small>` +
@@ -478,6 +478,7 @@ function renderAiSecurityTab() {
 }
 
 function renderAiSettingsPanel() {
+  if (!hub.advanced) return renderHub();
   const meta = aiPrimaryMeta();
   const tabs = [
     ["providers", "Провайдеры"],
@@ -494,7 +495,7 @@ function renderAiSettingsPanel() {
   else tabBody = renderAiProvidersTab();
 
   return (
-    '<div class="adblockHero">' +
+    '<button class="btn" data-hub="back">← AI HUB</button><div class="adblockHero">' +
     '<div><strong>VOID AI Core · ' + esc(meta.name) + (meta.model ? " · " + esc(meta.model) : "") + "</strong>" +
     (aiState.localOnly ? ' <span class="aiDrawerBadge local">Offline / Local AI</span>' : "") +
     '<br><small class="muted">Единая модульная система провайдеров для чата, поиска, пересказа, перевода и выделенного текста.</small></div>' +
@@ -534,7 +535,7 @@ function openAiProviderModal(existing = null, preTemplateId = "") {
     '<div class="aiCatGrid" id="aiCatGrid">' +
     catalog.map((c) =>
       `<button type="button" class="aiCatItem" data-tpl="${esc(c.id)}" data-search="${esc((c.name + " " + c.id + " " + c.type).toLowerCase())}">` +
-      `<span class="aiMono sm" style="background:${esc(c.color)}">${esc(c.short)}</span>` +
+      hubLogo(offerFor(c.id)) +
       `<span class="cut"><strong>${esc(c.name)}</strong><small>${c.type === "local" ? "Local" : "Cloud"}</small></span></button>`
     ).join("") +
     "</div></div>"

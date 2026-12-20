@@ -218,7 +218,7 @@ function computePopupBounds(win, anchor, w, h) {
   const wa = display.workArea;
   const maxW = Math.max(240, Math.min(780, wa.width - 16));
   const maxH = Math.max(160, Math.min(680, wa.height - 16));
-  const pw = Math.max(220, Math.min(maxW, Math.round(w || 320)));
+  const pw = Math.max(120, Math.min(maxW, Math.round(w || 320)));
   const ph = Math.max(120, Math.min(maxH, Math.round(h || 260)));
 
   const hasAnchor = anchor && Number.isFinite(anchor.x) && Number.isFinite(anchor.y);
@@ -291,9 +291,6 @@ exports.openExtensionWindow = async (win, id, kind = "popup", anchor = null) => 
     });
     ow.removeMenu();
     ow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-    ow.webContents.on("dom-ready", () => {
-      ow.webContents.executeJavaScript(crx.VOID_SW_SHIM).catch(() => {});
-    });
     await ow.loadURL(url).catch(() => {});
     return true;
   }
@@ -330,6 +327,13 @@ exports.openExtensionWindow = async (win, id, kind = "popup", anchor = null) => 
   activeExtPopup = w;
   activeExtPopupId = id;
   w.removeMenu();
+  w.webContents.on("did-finish-load", () => {
+    w.webContents.executeJavaScriptInIsolatedWorld(1002, [{code:`
+      window.addEventListener("keydown", event => {
+        if (event.key === "Escape") window.close();
+      }, true)
+    `}]).catch(()=>{});
+  });
   w.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   w.webContents.on("before-input-event", (_e, input) => {
     if (input.type === "keyDown" && input.key === "Escape") {
@@ -359,8 +363,8 @@ exports.openExtensionWindow = async (win, id, kind = "popup", anchor = null) => 
         const cssW = parseFloat(bs.width) || parseFloat(ds.width) || 0;
         const cssH = parseFloat(bs.height) || parseFloat(ds.height) || 0;
         const rect = bd.getBoundingClientRect();
-        const w = Math.ceil(Math.max(bd.scrollWidth || 0, de.scrollWidth || 0, rect.width || 0, cssW));
-        const h = Math.ceil(Math.max(bd.scrollHeight || 0, de.scrollHeight || 0, rect.height || 0, cssH));
+        const w = Math.ceil(rect.left + Math.max(bd.scrollWidth,rect.width,cssW) + (parseFloat(bs.marginRight)||0));
+        const h = Math.ceil(rect.top + Math.max(bd.scrollHeight,rect.height,cssH) + (parseFloat(bs.marginBottom)||0));
         return { w, h, textLen: (bd.innerText || "").trim().length, inputs: bd.querySelectorAll("input,button,a,select").length };
       })()`);
       if (!m || w.isDestroyed()) return;
@@ -378,7 +382,6 @@ exports.openExtensionWindow = async (win, id, kind = "popup", anchor = null) => 
   };
 
   w.webContents.on("dom-ready", () => {
-    w.webContents.executeJavaScript(crx.VOID_SW_SHIM).catch(() => {});
     setTimeout(autoSize, 90);
   });
 

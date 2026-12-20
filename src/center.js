@@ -152,7 +152,7 @@ function control(title, body) {
   const conflicts = detectSettingConflicts();
   const labelRu = {
     studio: "Внешний вид", tabPrefs: "Вкладки", bookmarks: "Закладки", spaces: "Пространства",
-    downloads: "Загрузки", webtools: "Веб-инструменты", store: "Расширения", ai: "VOID AI",
+    downloads: "Загрузки", webtools: "Веб-инструменты", store: "Расширения", ai: "AI HUB",
     perf: "Производительность", privacy: "Приватность", advanced: "Дополнительно", sync: "Синхронизация",
   };
   const isEn = typeof p !== "undefined" && p?.language === "en";

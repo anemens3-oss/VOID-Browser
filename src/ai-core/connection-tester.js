@@ -57,7 +57,7 @@ async function testProviderConnection({ provider, model, key, secretHeaders, fet
       secretHeaders,
       model: targetModel,
       messages: [{ role: "user", content: "Reply with: OK" }],
-      params: { maxTokens: 16, temperature: 0 },
+      params: { maxTokens: 256 },
       stream: false,
       fetchFn,
       secrets,

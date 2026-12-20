@@ -52,7 +52,7 @@ class LocalAIManager {
           online: res.online,
           status: res.status,
           modelCount: res.models.length,
-          models: res.models.slice(0, 12),
+          models: res.models,
           latencyMs: res.latencyMs,
         };
       })

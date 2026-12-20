@@ -53,7 +53,7 @@ function extras(kind) {
           (x.enabled && x.optionsPage ? action("ext", "Настройки", "settings", "options") : "") +
           action("ext", "Удалить", "trash-2", "remove")
         : action("ext", "Скачать и включить", "download", "install", "primary")) +
-      '</div><p class="muted">Electron поддерживает MV2/MV3 content-scripts, storage, webRequest, declarativeNetRequest и popup/options страницы, но не предоставляет проприетарный chrome.webstorePrivate и chrome.identity.</p>'
+      '</div><p class="muted">Совместимость расширений Chrome зависит от разрешений и доступных в Electron функций. Проверьте работу расширения на открытой странице.</p>'
     );
   }
   let cats = ["", "Блокировка", "Внешний вид", "Продуктивность", "Медиа", "Разработка", "Установлены"];

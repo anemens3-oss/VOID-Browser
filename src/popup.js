@@ -50,27 +50,27 @@ function buildMainMenu(d) {
   switch (p) {
     case "chrome":
       return (
-        `<div class="p-head"><img class="p-brand" src="assets/brands/chrome_logo.svg" alt=""><strong>Google Chrome</strong><span class="p-head-badge">${d.isPrivate ? "Инкогнито" : "Профиль"}</span></div>` +
         row("new", "", "plus", "Новая вкладка", "Ctrl+T") +
-        row("private", "", "glasses", "Новое окно инкогнито", "Ctrl+Shift+N") +
+        row("newWindow", "", "external-link", "Новое окно","Ctrl+N") +
+        row("private", "", "glasses", "Окно инкогнито", "Ctrl+Shift+N") +
         sep() +
-        row("panel", "tabs", "layers", "Группы вкладок", "", { chev: true }) +
-        row("panel", "history", "history", "История", "Ctrl+H", { chev: true }) +
+        '<div class="chromeAccount">' + row("panel","profile","user-round","Ваш профиль",d.isPrivate?"Инкогнито":"Локальный",{chev:true}) + '</div>' +
+        row("panel", "import", "download", "Импорт из браузера…") +
+        row("panel", "history", "history", "История", "", {chev:true}) +
         row("panel", "downloads", "download", "Загрузки", "Ctrl+J") +
-        row("panel", "bookmarks", "star", "Закладки и списки", "", { chev: true }) +
-        row("panel", "store", "puzzle", "Расширения", "", { chev: true }) +
-        row("panel", "privacy", "trash-2", "Удалить данные о работе…", "Ctrl+Shift+Del") +
-        sep() +
-        zoomRow(z, true) +
-        sep() +
-        row("print", "", "printer", "Печать…", "Ctrl+P", { disabled: !hasUrl }) +
-        row("panel", "find", "search", "Найти и изменить", "Ctrl+F", { disabled: !hasUrl }) +
-        row("qr", "", "qr-code", "Поделиться (QR-код)", "", { disabled: !hasUrl }) +
-        row("translatePage", "", "languages", "Перевести страницу", "", { disabled: !hasUrl }) +
-        row("panel", "studio", "palette", "Внешний вид и режимы") +
-        row("devtools", "", "code", "Инструменты разработчика", "", { disabled: !hasUrl }) +
-        commonTail +
-        row("quit", "", "log-out", "Выход")
+        row("panel", "bookmarks", "star", "Закладки и списки", "", {chev:true}) +
+        row("panel", "tabs", "layers", "Группы вкладок", "", {chev:true}) +
+        row("panel", "store", "puzzle", "Расширения", "", {chev:true}) +
+        row("panel", "privacy", "trash-2", "Данные браузера", "Ctrl+Shift+Del") +
+        sep() + zoomRow(z,true) + sep() +
+        row("print", "", "printer", "Печать…", "Ctrl+P", {disabled:!hasUrl}) +
+        row("translatePage", "", "languages", "Перевести…", "", {disabled:!hasUrl}) +
+        row("panel", "find", "search", "Найти на странице", "Ctrl+F", {disabled:!hasUrl}) +
+        row("qr", "", "qr-code", "Поделиться QR-кодом", "", {disabled:!hasUrl}) +
+        row("sub","tools","layers","Другие инструменты","",{chev:true}) +
+        sep() + row("panel","keys","info","Справка","",{chev:true}) +
+        row("panel","settings","settings","Настройки") +
+        row("quit","","log-out","Выход")
       );
 
     case "firefox":
@@ -214,29 +214,10 @@ function buildMainMenu(d) {
       );
 
     case "vivaldi":
-      return (
-        `<div class="p-head"><img class="p-brand" src="assets/brands/vivaldi_logo.svg" alt=""><strong>Vivaldi</strong></div>` +
-        row("new", "", "plus", "Новая вкладка", "Ctrl+T") +
-        row("private", "", "glasses", "Новое приватное окно", "Ctrl+Shift+N") +
-        row("panel", "commands", "zap", "Быстрые команды", "Ctrl+Shift+P") +
-        sep() +
-        row("panel", "spaces", "folder", "Рабочие пространства", "", { chev: true }) +
-        row("panel", "tabs", "layers", "Группы вкладок (Stacks)", "", { chev: true }) +
-        row("splitToggle", "", "columns-2", "Разделить вкладки") +
-        sep() +
-        row("panel", "bookmarks", "bookmark", "Закладки", "", { chev: true }) +
-        row("panel", "history", "history", "История", "Ctrl+H") +
-        row("panel", "downloads", "download", "Загрузки", "Ctrl+J") +
-        row("panel", "store", "puzzle", "Расширения") +
-        row("panel", "adblock", "shield-check", "Блокировка рекламы") +
-        row("snapshot", "", "camera", "Захват страницы") +
-        sep() +
-        zoomRow(z, true) +
-        row("panel", "studio", "palette", "Темы оформления") +
-        row("devtools", "", "code", "Инструменты разработчика", "", { disabled: !hasUrl }) +
-        commonTail +
-        row("quit", "", "log-out", "Выход")
-      );
+      return [["file","Файл"],["edit","Изменить"],["view","Вид"],["favorites","Закладки"],
+        ["tools","Инструменты"],["window","Окно"],["help","Справка"]]
+        .map(([id,label])=>row("sub",id,"",label,"",{chev:true})).join("")+
+        sep()+row("panel","settings","settings","Настройки…","Ctrl+F12")+sep()+row("quit","","","Выход");
 
     case "arc":
       return (
@@ -516,6 +497,7 @@ function buildContext(d) {
 
 function renderPopup(d) {
   state = d;
+  root.dataset.kind = d.kind;
   document.body.className = `profile-${d.profile} ${d.light ? "light" : "dark"}`;
   let html = "";
   switch (d.kind) {
@@ -539,7 +521,7 @@ function renderPopup(d) {
   }
   requestAnimationFrame(() => {
     const rect = root.getBoundingClientRect();
-    window.voidPopup.resize(Math.ceil(rect.width), Math.ceil(rect.height));
+    window.voidPopup.resize(Math.ceil(rect.width), Math.max(root.scrollHeight,Math.ceil(rect.height)));
   });
 }
 
@@ -548,6 +530,26 @@ root.addEventListener("click", async (e) => {
   if (!el || el.disabled) return;
   const op = el.dataset.op;
   const val = el.dataset.val;
+  if (op === "sub") {
+    if (val==="back") return renderPopup({...state,kind:"menu"});
+    const groups={
+      file:[["new","","Новая вкладка"],["newWindow","","Новое окно"],["private","","Приватное окно"],["print","","Печать…"],["panel","import","Импорт…"]],
+      edit:[["edit","undo","Отменить"],["edit","copy","Копировать"],["edit","paste","Вставить"],["panel","find","Найти на странице"]],
+      view:[["fullscreen","","Полный экран"],["panel","studio","Внешний вид"],["panel","history","История"]],
+      favorites:[["panel","bookmarks","Все закладки"],["panel","import","Импорт…"]],
+      tools:[["panel","commands","Быстрые команды"],["panel","store","Расширения"],["panel","downloads","Загрузки"],["panel","studio","Темы оформления"],["panel","adblock","Блокировка рекламы"],["snapshot","","Захват страницы"],["devtools","","Для разработчиков"]],
+      window:[["panel","spaces","Рабочие пространства"],["panel","tabs","Группы вкладок"],["splitToggle","","Разделить вкладки"]],
+      help:[["panel","keys","Клавиши и справка"]]
+    };
+    if(!groups[val]) return;
+    root.dataset.kind="submenu";
+    root.innerHTML=row("sub","back","chevron-left","Назад")+sep()+
+      groups[val].map(([action,value,label])=>row(action,value,"",label)).join("")+
+      (val==="view"?zoomRow(state.zoom||100,false):"");
+    window.voidPopup.resize(root.offsetWidth,root.scrollHeight);
+    root.querySelector("button")?.focus();
+    return;
+  }
   const keep = el.dataset.keep === "1";
   const result = await window.voidPopup.action(op, val);
   if (keep) {

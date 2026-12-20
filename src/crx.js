@@ -124,49 +124,15 @@ function resolveLocalized(dir, raw, defaultLocale = "en") {
   return raw;
 }
 
-const VOID_SW_SHIM = `/* VOID Electron MV3 compatibility shim — stubs missing Chromium-only namespaces so service workers do not crash at load time. */
-(()=>{try{const c=globalThis.chrome;if(!c)return;const mkEv=()=>({addListener(){},removeListener(){},hasListener:()=>false,hasListeners:()=>false,dispatch(){}});const ok=v=>Promise.resolve(v);
-if(!c.commands)c.commands={onCommand:mkEv(),getAll:cb=>{const r=[];if(typeof cb==='function')cb(r);return ok(r);}};
-if(!c.webNavigation)c.webNavigation={onBeforeNavigate:mkEv(),onCommitted:mkEv(),onDOMContentLoaded:mkEv(),onCompleted:mkEv(),onErrorOccurred:mkEv(),onHistoryStateUpdated:mkEv(),onReferenceFragmentUpdated:mkEv(),onCreatedNavigationTarget:mkEv(),onTabReplaced:mkEv(),getFrame:(d,cb)=>{if(typeof cb==='function')cb(null);return ok(null);},getAllFrames:(d,cb)=>{const r=[];if(typeof cb==='function')cb(r);return ok(r);}};
-if(!c.contextMenus)c.contextMenus={onClicked:mkEv(),create:(o,cb)=>{if(typeof cb==='function')cb();return o&&o.id||'';},update:(i,o,cb)=>{if(typeof cb==='function')cb();return ok();},remove:(i,cb)=>{if(typeof cb==='function')cb();return ok();},removeAll:cb=>{if(typeof cb==='function')cb();return ok();}};
-if(!c.notifications)c.notifications={onClicked:mkEv(),onClosed:mkEv(),onButtonClicked:mkEv(),create:(i,o,cb)=>{const id=typeof i==='string'?i:'n_'+Date.now();if(typeof cb==='function')cb(id);return ok(id);},update:(i,o,cb)=>{if(typeof cb==='function')cb(false);return ok(false);},clear:(i,cb)=>{if(typeof cb==='function')cb(true);return ok(true);},getAll:cb=>{const r={};if(typeof cb==='function')cb(r);return ok(r);}};
-if(!c.windows){const mkWin=()=>({id:1,focused:true,top:0,left:0,width:1280,height:800,incognito:false,type:'normal',state:'normal',alwaysOnTop:false,tabs:[]});c.windows={WINDOW_ID_NONE:-1,WINDOW_ID_CURRENT:1,onCreated:mkEv(),onRemoved:mkEv(),onFocusChanged:mkEv(),onBoundsChanged:mkEv(),get:(i,o,cb)=>{const f=typeof o==='function'?o:cb;const w=mkWin();if(typeof f==='function')f(w);return ok(w);},getCurrent:(o,cb)=>{const f=typeof o==='function'?o:cb;const w=mkWin();if(typeof f==='function')f(w);return ok(w);},getLastFocused:(o,cb)=>{const f=typeof o==='function'?o:cb;const w=mkWin();if(typeof f==='function')f(w);return ok(w);},getAll:(o,cb)=>{const f=typeof o==='function'?o:cb;const r=[mkWin()];if(typeof f==='function')f(r);return ok(r);},create:(o,cb)=>{const w=mkWin();if(typeof cb==='function')cb(w);return ok(w);},update:(i,o,cb)=>{const w=mkWin();if(typeof cb==='function')cb(w);return ok(w);},remove:(i,cb)=>{if(typeof cb==='function')cb();return ok();}};}
-if(!c.sidePanel)c.sidePanel={setOptions:()=>ok(),setPanelBehavior:()=>ok(),open:()=>ok(),getOptions:()=>ok({})};
-if(!c.omnibox)c.omnibox={onInputStarted:mkEv(),onInputChanged:mkEv(),onInputEntered:mkEv(),onInputCancelled:mkEv(),setDefaultSuggestion(){}};
-if(!c.privacy)c.privacy={network:{},services:{},websites:{}};
-if(!c.fontSettings)c.fontSettings={onFontChanged:mkEv(),getFontList:cb=>{if(typeof cb==='function')cb([]);return ok([]);}};
-if(c.tabs&&!c.tabs.getCurrent)c.tabs.getCurrent=cb=>{if(typeof cb==='function')cb(undefined);return ok(undefined);};
-if(c.tabs&&!c.tabs.get)c.tabs.get=(id,cb)=>{const t={id:id||1,index:0,windowId:1,active:true,highlighted:true,pinned:false,incognito:false,url:'',title:''};if(typeof cb==='function')cb(t);return ok(t);};
-}catch{}})();`;
-
-function patchServiceWorkerCompat(dir, manifest) {
-  try {
-    const swRel = manifest?.background?.service_worker;
-    if (!swRel) return;
-    const swPath = path.resolve(dir, swRel);
-    if (!swPath.startsWith(path.resolve(dir) + path.sep) || !fs.existsSync(swPath)) return;
-    const shimName = "__void_sw_shim.js";
-    fs.writeFileSync(path.join(path.dirname(swPath), shimName), VOID_SW_SHIM, "utf8");
-    const orig = fs.readFileSync(swPath, "utf8");
-    if (orig.includes(shimName)) return;
-    const isModule = manifest.background?.type === "module";
-    const prefix = isModule ? `import "./${shimName}";\n` : `importScripts("./${shimName}");\n`;
-    fs.writeFileSync(swPath, prefix + orig, "utf8");
-    // For ES module service workers, also ensure the first imported module sees the shim
-    if (isModule) {
-      const impRe = /import\s+(?:[^"']+\s+from\s+)?["'](\.[^"']+\.js)["']/g;
-      let im;
-      while ((im = impRe.exec(orig)) !== null) {
-        const dep = path.resolve(path.dirname(swPath), im[1]);
-        if (dep.startsWith(path.resolve(dir) + path.sep) && dep !== path.join(path.dirname(swPath), shimName) && fs.existsSync(dep)) {
-          const dTxt = fs.readFileSync(dep, "utf8");
-          if (!dTxt.includes("VOID Electron MV3 compatibility shim")) {
-            fs.writeFileSync(dep, VOID_SW_SHIM + "\n" + dTxt, "utf8");
-          }
-        }
-      }
-    }
-  } catch {}
+// Only adapt the optional keyboard shortcut hook in freshly unpacked uBOL.
+function adaptOptionalCommands(dir, extId, manifest) {
+  if (extId !== "ddkjiahejlhfcafbddmgiahcphecmpfh" ||
+      manifest.background?.service_worker !== "/js/background.js") return;
+  const file = path.join(dir,"js","background.js");
+  const source = fs.readFileSync(file,"utf8");
+  const patched = source.replace(/^browser\.commands\.onCommand\.addListener\(/m,
+    "browser.commands?.onCommand?.addListener(");
+  if (patched !== source) fs.writeFileSync(file,patched,"utf8");
 }
 
 async function downloadAndUnpackCrx(input, destRoot, fetchFn) {
@@ -194,6 +160,7 @@ async function downloadAndUnpackCrx(input, destRoot, fetchFn) {
     if (![2, 3].includes(manifest.manifest_version)) {
       throw new Error("Неподдерживаемая версия manifest: " + manifest.manifest_version);
     }
+    adaptOptionalCommands(tmpDir,extId,manifest);
     if (fs.existsSync(dir)) fs.rmSync(dir, { recursive: true, force: true });
     fs.renameSync(tmpDir, dir);
     const name = resolveLocalized(dir, manifest.name, manifest.default_locale) || extId;
@@ -212,4 +179,4 @@ async function downloadAndUnpackCrx(input, destRoot, fetchFn) {
   }
 }
 
-module.exports = { extractExtId, crxDownloadUrl, downloadAndUnpackCrx, resolveLocalized, patchServiceWorkerCompat, VOID_SW_SHIM };
+module.exports = { extractExtId, crxDownloadUrl, downloadAndUnpackCrx, resolveLocalized };

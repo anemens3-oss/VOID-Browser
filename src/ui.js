@@ -223,7 +223,16 @@ function field(key, title, values) {
 const panel = (k, label, icon) => btn("panel", icon, label, label, k, "btn");
 function fitStrip() {
   const strip = $("strip"), list = strip.querySelector(".tabs");
-  if (strip.hidden || !list) return;
+  if (strip.hidden || !list) {
+    const railList = $("rail").querySelector(".tabs");
+    const selected = railList?.querySelector(".tab.active");
+    if (selected && railList.clientHeight) {
+      const box = railList.getBoundingClientRect(), row = selected.getBoundingClientRect();
+      if (row.bottom > box.bottom) railList.scrollTop += Math.ceil(row.bottom-box.bottom);
+      else if (row.top < box.top) railList.scrollTop -= Math.ceil(box.top-row.top);
+    }
+    return;
+  }
   const arrows = strip.querySelectorAll(".tabScrollBtn");
   arrows.forEach(el => el.hidden = true);
   const overflow = list.scrollWidth > list.clientWidth + 1;
@@ -231,6 +240,7 @@ function fitStrip() {
   if (overflow) list.querySelector(".active")?.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
 }
 new ResizeObserver(fitStrip).observe($("strip"));
+const railObserver = new ResizeObserver(fitStrip);
 $("designProfileStyle").addEventListener("load",fitStrip);
 function tabList() {
   let a = s.tabs
@@ -327,7 +337,7 @@ let dragBmUrl = "";
 function renderBookmarksBar(side) {
   const bar = $("bookmarksBar");
   if (!bar) return;
-  const show = !!(p.bookmarksBar && !s.panel && p.designProfile !== "zen");
+  const show = !!(p.bookmarksBar && !t.private && !s.panel && p.designProfile !== "zen");
   bar.hidden = !show;
   if (!show) { bar.innerHTML = ""; bar.dataset.sig = ""; return; }
   bar.classList.toggle("bmAutoHide", !!p.bmAutoHide);
@@ -650,7 +660,9 @@ function render(next, force = false) {
       bar.dataset.mark = rail;
       bar.dataset.media = "";
       bar.querySelector(".tabs").scrollTo(...scroll);
-      if (!side) requestAnimationFrame(fitStrip);
+      railObserver.disconnect();
+      if (side) railObserver.observe(bar.querySelector(".tabs"));
+      requestAnimationFrame(fitStrip);
       if (previous !== t.id)
         bar
           .querySelector(".active")
@@ -994,7 +1006,7 @@ function panels() {
     profile: "Профиль",
     keys: tr("keys"),
     commands: "Команды",
-    ai: "VOID AI",
+    ai: "AI HUB",
     webtools: "Веб-инструменты и Super Drag",
     sync: "Синхронизация и резервные копии",
   }[s.panel] || "VOID";

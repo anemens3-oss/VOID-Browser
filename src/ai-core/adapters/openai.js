@@ -61,7 +61,7 @@ async function listModels({ provider, key, secretHeaders, fetchFn, signal, secre
   if (provider.localKind === "ollama" && Array.isArray(json?.models)) {
     return {
       supported: true,
-      models: json.models.map((m) => ({
+      models: json.models.filter(m=>!m.remote_host&&!m.remote_model).map((m) => ({
         id: String(m.name || m.model || ""),
         name: String(m.name || m.model || ""),
         providerId: provider.id,

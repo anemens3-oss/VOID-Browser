@@ -366,7 +366,7 @@ function layout() {
     };
   const cwsMatch = /^https:\/\/(?:chromewebstore\.google\.com|chrome\.google\.com\/webstore)\/detail\/[^?#]*\/([a-p]{32})(?:[/?#]|$)/i.exec(active?.url || "");
   const storeBarH = cwsMatch && !panel ? 38 : 0;
-  const bmBarH = p.bookmarksBar && !p.bmAutoHide && !panel && id !== "zen" ? 32 : 0;
+  const bmBarH = p.bookmarksBar && !active?.private && !p.bmAutoHide && !panel && id !== "zen" ? 32 : 0;
   const bottomStripH = !side && p.tabPosition === "bottom" && id === "void" ? 40 : 0;
   const top = (id === "zen"
       ? ((split || storeBarH) && !panel ? 32 : topHeights.zen) + storeBarH
@@ -635,7 +635,8 @@ function openPopup(kind, pos = {}, extra = {}) {
   }
   lastPopupKind = kind;
   const bounds = win.getContentBounds();
-  const estW = kind === "context" ? 255 : kind === "menu" ? 310 : 330;
+  const menuWidth = {chrome:300,vivaldi:206}[data.prefs.designProfile] || 310;
+  const estW = kind === "context" ? 255 : kind === "menu" ? menuWidth : 330;
   const estH = kind === "menu" ? 620 : 420;
   const hasPos = Number.isFinite(pos.x) && Number.isFinite(pos.y);
   const rawX = hasPos ? Math.round(pos.x) : bounds.width - estW - 10;
@@ -1078,6 +1079,11 @@ function navigate(t, url) {
 
 let normal;
 let fullPage;
+function newBrowserWindow() {
+  const flags=["--void-detached","--void-profile="+data.prefs.designProfile,"--void-scheme="+data.prefs.colorScheme];
+  if(active.private) flags.push("--void-private");
+  spawn(process.execPath,app.isPackaged?flags:[app.getAppPath(),...flags],{detached:true,stdio:"ignore"}).unref();
+}
 function shortcut(e, k) {
   if (k.type !== "keyDown") return;
   if (k.control && k.shift && k.code === "KeyP") {
@@ -1107,6 +1113,8 @@ function shortcut(e, k) {
       : key === "F5"
         ? "reload"
         : Object.keys(hotkeys).find((id) => data.prefs.keys[id] === key);
+  if (!cmd && key==="Ctrl+KeyN") {e.preventDefault();newBrowserWindow();return;}
+  if (!cmd && key==="Ctrl+F12" && data.prefs.designProfile==="vivaldi") {e.preventDefault();show("settings");return;}
   if (!cmd) return;
   if (cmd === "escape" && fullPage) {
     e.preventDefault();
@@ -1694,6 +1702,10 @@ async function command(c, v) {
       return ai ? ai.setYtKey(v?.key) : { ok: false };
     case "aiClear":
       return ai ? ai.clearHistory() : { ok: false };
+    case "aiUseForChat":
+      return ai?.useForChat(v);
+    case "aiConnectHub":
+      return ai ? ai.connectHub(v) : {ok:false};
     case "aiSaveProvider":
       return ai ? ai.saveProvider(v) : { ok: false };
     case "aiRemoveProvider":
@@ -2383,6 +2395,10 @@ else
         case "closeTab": { const tgt = tabs.find((x) => x.id === Number(value)); if (tgt) close(tgt); return { state: buildPopupPayload("tabs") }; }
         case "tabPin": await command("pin", Number(value)); break;
         case "tabDup": { const tgt = tabs.find((x) => x.id === Number(value)); if (tgt) select(add(tgt.url, tgt.private)); break; }
+        case "edit":
+          if (["undo","copy","paste"].includes(value)) w?.[value]();
+          break;
+        case "newWindow": newBrowserWindow(); break;
         case "detachTab": await command("detachTab", Number(value)); break;
         case "tabGroup": { const tgt = tabs.find((x) => x.id === Number(value)); if (tgt) { select(tgt); show("group"); } break; }
         case "tabSplit": await command("split", Number(value)); break;

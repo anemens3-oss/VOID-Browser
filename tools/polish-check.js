@@ -1,5 +1,5 @@
 const {_electron}=require("playwright-core"),fs=require("fs"),path=require("path"),assert=require("assert");
-const out=path.resolve("release/Build-Logs/r4"),tmp=fs.mkdtempSync(path.resolve(".tools/polish-"));
+const out=path.resolve("release/Build-Logs/r5"),tmp=fs.mkdtempSync(path.resolve(".tools/polish-"));
 fs.mkdirSync(out,{recursive:true});
 const user=path.join(tmp,"VOID Profile");
 fs.mkdirSync(user);
@@ -22,10 +22,10 @@ try{
  const cmd=(key,v)=>ui.evaluate(([k,v])=>window.void.command(k,v),[key,v]);
  await cmd("welcome");
  await cmd("prefs",{designProfile:"chrome",bookmarksBar:true});
- await ui.locator("#savedSites").waitFor();
+ await ui.locator("#bookmarksBar").waitFor();
  await ui.screenshot({path:path.join(out,"initial.png")});
  await cmd("addBookmark",{title:"ДлинноеНазвание".repeat(12),url:"https://example.org/"});
- await ui.locator(".savedList button").first().waitFor();
+ await ui.locator(".bmScroll button").first().waitFor();
  for(const [i,expected] of sizes.entries()){
   const icon=ui.locator('#extToolbar [data-val=sample'+i+']');
   const [p]=await Promise.all([app.waitForEvent("window",{timeout:8000}),icon.click()]);
@@ -46,6 +46,8 @@ try{
  assert.equal(after.tabs.length,before.tabs.length+1);
  await ui.locator(".tab").first().locator("button").first().click();
  assert.equal((await cmd("state")).activeId,before.activeId);
+ await cmd("close",after.activeId);
+ await cmd("new");
  console.log("store and return OK");
  for(let i=0;i<5;i++) await cmd("new");
  const results=[];
@@ -56,14 +58,14 @@ try{
    await ui.locator("body.profile-"+id).waitFor();
    await ui.waitForFunction(()=>document.querySelector("#designProfileStyle").sheet);
    await ui.waitForTimeout(250);
-   const state=await ui.evaluate(()=>({w:innerWidth,h:innerHeight,overflow:document.documentElement.scrollWidth-innerWidth,clipped:[...document.querySelectorAll("#nav>button,#savedSites>button,#address")].filter(b=>b.offsetWidth&&b.getBoundingClientRect().right>innerWidth+1).map(b=>b.title||b.id)}));
+   const state=await ui.evaluate(()=>({w:innerWidth,h:innerHeight,overflow:document.documentElement.scrollWidth-innerWidth,clipped:[...document.querySelectorAll("#nav>button,#bookmarksBar>button,#address")].filter(b=>b.offsetWidth&&b.getBoundingClientRect().right>innerWidth+1).map(b=>b.title||b.id)}));
    const spill=await ui.locator('.home button[data-act="go"] > .cut').evaluateAll(nodes=>nodes.filter(n=>n.getBoundingClientRect().width>n.parentElement.getBoundingClientRect().width+1).length);
    assert.equal(spill,0,"label overflow "+id+" "+width);
    results.push({id,...state,spill});
    await ui.screenshot({path:path.join(out,id+"-"+width+".jpg"),quality:73});
    if([790,1920].includes(width)){
     const activeTab=ui.locator(".tabs .tab.active").first();
-    await activeTab.scrollIntoViewIfNeeded();
+    await activeTab.evaluate(el=>el.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"}));
     const cross=activeTab.locator('[data-act=close]');
     await cross.hover();
     assert.equal(await cross.evaluate(el=>getComputedStyle(el).backgroundColor),"rgba(0, 0, 0, 0)");
@@ -73,7 +75,7 @@ try{
     await ui.waitForFunction(()=>[...document.querySelectorAll(".tabs .tab:not(.active)")].some(el=>el.matches(":hover")&&getComputedStyle(el).backgroundColor==="rgba(0, 0, 0, 0)"),null,{timeout:2500}).catch(async()=>{
       throw Error(id+" hover: "+await inactive.evaluate(el=>[el.matches(":hover"),getComputedStyle(el).backgroundColor]));
     });
-    await activeTab.scrollIntoViewIfNeeded();
+    await activeTab.evaluate(el=>el.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"}));
     const checks=await ui.evaluate(()=>[...document.querySelectorAll("button:has(> svg:only-child)")].flatMap(b=>{
      const r=b.getBoundingClientRect(),s=b.firstElementChild.getBoundingClientRect();
      return r.width && s.width && (Math.abs(r.left+r.width/2-s.left-s.width/2)>1 || Math.abs(r.top+r.height/2-s.top-s.height/2)>1)?[b.title]:[];
@@ -82,10 +84,13 @@ try{
     await cmd("panel","studio");
     await ui.locator("#gradCanvas").waitFor();
     await ui.waitForTimeout(360);
-    const gutter=await ui.locator(".control .wrap").evaluate(el=>el.parentElement.getBoundingClientRect().right-el.getBoundingClientRect().right);
+    const gutter=await ui.locator(".control .wrap").evaluate(async el=>{
+      await Promise.all(el.getAnimations().map(a=>a.finished.catch(()=>{})));
+      return el.parentElement.getBoundingClientRect().right-el.getBoundingClientRect().right;
+    });
     if(Math.abs(gutter)>5){console.error(id,"gutter",gutter);process.exitCode=1;}
     await ui.screenshot({path:path.join(out,id+"-studio-"+width+".jpg")});
-    await ui.locator("#gradCanvas").scrollIntoViewIfNeeded();
+    await ui.locator("#gradCanvas").evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));
     await ui.waitForTimeout(180);
     await ui.screenshot({path:path.join(out,id+"-gradient-"+width+".jpg")});
     await cmd("panel","");

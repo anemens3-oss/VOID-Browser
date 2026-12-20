@@ -443,3 +443,25 @@ body.profile-void {
   --p-pad: 7px; --p-row-h: 31px;
   --p-shadow: 0 20px 50px rgba(0,0,0,0.72), 0 0 0 1px rgba(138,164,255,0.10);
 }
+
+body:is(.profile-vivaldi,.profile-chrome) #root:is([data-kind=menu],[data-kind=submenu]){
+  --p-row-h:28px;--p-item-radius:0;--p-pad:12px 0;font-size:12px;
+}
+body:is(.profile-vivaldi,.profile-chrome).dark #root:is([data-kind=menu],[data-kind=submenu]){
+  --p-bg:#202020;--p-ink:#fff;--p-muted:#eee;--p-sep:#606060;
+}
+#root[data-kind=menu]>*{flex-shrink:0}
+body:is(.profile-vivaldi,.profile-chrome) #root[data-kind=menu] .p-item{padding-inline:24px 20px;gap:14px}
+body:is(.profile-vivaldi,.profile-chrome) #root[data-kind=menu] .p-sep{margin:8px 0}
+body:is(.profile-vivaldi,.profile-chrome) #root[data-kind=menu] svg{width:14px;height:14px;opacity:.82}
+body.profile-vivaldi #root[data-kind=menu]{--p-pad:4px 0;--p-radius:0}
+body.profile-vivaldi #root[data-kind=menu] .p-item{padding-inline:20px;gap:12px}
+body.profile-vivaldi #root[data-kind=menu] .p-label:first-letter{text-decoration:underline}
+body.profile-chrome #root[data-kind=menu] .p-zoom{padding-inline:24px 20px;height:28px;min-height:28px}
+body.profile-chrome #root[data-kind=menu] .p-zoom-pill{border:none;background:none}
+body.profile-chrome #root[data-kind=menu] .p-zoom button{background:var(--p-hover);border-radius:50%;width:28px;height:28px}
+body.profile-chrome #root[data-kind=menu] .chromeAccount{margin:0 12px 5px}
+body.profile-chrome #root[data-kind=menu] .chromeAccount svg:first-child{width:20px;height:20px}
+body.profile-vivaldi.dark #root[data-kind=menu]{--p-hover:#363636}
+body.profile-chrome #root[data-kind=menu] .chromeAccount button{background:var(--p-hover);border-radius:14px;padding-inline:12px;height:40px}
+.chromeAccount .p-key{padding:5px 10px;background:#004968;color:white;border-radius:20px}

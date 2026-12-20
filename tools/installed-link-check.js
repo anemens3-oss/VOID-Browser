@@ -1,7 +1,7 @@
 const { _electron } = require("playwright-core");
 const { spawn } = require("node:child_process");
 const fs = require("node:fs"), path = require("node:path"), assert = require("node:assert/strict");
-const executablePath = path.resolve(".tools/InstallCheckR4/VoidCheckR4.exe");
+const executablePath = path.resolve(process.argv[2]||".tools/InstallCheckR4/VoidCheckR4.exe");
 const env = {...process.env,PORTABLE_EXECUTABLE_DIR:fs.mkdtempSync(path.resolve(".tools/url-check-"))};
 (async()=>{
   const first="https://example.org/?void=first",second="http://example.org/?void=second";

@@ -815,21 +815,7 @@ body.Glass #surface.landing {
 body:not(.hasWall) #surface.landing > #wall {
   opacity: 0 !important;
 }
-#savedSites:not([hidden]), .savedList { display:flex; align-items:center; min-width:0; gap:4px }
-#savedSites:not([hidden]) { flex:0 0 32px; padding:0 8px; background:var(--bar); color:var(--ink); }
-.profile-safari #savedSites { order: 2 }
-.profile-zen.zenWeb #savedSites:not([hidden]) { margin-top:32px }
-body.profile-zen.zenWeb #savedSites:not([hidden]) ~ #surface { margin-top:0 }
-.savedList { overflow:auto hidden; scrollbar-width:thin }
-#savedSites button { flex:none; height:26px; padding:0 8px; gap:6px; max-width:176px; border-radius:6px }
-#savedSites button:hover { background:var(--sel) }
-#savedSites button:focus-visible { outline:2px solid var(--profile-focus); outline-offset:-2px }
-#savedSites .savedLogo, #savedSites .savedLogo :is(svg,img) { width:16px; height:16px; flex:none; display:grid; border-radius:4px; object-fit:contain }
-body.Glass:not(.zeroGlass) :is(#savedSites,#strip,#nav,#dock,#rail):not([hidden]) {
-  background:color-mix(in srgb,var(--bar) var(--alpha,58%),transparent) !important;
-  backdrop-filter:blur(var(--blur,16px)) saturate(130%) !important;
-  box-shadow:inset 0 -1px #ffffff12;
-}
+body.profile-safari :is(#bookmarksBar,#splitBar,#storeBar) { order:2 }
 /* Seamless tab interior across ALL 11 profiles (fixes two-tone box behind close × button!) */
 body[class*="profile-"] .tab {
   overflow: hidden;

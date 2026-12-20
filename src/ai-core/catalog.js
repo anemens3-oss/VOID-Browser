@@ -1,9 +1,16 @@
-/* Built-in catalog of 20 Cloud + 8 Local AI providers + task definitions.
+/* Built-in catalog of cloud and local AI providers + task definitions.
  * Note: Do NOT fabricate model context windows, vision, or tool-calling flags.
  * Only API-reported or user-entered capabilities are shown in Model Manager. */
 
 const PROVIDER_CATALOG = Object.freeze([
-  // --- 20 Cloud Providers ---
+  ...[
+    ["zai", "GLM", "https://api.z.ai/api/paas/v4", "glm-4.7-flash", "https://docs.z.ai/"],
+    ["kimi", "Kimi", "https://api.moonshot.ai/v1", "kimi-k3", "https://platform.moonshot.ai/docs"],
+    ["minimax", "MiniMax", "https://api.minimax.io/v1", "MiniMax-M4", "https://platform.minimax.io/docs"],
+  ].map(([id,name,baseUrl,defaultModel,docsUrl]) => ({
+    id,name,baseUrl,defaultModel,docsUrl,type:"cloud",apiFormat:"openai",authType:"bearer",
+    endpoint:"/chat/completions",modelsEndpoint:id === "minimax" ? "" : "/models", needsKey:true,
+  })),
   {
     id: "openai",
     name: "OpenAI",
@@ -30,7 +37,7 @@ const PROVIDER_CATALOG = Object.freeze([
     baseUrl: "https://openrouter.ai/api/v1",
     endpoint: "/chat/completions",
     modelsEndpoint: "/models",
-    defaultModel: "meta-llama/llama-3.2-3b-instruct:free",
+    defaultModel: "openrouter/free",
     needsKey: true,
     extraHeaders: { "X-Title": "VOID Browser" },
     docsUrl: "https://openrouter.ai/docs",
@@ -46,7 +53,7 @@ const PROVIDER_CATALOG = Object.freeze([
     baseUrl: "https://generativelanguage.googleapis.com/v1beta",
     endpoint: "/models/{model}:generateContent",
     modelsEndpoint: "/models",
-    defaultModel: "gemini-2.0-flash",
+    defaultModel: "gemini-3.1-flash-lite",
     needsKey: true,
     docsUrl: "https://ai.google.dev/gemini-api/docs",
   },
@@ -61,7 +68,7 @@ const PROVIDER_CATALOG = Object.freeze([
     baseUrl: "https://api.anthropic.com/v1",
     endpoint: "/messages",
     modelsEndpoint: "/models",
-    defaultModel: "claude-3-5-haiku-latest",
+    defaultModel: "claude-haiku-4-5",
     needsKey: true,
     extraHeaders: { "anthropic-version": "2023-06-01" },
     docsUrl: "https://docs.anthropic.com",
@@ -77,7 +84,7 @@ const PROVIDER_CATALOG = Object.freeze([
     baseUrl: "https://api.groq.com/openai/v1",
     endpoint: "/chat/completions",
     modelsEndpoint: "/models",
-    defaultModel: "llama-3.3-70b-versatile",
+    defaultModel: "qwen/qwen3.8-27b",
     needsKey: true,
     docsUrl: "https://console.groq.com/docs",
   },
@@ -92,7 +99,7 @@ const PROVIDER_CATALOG = Object.freeze([
     baseUrl: "https://api.deepseek.com/v1",
     endpoint: "/chat/completions",
     modelsEndpoint: "/models",
-    defaultModel: "deepseek-chat",
+    defaultModel: "deepseek-v4-flash",
     needsKey: true,
     docsUrl: "https://api-docs.deepseek.com",
   },
@@ -137,7 +144,7 @@ const PROVIDER_CATALOG = Object.freeze([
     baseUrl: "https://api.x.ai/v1",
     endpoint: "/chat/completions",
     modelsEndpoint: "/models",
-    defaultModel: "grok-2-latest",
+    defaultModel: "grok-4.7",
     needsKey: true,
     docsUrl: "https://docs.x.ai",
   },

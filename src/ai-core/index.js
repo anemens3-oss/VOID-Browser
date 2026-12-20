@@ -113,7 +113,18 @@ class VoidAICore {
   constructor(userDataDir, handlers = {}) {
     this.userDataDir = userDataDir;
     this.handlers = handlers; // { getPrefs, listTabs, openTab, navigate, switchTab, closeTab, searchWeb, getPageText, confirm, onLog, onStream, fetchFn }
-    this.fetchFn = handlers.fetchFn || defaultFetch();
+    const transport = handlers.fetchFn || defaultFetch();
+    this.fetchFn = (url, opts = {}) => {
+      const target = new URL(url);
+      if (this.config.localOnly && typeof opts.body === "string" && /"model"\s*:\s*"[^"]*[:-]cloud\b/i.test(opts.body))
+        throw new Error("LOCAL ONLY");
+      if (this.config.localOnly && !["127.0.0.1","localhost","[::1]"].includes(target.hostname))
+        throw new Error("LOCAL ONLY");
+      if (Object.values(opts.headers || {}).some(v => /sk-or-v1/i.test(String(v))) &&
+          (target.origin !== "https://openrouter.ai" || !target.pathname.startsWith("/api/v1/")))
+        throw new Error("Ключ OpenRouter подходит только для OpenRouter.");
+      return transport(url, { ...opts, redirect: "error" });
+    };
     this.configFile = path.join(userDataDir, "ai-providers.json");
     this.historyFile = path.join(userDataDir, "ai-history.json");
 
@@ -362,6 +373,9 @@ class VoidAICore {
       contextLength: Number(input.contextLength) > 0 ? Math.round(Number(input.contextLength)) : null,
     };
 
+    if (/^sk-or-v1/i.test(String(input.apiKey || "").trim()) && (entry.templateId !== "openrouter" || safeBase !== CATALOG_MAP.openrouter.baseUrl))
+      return {ok:false, status: STATUS.AUTH_FAILED, error:"Выбери OpenRouter для этого ключа."};
+    this.statusMap.delete(id);
     const idx = this.config.providers.findIndex((x) => x.id === id);
     if (idx >= 0) this.config.providers[idx] = entry;
     else this.config.providers.push(entry);
@@ -413,6 +427,9 @@ class VoidAICore {
 
   setKey(providerId, key) {
     if (!providerId) return { ok: false };
+    if (/^sk-or-v1/i.test(String(key).trim()) && (this.getProvider(providerId) || CATALOG_MAP[providerId])?.baseUrl !== CATALOG_MAP.openrouter.baseUrl)
+      return {ok:false, error:"Выбери OpenRouter для этого ключа."};
+    this.statusMap.delete(providerId);
     this.keys.setKey(providerId, key);
     if (!this.config.providers.some((x) => x.id === providerId) && CATALOG_MAP[providerId]) {
       this.config.providers.push(this._fromTemplate(CATALOG_MAP[providerId]));
@@ -451,7 +468,21 @@ class VoidAICore {
     return { ok: true, status: this.getStatus() };
   }
 
+  useForChat(id) {
+    const entry=this.getProvider(id);
+    if (!entry?.enabled || (this.config.localOnly && !this.local.isLocalProvider(entry))) return false;
+    this.chatProvider=id;
+    return true;
+  }
+
+  chatRoute() {
+    const selected=this.getProvider(this.chatProvider);
+    return selected?.enabled ? {mode:"manual",primaryProviderId:selected.id,primaryModel:selected.defaultModel} : this.config.router;
+  }
+
   updateSettings(patch = {}) {
+    if (patch.localOnly && !this.config.localOnly) this.stop();
+    if (patch.router || typeof patch.localOnly === "boolean") this.chatProvider="";
     if (typeof patch.localOnly === "boolean") this.config.localOnly = patch.localOnly;
     if (typeof patch.streaming === "boolean") this.config.streaming = patch.streaming;
     if (patch.router && typeof patch.router === "object") {
@@ -471,6 +502,28 @@ class VoidAICore {
     }
     this._saveConfig();
     return { ok: true, status: this.getStatus() };
+  }
+
+  async connectHub({id,templateId,model,apiKey} = {}) {
+    if (!Object.hasOwn(CATALOG_MAP,templateId) || !/^[a-z0-9_-]{1,40}$/i.test(id || "")) return {ok:false,status:STATUS.INVALID_ENDPOINT};
+    const tpl = CATALOG_MAP[templateId];
+    if (!tpl || !tpl.baseUrl || !model || typeof model !== "string") return {ok:false,status:STATUS.MODEL_UNAVAILABLE};
+    if (this.config.localOnly && tpl.type !== "local") return {ok:false,status:STATUS.BLOCKED_LOCAL_ONLY};
+    if (tpl.type === "local" && /(?:^|[:-])cloud(?:$|[-:])/i.test(model)) return {ok:false,status:STATUS.MODEL_UNAVAILABLE};
+    const current = this.getProvider(id);
+    if (current && (current.templateId !== tpl.id || current.baseUrl !== tpl.baseUrl))
+      return {ok:false,status:STATUS.INVALID_ENDPOINT};
+    const key = String(apiKey || "").trim() || (current ? this.keys.getKey(id) : "");
+    if (/^sk-or-v1/i.test(key) && templateId !== "openrouter") return {ok:false,status:STATUS.AUTH_FAILED};
+    const provider = this._fromTemplate(tpl,{defaultModel:model});
+    const result = await testProviderConnection({provider,model,key,secretHeaders:{},fetchFn:this.fetchFn,secrets:[key]});
+    if (!result.ok || (this.config.localOnly && tpl.type !== "local")) return {ok:false,status:result.ok ? STATUS.BLOCKED_LOCAL_ONLY : result.status};
+    const saved = this.saveProvider({...current,...current?.params,id,templateId,defaultModel:model,apiKey:key,
+      enabled:true,endpoint:tpl.endpoint,modelsEndpoint:tpl.modelsEndpoint,apiFormat:tpl.apiFormat,authType:tpl.authType});
+    if (!saved.ok) return saved;
+    this.statusMap.set(saved.provider.id,{status:STATUS.CONNECTED,checkedAt:new Date().toISOString()});
+    if (this.config.router.primaryProviderId === saved.provider.id) this.updateSettings({router:{primaryModel:model}});
+    return {ok:true,id:saved.provider.id};
   }
 
   async refreshModels(providerId) {
@@ -542,6 +595,7 @@ class VoidAICore {
     const allModels = this.models.listAll(this.config.providers, this.config.manualModels);
     return {
       enabled: prefs.aiEnabled !== false,
+      chatProvider: this.chatRoute().primaryProviderId,
       running: this.running,
       encrypted: this.keys.canEncrypt(),
       localOnly: this.config.localOnly,
@@ -798,7 +852,7 @@ class VoidAICore {
     const allModels = this.models.listAll(this.config.providers, this.config.manualModels);
     const candidates = this.router.resolve({
       task,
-      routerConfig: this.config.router,
+      routerConfig: task==="assistant" ? this.chatRoute() : this.config.router,
       providers: this.config.providers,
       models: allModels,
       hasKey: (id) => this.keys.hasKey(id),
@@ -893,7 +947,7 @@ class VoidAICore {
       // Check if any usable provider exists; if not, fall back to deterministic local intents
       const usable = this.router.resolve({
         task,
-        routerConfig: this.config.router,
+        routerConfig: task==="assistant" ? this.chatRoute() : this.config.router,
         providers: this.config.providers,
         models: this.models.listAll(this.config.providers, this.config.manualModels),
         hasKey: (id) => this.keys.hasKey(id),

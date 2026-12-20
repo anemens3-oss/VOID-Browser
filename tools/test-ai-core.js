@@ -69,10 +69,33 @@ async function run() {
 
   try {
     // 1. Catalog verification
-    await test("Catalog contains 20 cloud + 8 local providers, 4 formats, 11 tasks", () => {
+    await test("Hub pins OpenRouter, keeps the working key and blocks external local-only requests",async()=>{
+      const calls=[];
+      const core=new VoidAICore(makeTempDir(),{fetchFn:async(url,opts)=>{
+        calls.push(url);
+        assert.equal(opts.redirect,"error");
+        if(opts.headers.Authorization==="Bearer sk-or-v1-rejected") return new Response("denied",{status:401});
+        return Response.json(url.endsWith("models")?{data:[{id:"openrouter/free"}]}:{choices:[{message:{content:"OK"}}]});
+      }});
+      const args={id:"openrouter",templateId:"openrouter",model:"openrouter/free",apiKey:"sk-or-v1-test"};
+      assert.equal((await core.connectHub({...args,id:"openai",templateId:"openai"})).ok,false);
+      assert.equal(calls.length,0);
+      assert.equal((await core.connectHub(args)).ok,true);
+      assert.deepEqual(calls,["https://openrouter.ai/api/v1/models","https://openrouter.ai/api/v1/chat/completions"]);
+      assert.equal((await core.connectHub({...args,apiKey:"sk-or-v1-rejected"})).ok,false);
+      assert.equal(core.keys.getKey("openrouter"),args.apiKey);
+      assert.throws(()=>core.fetchFn("https://api.openai.com/v1/models",{headers:{Authorization:"Bearer "+args.apiKey}}));
+      core.updateSettings({localOnly:true});
+      const n=calls.length;
+      assert.throws(()=>core.fetchFn("https://api.openai.com/v1/models"));
+      assert.equal((await core.connectHub(args)).ok,false);
+      assert.equal((await core.refreshModels("openrouter")).ok,false);
+      assert.equal(calls.length,n);
+    });
+    await test("Catalog contains 23 cloud + 8 local providers, 4 formats, 11 tasks", () => {
       const cloud = PROVIDER_CATALOG.filter((p) => p.type === "cloud");
       const local = PROVIDER_CATALOG.filter((p) => p.type === "local");
-      assert.equal(cloud.length, 20, `expected 20 cloud, got ${cloud.length}`);
+      assert.equal(cloud.length, 23, `expected 23 cloud, got ${cloud.length}`);
       assert.equal(local.length, 8, `expected 8 local, got ${local.length}`);
       assert.equal(API_FORMATS.length, 4);
       assert.equal(AI_TASKS.length, 11);
