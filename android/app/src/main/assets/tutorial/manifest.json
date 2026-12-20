@@ -1,0 +1,54 @@
+{
+  "generatedAt": "2026-12-20T11:33:56.959Z",
+  "resolution": "960x540",
+  "lessons": [
+    {
+      "file": "address-bar.gif",
+      "bytes": 626727,
+      "frames": 11,
+      "durationMs": 3100
+    },
+    {
+      "file": "tabs.gif",
+      "bytes": 271411,
+      "frames": 5,
+      "durationMs": 3300
+    },
+    {
+      "file": "image-saving.gif",
+      "bytes": 128054,
+      "frames": 6,
+      "durationMs": 4300
+    },
+    {
+      "file": "downloads.gif",
+      "bytes": 194710,
+      "frames": 5,
+      "durationMs": 3180
+    },
+    {
+      "file": "bookmarks-history.gif",
+      "bytes": 78926,
+      "frames": 3,
+      "durationMs": 3200
+    },
+    {
+      "file": "void-ai.gif",
+      "bytes": 171095,
+      "frames": 4,
+      "durationMs": 3700
+    },
+    {
+      "file": "privacy.gif",
+      "bytes": 108600,
+      "frames": 3,
+      "durationMs": 3400
+    },
+    {
+      "file": "customization.gif",
+      "bytes": 306228,
+      "frames": 6,
+      "durationMs": 4850
+    }
+  ]
+}

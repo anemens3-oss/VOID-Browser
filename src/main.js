@@ -62,7 +62,8 @@ app.commandLine.appendSwitch("enable-zero-copy");
 app.commandLine.appendSwitch("ignore-gpu-blocklist");
 app.commandLine.appendSwitch("enable-parallel-downloading");
 app.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion");
-app.commandLine.appendSwitch("enable-features", "BackForwardCache");
+app.commandLine.appendSwitch("enable-features", "BackForwardCache,CanvasOopRasterization,ParallelDownloading");
+app.commandLine.appendSwitch("enable-tcp-fast-open");
 const FORBIDDEN_FLAGS = /^(?:--no-sandbox|--disable-web-security|--disable-site-isolation-trials|--allow-running-insecure-content|--ignore-certificate-errors|--remote-debugging-port)/i;
 try {
   const early = JSON.parse(fs.readFileSync(path.join(app.getPath("userData"), "state.json"), "utf8"));
@@ -197,16 +198,40 @@ function pushPageConfig() {
     }
   }
 }
+function voidLogoIconPath(num) {
+  const n = Math.max(1, Math.min(4, Number(num) || 1));
+  const raw = path.join(__dirname, "branding", `void-logo-${n}.ico`);
+  const unpacked = raw.replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`);
+  if (fs.existsSync(unpacked)) return unpacked;
+  return fs.existsSync(raw) ? raw : path.join(__dirname, "void.ico");
+}
+function applyAppLogoIcon(num) {
+  try {
+    const ico = voidLogoIconPath(num);
+    if (win && !win.isDestroyed()) win.setIcon(ico);
+    if (process.platform === "win32") app.setAppUserModelId("space.void.browser");
+    return ico;
+  } catch {
+    return path.join(__dirname, "void.ico");
+  }
+}
 function toElectronAccel(combo) {
   return String(combo || "")
     .replace(/\bComma\b/g, ",")
+    .replace(/\bPeriod\b/g, ".")
+    .replace(/\bSlash\b/g, "/")
+    .replace(/\bMinus\b/g, "-")
+    .replace(/\bEqual\b/g, "=")
+    .replace(/\bBracketLeft\b/g, "[")
+    .replace(/\bBracketRight\b/g, "]")
     .replace(/\bKey([A-Z])\b/g, "$1")
     .replace(/\bDigit([0-9])\b/g, "$1")
     .replace(/\bArrowLeft\b/g, "Left")
     .replace(/\bArrowRight\b/g, "Right")
     .replace(/\bArrowUp\b/g, "Up")
     .replace(/\bArrowDown\b/g, "Down")
-    .replace(/\bCtrl\+/g, "CommandOrControl+");
+    .replace(/\bCtrl\+/g, "CommandOrControl+")
+    .replace(/\bWin\+/g, "Super+");
 }
 function toggleBossKey() {
   if (!win || win.isDestroyed()) return;
@@ -547,11 +572,13 @@ function updateTitlebar() {
     : chromeColors[data.prefs.designProfile] ||
       (data.prefs.style === "Custom" ? data.prefs.customBar : styleColors[data.prefs.style]) ||
       (light ? "#e5e7e8" : "#20242b");
+  const isSide = data.prefs.designProfile === "zen" || data.prefs.designProfile === "arc" || (data.prefs.designProfile === "void" && data.prefs.zen) || (data.prefs.designProfile === "edge" && data.prefs.verticalTabs);
+  const height = isSide ? 44 : 36;
   const symbolColor = light ? "#1f242b" : "#e9edf4";
-  const tbKey = `${color}|${symbolColor}|${glassOn ? 1 : 0}`;
+  const tbKey = `${color}|${symbolColor}|${glassOn ? 1 : 0}|${height}`;
   if (lastTitlebarKey === tbKey) return;
   lastTitlebarKey = tbKey;
-  win?.setTitleBarOverlay({ color, symbolColor, height: 32 });
+  win?.setTitleBarOverlay({ color, symbolColor, height });
 }
 let lastPopupKind = "";
 let lastPopupClosedAt = 0;
@@ -724,10 +751,16 @@ function configure(s, priv) {
     cb(ok);
     emit();
   });
+  // Strip Electron/void-browser tokens so YouTube & Google serve native Chromium desktop bundles
+  try {
+    const cleanUa = s.getUserAgent().replace(/\s*Electron\/[^\s]+/i, "").replace(/\s*void-browser\/[^\s]+/i, "");
+    s.setUserAgent(cleanUa);
+  } catch {}
+  const TRACK_FAST_RE = /^https?:\/\/(?:[^/]+\.)?(doubleclick\.net|google-analytics\.com|googletagmanager\.com|mc\.yandex\.ru|connect\.facebook\.net)(?:[/:?#]|$)/i;
   s.webRequest.onBeforeRequest((d, cb) => {
     const reqUrl = d.url || "";
     // Fast-path non-HTTP(S) & mainFrame requests so Ghostery engine isn't invoked needlessly
-    if (d.resourceType === "mainFrame" || !/^https?:/i.test(reqUrl)) {
+    if (d.resourceType === "mainFrame" || !reqUrl.startsWith("http")) {
       return cb({ cancel: false });
     }
     if (!priv && store.blockByExtension(d)) return cb({cancel:true});
@@ -735,27 +768,38 @@ function configure(s, priv) {
     if (adblocker && adblocker.shouldBlock(d)) {
       cancel = true;
       adblocker.recordBlock(d);
-    } else if (data.prefs.tracking && safe(reqUrl)) {
-      cancel = /(^|\.)(doubleclick\.net|google-analytics\.com|googletagmanager\.com|mc\.yandex\.ru|connect\.facebook\.net)$/i.test(
-        new URL(reqUrl).hostname,
-      );
+    } else if (data.prefs.tracking && TRACK_FAST_RE.test(reqUrl)) {
+      cancel = true;
     }
     if (cancel && !priv) blocked++;
     cb({ cancel });
   });
-  s.webRequest.onBeforeSendHeaders((d, cb) => {
-    if (data.prefs.doNotTrack) d.requestHeaders["DNT"] = "1";
-    if (!data.prefs.cookies)
-      for (let k in d.requestHeaders)
-        if (k.toLowerCase() === "cookie") delete d.requestHeaders[k];
-    cb({ requestHeaders: d.requestHeaders });
-  });
-  s.webRequest.onHeadersReceived((d, cb) => {
-    if (!data.prefs.cookies)
-      for (let k in d.responseHeaders)
-        if (k.toLowerCase() === "set-cookie") delete d.responseHeaders[k];
-    cb({ responseHeaders: d.responseHeaders });
-  });
+  // Only attach header-rewriting listeners when needed — removes hundreds of empty IPC hops on YouTube!
+  const applyHeaderHooks = () => {
+    if (data.prefs.doNotTrack || !data.prefs.cookies) {
+      s.webRequest.onBeforeSendHeaders((d, cb) => {
+        if (data.prefs.doNotTrack) d.requestHeaders["DNT"] = "1";
+        if (!data.prefs.cookies) {
+          for (let k in d.requestHeaders)
+            if (k.toLowerCase() === "cookie") delete d.requestHeaders[k];
+        }
+        cb({ requestHeaders: d.requestHeaders });
+      });
+    } else {
+      s.webRequest.onBeforeSendHeaders(null);
+    }
+    if (!data.prefs.cookies) {
+      s.webRequest.onHeadersReceived((d, cb) => {
+        for (let k in d.responseHeaders)
+          if (k.toLowerCase() === "set-cookie") delete d.responseHeaders[k];
+        cb({ responseHeaders: d.responseHeaders });
+      });
+    } else {
+      s.webRequest.onHeadersReceived(null);
+    }
+  };
+  s._applyHeaderHooks = applyHeaderHooks;
+  applyHeaderHooks();
   s.on("will-download", (_, item, source) => {
     let origin = source && tabs.find((x) => web(x) === source);
     if (origin && origin.url === item.getURL()) {
@@ -1106,15 +1150,35 @@ function shortcut(e, k) {
     }
     return;
   }
-  let key = (k.control ? "Ctrl+" : "") + (k.alt ? "Alt+" : "") + (k.shift ? "Shift+" : "") + k.code;
-  if (k.meta) return;
+  let key = (k.control ? "Ctrl+" : "") + (k.alt ? "Alt+" : "") + (k.shift ? "Shift+" : "") + (k.meta ? "Win+" : "") + k.code;
+  const customHit = (data.prefs.customHotkeys || []).find((c) => c.shortcut === key || c.altShortcut === key);
   let cmd =
     key === "Escape"
       ? "escape"
       : key === "F5"
         ? "reload"
-        : Object.keys(hotkeys).find((id) => data.prefs.keys[id] === key);
-  if (!cmd && key==="Ctrl+KeyN") {e.preventDefault();newBrowserWindow();return;}
+        : Object.keys(hotkeys).find((id) => (data.prefs.keys[id] && data.prefs.keys[id] === key) || (data.prefs.altKeys?.[id] && data.prefs.altKeys[id] === key));
+  if (!cmd && customHit) {
+    e.preventDefault();
+    if (customHit.actionType === "openUrl" && safe(customHit.target)) {
+      select(add(safe(customHit.target), active?.private || false, { space: data.space }));
+    } else if (customHit.actionType === "newTab") {
+      command("new").catch(console.error);
+    } else if (customHit.actionType === "switchTabIndex") {
+      const list = local();
+      const idx = Math.max(0, Math.min(list.length - 1, Number(customHit.target) - 1));
+      if (list[idx]) select(list[idx]);
+    } else if (customHit.actionType === "voidCommand") {
+      if (customHit.target === "snapshot") command("snapshot").catch(console.error);
+      else if (customHit.target === "private") command("private").catch(console.error);
+      else if (customHit.target === "split") {
+        const other = local().find((x) => x !== active);
+        command("split", split ? 0 : (other?.id || 0)).catch(console.error);
+      } else show(customHit.target);
+    }
+    return;
+  }
+  if (!cmd && key==="Ctrl+KeyN" && !Object.values(data.prefs.keys).includes("Ctrl+KeyN")) {e.preventDefault();newBrowserWindow();return;}
   if (!cmd && key==="Ctrl+F12" && data.prefs.designProfile==="vivaldi") {e.preventDefault();show("settings");return;}
   if (!cmd) return;
   if (cmd === "escape" && fullPage) {
@@ -1128,9 +1192,53 @@ function shortcut(e, k) {
   }
   if (cmd === "escape" && !panel) return;
   e.preventDefault();
+  if (/^tab[1-9]$/.test(cmd)) {
+    const list = local();
+    const idx = Number(cmd.slice(3)) - 1;
+    if (list[idx]) select(list[idx]);
+    return;
+  }
+  if (cmd === "hardReload") { web(active)?.reloadIgnoringCache(); return; }
+  if (cmd === "openDownloadsFolder") { shell.openPath(app.getPath("downloads")); return; }
+  if (cmd === "cancelActiveDownload") {
+    const act = downloads.find((d) => d.item && !["completed", "cancelled", "interrupted"].includes(d.status));
+    if (act) { try { act.item.cancel(); } catch {} }
+    return;
+  }
+  if (cmd === "saveActiveImage") {
+    try { web(active)?.send("void-request-save-image"); } catch {}
+    return;
+  }
+  if (cmd === "aiVoice") {
+    win.webContents.send("ui-action", { op: "aiVoice" });
+    return;
+  }
+  if (cmd === "modeClassic") { command("prefs", { zen: false, designProfile: "void" }).catch(console.error); return; }
+  if (cmd === "modeZen") { command("prefs", { zen: true, designProfile: "void" }).catch(console.error); return; }
   if (cmd === "bossKey") { toggleBossKey(); return; }
   if (cmd === "screenshot") { command("snapshot").catch(console.error); return; }
   if (cmd === "ai") { show(panel === "ai" ? "" : "ai"); return; }
+  if (cmd === "newWindow") { newBrowserWindow(); return; }
+  if (cmd === "fullscreen") { win.setFullScreen(!win.isFullScreen()); return; }
+  if (cmd === "devtools") { web(active)?.toggleDevTools(); return; }
+  if (cmd === "settings") { show("settings"); return; }
+  if (cmd === "commands") { show("commands"); return; }
+  if (cmd === "bookmarks") { show("bookmarks"); return; }
+  if (cmd === "clearData") { show("privacy"); return; }
+  if (cmd === "pin") { if (active) command("pin", active.id).catch(console.error); return; }
+  if (cmd === "duplicate") { if (active) select(add(active.url, active.private)); return; }
+  if (cmd === "prev") {
+    const list = local();
+    if (list.length > 1) {
+      const i = list.findIndex((x) => x.id === active?.id);
+      select(list[(i - 1 + list.length) % list.length]);
+    }
+    return;
+  }
+  if (cmd === "toggleMode") {
+    command("prefs", { zen: !data.prefs.zen, designProfile: "void" }).catch(console.error);
+    return;
+  }
   if (cmd === "spacePrev") {
     const idx = (data.space - 1 + data.spaces.length) % data.spaces.length;
     command("space", idx).catch(console.error);
@@ -1636,6 +1744,7 @@ async function command(c, v) {
     }
     case "resetKeys":
       data.prefs.keys = { ...hotkeys };
+      data.prefs.altKeys = {};
       break;
     case "clear":
       if (
@@ -1663,13 +1772,41 @@ async function command(c, v) {
       w?.stopFindInPage("clearSelection");
       show("");
       return;
-    case "welcome":
+    case "welcome": {
+      const reason = typeof v === "object" && v?.reason === "skipped" ? "skipped" : "completed";
       data.welcomed = true;
+      data.tutorial = {
+        version: 2,
+        completed: reason === "completed",
+        skipped: reason === "skipped",
+        lastStep: 0,
+        seenVersion: 2,
+        dismissedUpdate: 2,
+      };
       show("");
       break;
+    }
     case "tutorial":
       data.welcomed = false;
+      data.tutorial = {
+        ...(data.tutorial || {}),
+        version: 2,
+        lastStep: 0,
+      };
       show("");
+      break;
+    case "tutorialProgress":
+      data.tutorial = {
+        ...(data.tutorial || {}),
+        version: 2,
+        lastStep: Math.max(0, Math.min(7, Number(v) || 0)),
+      };
+      break;
+    case "tutorialDismissUpdate":
+      data.tutorial = {
+        ...(data.tutorial || {}),
+        dismissedUpdate: 2,
+      };
       break;
     case "prefs":
       if (v.designProfile && v.designProfile !== data.prefs.designProfile) closePopup();
@@ -1684,7 +1821,58 @@ async function command(c, v) {
       nativeTheme.themeSource = data.prefs.theme;
       pushPageConfig();
       if (v.keys) registerBossKey();
+      if (v.voidLogo) applyAppLogoIcon(data.prefs.voidLogo);
+      if (typeof v.doNotTrack === "boolean" || typeof v.cookies === "boolean") {
+        normal?._applyHeaderHooks?.();
+        privateSession?._applyHeaderHooks?.();
+      }
       break;
+    case "updateShortcutIcon": {
+      if (process.platform !== "win32") return { ok: false, updated: [], note: "Доступно только на Windows." };
+      const num = Math.max(1, Math.min(4, Number(v || data.prefs.voidLogo || 1)));
+      const srcIco = voidLogoIconPath(num);
+      const extDir = path.join(app.getPath("userData"), "branding");
+      fs.mkdirSync(extDir, { recursive: true });
+      const extIco = path.join(extDir, `void-logo-${num}.ico`);
+      fs.copyFileSync(srcIco, extIco);
+      applyAppLogoIcon(num);
+      const { execFile } = require("node:child_process");
+      const psScript = [
+        "$ico = $env:VOID_ICO_PATH",
+        "$ws = New-Object -ComObject WScript.Shell",
+        "$dirs = @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('StartMenu'), (Join-Path $env:APPDATA 'Microsoft\\Windows\\Start Menu\\Programs'))",
+        "$found = @()",
+        "foreach ($d in ($dirs | Select-Object -Unique)) {",
+        "  if (-not $d -or -not (Test-Path $d)) { continue }",
+        "  Get-ChildItem -Path $d -Filter 'VOID*.lnk' -Recurse -ErrorAction SilentlyContinue | ForEach-Object {",
+        "    try {",
+        "      $sc = $ws.CreateShortcut($_.FullName)",
+        "      $sc.IconLocation = $ico + ',0'",
+        "      $sc.Save()",
+        "      $found += $_.FullName",
+        "    } catch {}",
+        "  }",
+        "}",
+        "$found | ConvertTo-Json -Compress",
+      ].join("; ");
+      return await new Promise((resolve) => {
+        execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", psScript], { env: { ...process.env, VOID_ICO_PATH: extIco }, timeout: 10000 }, (err, stdout) => {
+          let updated = [];
+          try {
+            const parsed = JSON.parse(String(stdout || "[]").trim() || "[]");
+            updated = Array.isArray(parsed) ? parsed : [parsed];
+          } catch {}
+          resolve({
+            ok: !err,
+            updated,
+            iconPath: extIco,
+            note: updated.length
+              ? `Обновлено ярлыков: ${updated.length}. Если Windows Explorer кэширует старую иконку, нажмите F5 на рабочем столе.`
+              : "Иконка окна и панели задач обновлена. Ярлыки VOID*.lnk на рабочем столе / в меню Пуск не найдены (для Portable — используйте закрепление или пересоздайте ярлык).",
+          });
+        });
+      });
+    }
     case "aiStatus":
       return ai ? ai.getStatus() : { enabled: false, providers: [], catalog: [], models: [], messages: [], actionLog: [] };
     case "aiSend":
@@ -2259,8 +2447,8 @@ else
       backgroundColor: isGlassActive() ? "#00000000" : "#111318",
       backgroundMaterial: isGlassActive() && process.platform === "win32" ? "acrylic" : "none",
       titleBarStyle: "hidden",
-      titleBarOverlay: { color: isGlassActive() ? "#00000000" : "#20242b", symbolColor:"#e9edf4", height:32 },
-      icon: path.join(__dirname, "void.ico"),
+      titleBarOverlay: { color: isGlassActive() ? "#00000000" : "#20242b", symbolColor:"#e9edf4", height: (data.prefs.designProfile === "zen" || data.prefs.designProfile === "arc" || (data.prefs.designProfile === "void" && data.prefs.zen) || (data.prefs.designProfile === "edge" && data.prefs.verticalTabs)) ? 44 : 36 },
+      icon: voidLogoIconPath(data.prefs.voidLogo),
       webPreferences: { ...prefs, preload: path.join(__dirname, "preload.js") },
     });
     services.backdrop(win, { ...data.prefs, glass: isGlassActive() });
@@ -2325,6 +2513,85 @@ else
       if (e.senderFrame !== e.sender.mainFrame || !tabs.some((x) => web(x) === e.sender)) return;
       try { e.sender.send("void-page-config", getPageConfig()); } catch {}
     });
+    async function saveImageWithDialog(wc, rawUrl, suggestedAlt = "", isPriv = false) {
+      try {
+        const src = String(rawUrl || "").trim();
+        if (!src) throw new Error("Изображение не найдено на странице.");
+        if (src.startsWith("blob:")) throw new Error("Это временное защищённое изображение (blob:). Откройте оригинал или сделайте скриншот.");
+        let buf, mime = "";
+        if (/^data:image\/([a-z0-9+.-]+);base64,/i.test(src)) {
+          const m = /^data:(image\/[a-z0-9+.-]+);base64,(.+)$/i.exec(src);
+          mime = m[1].toLowerCase();
+          buf = Buffer.from(m[2], "base64");
+        } else if (/^data:image\/svg\+xml[^,]*,/i.test(src)) {
+          const idx = src.indexOf(",");
+          mime = "image/svg+xml";
+          buf = Buffer.from(decodeURIComponent(src.slice(idx + 1)), "utf8");
+        } else if (safe(src)) {
+          const res = await (wc?.session || normal).fetch(src, { credentials: "include", signal: AbortSignal.timeout(15000) });
+          if (!res.ok) throw new Error(`Сервер отказал в загрузке (HTTP ${res.status}). Изображение может быть защищено.`);
+          mime = String(res.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+          if (mime && !mime.startsWith("image/") && mime !== "application/octet-stream") {
+            throw new Error(`Сервер вернул не изображение (${mime}). Возможно, сработала защита от скачивания.`);
+          }
+          buf = Buffer.from(await res.arrayBuffer());
+        } else {
+          throw new Error("Неподдерживаемый адрес изображения.");
+        }
+        const extMap = { "image/png": "png", "image/jpeg": "jpg", "image/jpg": "jpg", "image/webp": "webp", "image/gif": "gif", "image/avif": "avif", "image/svg+xml": "svg", "image/bmp": "bmp", "image/x-icon": "ico" };
+        let baseName = "image";
+        let ext = extMap[mime] || "";
+        if (!src.startsWith("data:")) {
+          try {
+            const pName = path.basename(new URL(src).pathname);
+            const dot = pName.lastIndexOf(".");
+            if (pName && pName !== "/") {
+              baseName = (dot > 0 ? pName.slice(0, dot) : pName).replace(/[<>:"/\\|?*\x00-\x1f]/g, "_").slice(0, 80) || "image";
+              if (!ext && dot > 0) {
+                const candidate = pName.slice(dot + 1).toLowerCase();
+                if (/^(png|jpe?g|webp|gif|avif|svg|bmp|ico)$/.test(candidate)) ext = candidate;
+              }
+            }
+          } catch {}
+        }
+        if (baseName === "image" && suggestedAlt) {
+          const cleaned = String(suggestedAlt).replace(/[<>:"/\\|?*\x00-\x1f]/g, "_").trim().slice(0, 60);
+          if (cleaned) baseName = cleaned;
+        }
+        if (!ext) ext = "png";
+        const defaultName = `${baseName}.${ext}`;
+        const picked = await dialog.showSaveDialog(win, {
+          title: "Сохранить изображение",
+          defaultPath: path.join(app.getPath("downloads"), defaultName),
+          filters: [
+            { name: "Изображения", extensions: [...new Set([ext, "png", "jpg", "jpeg", "webp", "gif", "avif", "svg", "bmp"])] },
+            { name: "Все файлы", extensions: ["*"] },
+          ],
+        });
+        if (picked.canceled || !picked.filePath) return { ok: false, canceled: true };
+        await fs.promises.writeFile(picked.filePath, buf);
+        downloads.unshift({
+          id: ++next,
+          private: !!isPriv,
+          name: path.basename(picked.filePath),
+          url: src.startsWith("data:") ? "" : safe(src),
+          path: picked.filePath,
+          total: buf.byteLength,
+          bytes: buf.byteLength,
+          status: "completed",
+        });
+        emit(true);
+        return { ok: true, path: picked.filePath };
+      } catch (err) {
+        await dialog.showMessageBox(win, {
+          type: "warning",
+          title: "Не удалось сохранить изображение",
+          message: err.message || "Изображение недоступно или защищено сайтом.",
+          buttons: ["ОК"],
+        });
+        return { ok: false, error: err.message };
+      }
+    }
     ipcMain.on("page-tool", (e, msg) => {
       if (e.senderFrame !== e.sender.mainFrame || !msg || typeof msg !== "object") return;
       const srcTab = tabs.find((x) => web(x) === e.sender);
@@ -2334,6 +2601,10 @@ else
         if (data.prefs.autoCopySelection || data.prefs.superDrag) clipboard.writeText(msg.text);
       } else if (op === "paste" && data.prefs.middleClickPaste) {
         e.sender.paste();
+      } else if (op === "altSaveImage") {
+        if (data.prefs.altClickSaveImage !== false) {
+          saveImageWithDialog(e.sender, msg.url, msg.alt || "", srcTab.private).catch(() => {});
+        }
       } else if (op === "download" && safe(msg.url)) {
         (srcTab.private ? privateSession || normal : normal)?.downloadURL(safe(msg.url));
       } else if (op === "openBgTab" && safe(msg.url)) {

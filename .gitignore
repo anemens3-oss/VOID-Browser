@@ -9,7 +9,13 @@ coverage/
 .cache/
 .gradle/
 android/app/build/
+android/build/
+android/.gradle/
 android/.cxx/
+android/local.properties
+android/keystore.properties
+*.apk
+*.aab
 
 # Android emulators and machine-local SDK state
 .android/
@@ -56,6 +62,7 @@ android/.android/
 screenshots/
 captures/
 visual-comparisons/
+android-crash-logs/
 
 # Local agent tooling and machine-local runtime profile data
 .agents/

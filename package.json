@@ -21,7 +21,8 @@
   },
   "build": {
     "asarUnpack": [
-      "src/addons/**/*"
+      "src/addons/**/*",
+      "src/branding/**/*"
     ],
     "appId": "space.void.browser",
     "productName": "VOID Browser",

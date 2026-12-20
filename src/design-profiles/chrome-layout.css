@@ -28,7 +28,7 @@ body[class*="profile-"] #surface .control .wrap {
   .control .wrap .row:has(input[type=range]) > span {flex-basis:100% !important}
   .control .wrap .row input[type=range] {flex:1; min-width:60px}
 }
-body.Glass:not(.zeroGlass):not(.stealth) :is(#rail,#strip,#nav,#dock,#bookmarksBar):not([hidden]) {
+body.Glass:not(.zeroGlass):not(.stealth):not(.acrylic) :is(#rail,#strip,#nav,#dock,#bookmarksBar):not([hidden]) {
   background-color:color-mix(in srgb,color-mix(in srgb,var(--bar) 82%,var(--tint)) var(--alpha),transparent) !important;
   backdrop-filter:blur(var(--blur)) saturate(125%) !important;
   background-image:-webkit-cross-fade(url(grain.svg),url(blank.svg),calc(1 - var(--grain))) !important;
@@ -37,8 +37,10 @@ body :is(#strip,#nav,#dock,#rail,.wrap) button:has(> svg:only-child):not(.gradDo
   justify-content:center; align-items:center; padding:0 !important; gap:0;
 }
 body :is(#strip,#nav,#dock,#rail,.wrap) button > svg:only-child { display:block; margin:0; flex:none }
-body #strip .tabs { align-items:center; min-width:0; height:100%; gap:2px }
-body #strip .tabs .tab { flex:1 1 var(--tab-width,210px); max-width:var(--tab-width,210px); min-width:96px; margin:0; padding:0 6px; gap:3px; border:0; box-shadow:none }
+body:not(.profile-safari) #strip .tabs { flex:0 1 auto !important; align-items:center; min-width:0; height:100%; gap:2px }
+body #strip .classicSpace { flex:none; align-self:center; height:28px; min-height:28px; margin:0 2px; display:inline-flex; align-items:center; justify-content:center }
+body #strip > button[data-act=new] { flex:none; align-self:center; height:28px; min-height:28px; margin:0 2px; display:inline-flex; align-items:center; justify-content:center }
+body #strip .tabs .tab { flex:0 1 var(--tab-width,210px); width:var(--tab-width,210px); max-width:var(--tab-width,210px); min-width:96px; margin:0; padding:0 6px; gap:3px; border:0; box-shadow:none }
 body #strip .tabs .tab[data-pin=true] { min-width:42px; flex:0 0 42px; padding:0 }
 body #strip .tabs .tab[data-pin=true] :is(.cut,[data-act=close]) { display:none }
 body #strip .tabs .tab[data-pin=true] button { justify-content:center }
@@ -49,19 +51,49 @@ body :is(#strip,#rail) .tabs .tab:is(:hover,:focus-within,.active) [data-act=clo
 body :is(#strip,#rail) .tabs .tab [data-act=close]:hover {opacity:1}
 body :is(#strip,#rail) .tabs .tab [data-act=close] svg { width:var(--cross,14px); height:var(--cross,14px); stroke-width:var(--cross-weight,1.8) }
 body #strip .tabs .tab [data-act=select] {min-width:0; overflow:hidden}
-body.profile-chrome #strip .tabs {align-items:end; --tab-width:232px; --cross:15px}
-body.profile-firefox #strip .tabs {--tab-width:220px; gap:6px; --cross:14px}
-body.profile-firefox #strip .tabs .tab {border-radius:6px !important; padding-inline:8px}
-body.profile-firefox #strip .tabs .tab.active {box-shadow:0 1px 3px #0003,inset 0 0 0 1px var(--border)}
-body.profile-edge #strip .tabs {--tab-width:244px;align-items:end; --cross-weight:1.55}
-body.profile-edge #strip .tabs .tab { border-radius:9px 9px 0 0 !important }
-body.profile-brave #strip .tabs {--tab-width:236px; align-items:end; --cross:16px}
-body.profile-brave #strip .tabs .tab.active {border-top:0;background:#39393c}
-body.profile-opera #strip .tabs {--tab-width:200px;gap:4px;--cross:13px}
-body.profile-opera #strip .tabs .tab {border-radius:7px !important; height:29px}
-body.profile-opera-gx #strip .tabs {--tab-width:192px;gap:3px;--cross:16px;--cross-weight:1.4}
-body.profile-vivaldi #strip .tabs {--tab-width:180px;--cross:13px;gap:1px}
-body.profile-vivaldi #strip .tabs .tab {height:29px;border-radius:5px !important}
+body.profile-chrome #strip .tabs {align-items:end; --tab-width:220px; --cross:15px; padding-inline:11px; gap:1px}
+body.profile-chrome #strip .tabs .tab {border-radius:10px 10px 0 0 !important; position:relative; overflow:visible !important}
+body.profile-chrome:not(.Glass) #strip .tabs .tab.active::before,
+body.profile-chrome:not(.Glass) #strip .tabs .tab.active::after {
+  content:""; position:absolute; bottom:0; width:10px; height:10px; pointer-events:none; z-index:1;
+}
+body.profile-chrome:not(.Glass) #strip .tabs .tab.active::before {
+  left:-10px; background:radial-gradient(circle at 0 0, transparent 9.6px, #353840 10.2px);
+}
+body.profile-chrome:not(.Glass) #strip .tabs .tab.active::after {
+  right:-10px; background:radial-gradient(circle at 100% 0, transparent 9.6px, #353840 10.2px);
+}
+body.profile-chrome #strip .tabs .tab:not(.active):not(:hover) + .tab:not(.active):not(:hover)::before {
+  content:""; position:absolute; left:-1px; top:8px; bottom:8px; width:1px; background:rgba(255,255,255,0.16); pointer-events:none;
+}
+body.profile-chrome #strip > button[data-act=new],
+body.profile-chrome #strip .classicSpace { align-self:flex-end; height:32px; min-height:32px; margin-bottom:0; }
+body.profile-firefox #strip .tabs {--tab-width:214px; gap:5px; --cross:14px; align-items:center}
+body.profile-firefox #strip .tabs .tab {border-radius:7px !important; height:30px; padding-inline:8px; border:1px solid transparent}
+body.profile-firefox #strip .tabs .tab.active {background:#42414d; border-color:rgba(255,255,255,0.16); box-shadow:0 2px 6px rgba(0,0,0,0.34)}
+body.profile-firefox #strip > button[data-act=new],
+body.profile-firefox #strip .classicSpace { align-self:center; height:30px; min-height:30px; }
+body.profile-edge #strip .tabs {--tab-width:228px;align-items:end; --cross-weight:1.55}
+body.profile-edge #strip .tabs .tab { border-radius:8px 8px 0 0 !important; position:relative }
+body.profile-edge #strip .tabs .tab:not(.active):not(:hover) + .tab:not(.active):not(:hover)::before {
+  content:""; position:absolute; left:-1px; top:9px; bottom:9px; width:1px; background:rgba(255,255,255,0.16); pointer-events:none;
+}
+body.profile-edge #strip > button[data-act=new],
+body.profile-edge #strip .classicSpace { align-self:flex-end; height:32px; min-height:32px; margin-bottom:0; }
+body.profile-brave #strip .tabs {--tab-width:222px; align-items:center; --cross:15px; gap:3px}
+body.profile-brave #strip .tabs .tab {border-radius:8px !important; height:28px; position:relative}
+body.profile-brave #strip .tabs .tab.active {border-top:0;background:#39393c;box-shadow:0 1px 4px rgba(0,0,0,0.32)}
+body.profile-brave #strip .tabs .tab:not(.active):not(:hover) + .tab:not(.active):not(:hover)::before {
+  content:""; position:absolute; left:-2px; top:7px; bottom:7px; width:1px; background:rgba(255,255,255,0.14); pointer-events:none;
+}
+body.profile-opera #strip .tabs {--tab-width:196px;gap:4px;--cross:13px;align-items:center}
+body.profile-opera #strip .tabs .tab {border-radius:6px !important; height:28px}
+body.profile-opera #strip .tabs .tab.active {box-shadow:0 2px 6px rgba(0,0,0,0.35)}
+body.profile-opera-gx #strip .tabs {--tab-width:190px;gap:3px;--cross:15px;--cross-weight:1.4;align-items:end}
+body.profile-opera-gx #strip .tabs .tab {border-radius:0 !important; height:30px}
+body.profile-opera-gx #strip .tabs .tab.active {box-shadow:inset 0 2px 0 #fa1e4e, inset 0 0 0 1px rgba(250,30,78,0.45)}
+body.profile-vivaldi #strip .tabs {--tab-width:180px;--cross:13px;gap:2px;align-items:center}
+body.profile-vivaldi #strip .tabs .tab {height:28px;border-radius:4px !important}
 body.profile-safari #strip .tabs {flex:1;gap:1px;--cross:13px}
 body.profile-safari #strip .tabs .tab {max-width:none;flex-basis:0;border-radius:7px !important;height:25px}
 body.profile-safari #strip .tabs .tab [data-act=select] {justify-content:center}

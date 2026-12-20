@@ -358,7 +358,7 @@ function renderProfileStartPage(design, s, p, t, catalog) {
       return (
         `${wallDiv}<div class="home start-void ${bg ? "illustrated" : ""}">` +
         `<div class="voidHero">` +
-        `<div class="voidBrandLockup"><img class="voidHeroMark" src="void-mark.png" alt=""><span class="word brandWord" aria-label="VOID">VOID</span></div>` +
+        `<div class="voidBrandLockup"><span class="word brandWord" aria-label="VOID">VOID</span></div>` +
         `<div class="widgets ${esc(p.widgetSize)} ${esc(p.widgetOrder)}">` +
         (p.clock ? `<div class="clockWidget"><time id="time"></time>${p.date ? `<div class="date" id="date"></div>` : ""}</div>` : "") +
         (p.weather ? `<div class="weatherWidget" id="weather" aria-live="polite"></div>` : "") +

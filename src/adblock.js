@@ -23,8 +23,17 @@ const FILTER_LIST_URLS = [
 
 const EXTRA_FALLBACK_RE = /(^|\.)(doubleclick\.net|googlesyndication\.com|googleadservices\.com|adservice\.google\.com|an\.yandex\.ru|yabs\.yandex\.ru|yandexadexchange\.net|adfox\.ru|bs\.yandex\.ru|awaps\.yandex\.net|mc\.yandex\.(ru|com)|relap\.io|smi2\.ru|begun\.ru|marketgid\.com|lentainform\.com|directadvert\.ru|admixer\.net|adriver\.ru|soloway\.ru|hybrid\.ai|ads\.vk\.com|rs\.mail\.ru|top-fwz1\.mail\.ru|target\.my\.com|google-analytics\.com|googletagmanager\.com|connect\.facebook\.net|taboola\.com|outbrain\.com|mgid\.com|criteo\.(com|net)|pubmatic\.com|rubiconproject\.com|adnxs\.com|openx\.net|popads\.net|propellerads\.com)$/i;
 
+const hostCache = new Map();
 function extractHost(url) {
-  try { return new URL(url).hostname.toLowerCase(); } catch { return ""; }
+  if (!url) return "";
+  const hit = hostCache.get(url);
+  if (hit !== undefined) return hit;
+  let h = "";
+  const m = /^https?:\/\/([^/:?#]+)/i.exec(url);
+  if (m) h = m[1].toLowerCase();
+  if (hostCache.size > 600) hostCache.clear();
+  hostCache.set(url, h);
+  return h;
 }
 function extractDomain(host) {
   const parts = String(host || "").split(".").filter(Boolean);
@@ -46,6 +55,7 @@ class VoidAdBlocker {
     this.whitelist = new Set();
     this.customRules = [];
     this.cosmeticCache = new Map();
+    this.verdictCache = new Map();
     this.stats = {
       blockedTotal: 0,
       blockedSession: 0,
@@ -151,6 +161,7 @@ class VoidAdBlocker {
   configure({ enabled, level }) {
     if (typeof enabled === "boolean") this.enabled = enabled;
     if (level === "standard" || level === "aggressive") this.level = level;
+    this.verdictCache.clear();
   }
 
   isWhitelisted(urlOrHost) {
@@ -166,8 +177,8 @@ class VoidAdBlocker {
   toggleSite(urlOrHost) {
     const host = urlOrHost.includes("://") ? extractHost(urlOrHost) : String(urlOrHost).toLowerCase();
     if (!host) return false;
-    if (this.whitelist.has(host)) this.whitelist.delete(host);
-    else this.whitelist.add(host);
+    this.whitelist.has(host) ? this.whitelist.delete(host) : this.whitelist.add(host);
+    this.verdictCache.clear();
     this.saveMeta();
     this.onUpdate();
     return !this.whitelist.has(host);
@@ -178,6 +189,7 @@ class VoidAdBlocker {
     if (!clean || clean.length > 240) return false;
     if (!this.customRules.includes(clean)) {
       this.customRules.push(clean);
+      this.verdictCache.clear();
       this.saveMeta();
     }
     this.onUpdate();
@@ -186,6 +198,7 @@ class VoidAdBlocker {
 
   removeCustomRule(rule) {
     this.customRules = this.customRules.filter((r) => r !== rule);
+    this.verdictCache.clear();
     this.saveMeta();
     this.onUpdate();
   }
@@ -203,33 +216,40 @@ class VoidAdBlocker {
     const targetHost = extractHost(url);
     if (targetHost && this.isWhitelisted(targetHost)) return false;
 
+    const cacheKey = `${topHost}|${details.resourceType || ""}|${url}`;
+    const cached = this.verdictCache.get(cacheKey);
+    if (cached !== undefined) return cached;
+
+    let blocked = false;
     // 1. Custom user rules
     for (const rule of this.customRules) {
       const m = rule.match(/^\|\|([a-z0-9.-]+)\^?$/i);
-      if (m && (targetHost === m[1].toLowerCase() || targetHost.endsWith("." + m[1].toLowerCase()))) return true;
-      if (!rule.startsWith("#") && !rule.startsWith("!") && rule.length > 3 && url.includes(rule)) return true;
+      if (m && (targetHost === m[1].toLowerCase() || targetHost.endsWith("." + m[1].toLowerCase()))) { blocked = true; break; }
+      if (!rule.startsWith("#") && !rule.startsWith("!") && rule.length > 3 && url.includes(rule)) { blocked = true; break; }
     }
 
     // 2. Ghostery ElectronBlocker (253K+ rules including RUAdList for Yandex Direct / gdz.ru!)
-    if (this.engine) {
+    if (!blocked && this.engine) {
       try {
         const req = fromElectronDetails
           ? fromElectronDetails(details)
           : Request.fromRawDetails({ url, type: details.resourceType || "other", sourceUrl: topUrl || url });
         const res = this.engine.match(req);
-        if (res?.match) return true;
+        if (res?.match) blocked = true;
       } catch {}
     }
 
     // 3. Fast fallback regex for Russian + global ad networks
-    if (EXTRA_FALLBACK_RE.test(targetHost)) return true;
-    if (/(\/yandex\.ru\/ads\/|\/get-direct\/|\/get-adfox\/|\/safeframe-bundles\/|\/partner-code-bundles\/|\/pagead\/|\/adserver\/|\/ads\/banner)/i.test(url)) {
-      return true;
+    if (!blocked && EXTRA_FALLBACK_RE.test(targetHost)) blocked = true;
+    if (!blocked && /(\/yandex\.ru\/ads\/|\/get-direct\/|\/get-adfox\/|\/safeframe-bundles\/|\/partner-code-bundles\/|\/pagead\/|\/adserver\/|\/ads\/banner)/i.test(url)) {
+      blocked = true;
     }
-    if (this.level === "aggressive" && /(\/tracking\/pixel|\/beacon\.js|\/metrika\/|\/telemetry\/)/i.test(url)) {
-      return true;
+    if (!blocked && this.level === "aggressive" && /(\/tracking\/pixel|\/beacon\.js|\/metrika\/|\/telemetry\/)/i.test(url)) {
+      blocked = true;
     }
-    return false;
+    if (this.verdictCache.size > 1500) this.verdictCache.clear();
+    this.verdictCache.set(cacheKey, blocked);
+    return blocked;
   }
 
   recordBlock(details) {
@@ -296,6 +316,7 @@ class VoidAdBlocker {
       });
       this.engine = nextEngine;
       this.cosmeticCache.clear();
+      this.verdictCache.clear();
       this.stats.source = "easylist+easyprivacy+ruadlist";
       this.stats.lastUpdated = new Date().toISOString().slice(0, 16).replace("T", " ");
       this.stats.rulesCount = allRules.split(/\r?\n/).filter((l) => l && !l.startsWith("!") && !l.startsWith("[")).length;

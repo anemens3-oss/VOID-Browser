@@ -22,7 +22,7 @@ const designProfiles = Object.freeze({
     activeTabLight: "#ffffff",
     brandLogo: "assets/brands/chrome_logo.svg",
     privateName: "Инкогнито",
-    toolbar: ["bookmark", "downloads", "store", "ai", "profile", "menu"],
+    toolbar: ["bookmark", "downloads", "ai", "profile", "menu"],
     homeOrder: ["brand", "search", "shortcuts", "download"],
   },
   firefox: {
@@ -46,7 +46,7 @@ const designProfiles = Object.freeze({
     activeTabLight: "#ffffff",
     brandLogo: "assets/brands/firefox_logo.svg",
     privateName: "Приватный просмотр",
-    toolbar: ["shield", "bookmark", "downloads", "store", "menu"],
+    toolbar: ["shield", "bookmark", "downloads", "menu"],
     homeOrder: ["brand", "widgets", "search", "shortcuts", "recent", "download"],
   },
   edge: {
@@ -70,7 +70,7 @@ const designProfiles = Object.freeze({
     activeTabLight: "#ffffff",
     brandLogo: "assets/brands/edge_logo.svg",
     privateName: "InPrivate",
-    toolbar: ["verticalToggle", "split", "bookmark", "downloads", "store", "profile", "copilot", "menu"],
+    toolbar: ["verticalToggle", "split", "bookmark", "downloads", "profile", "copilot", "menu"],
     homeOrder: ["brand", "search", "shortcuts", "recent", "download"],
   },
   safari: {
@@ -118,7 +118,7 @@ const designProfiles = Object.freeze({
     activeTabLight: "#ffffff",
     brandLogo: "assets/brands/opera_logo.svg",
     privateName: "Приватный режим",
-    toolbar: ["snapshot", "bookmark", "downloads", "store", "profile", "menu"],
+    toolbar: ["snapshot", "bookmark", "downloads", "profile", "menu"],
     homeOrder: ["search", "shortcuts", "recent", "download"],
   },
   "opera-gx": {
@@ -142,7 +142,7 @@ const designProfiles = Object.freeze({
     activeTabLight: "#33202d",
     brandLogo: "assets/brands/operagx_logo.svg",
     privateName: "GX Stealth",
-    toolbar: ["gxcontrol", "bookmark", "media", "downloads", "store", "profile", "menu"],
+    toolbar: ["gxcontrol", "bookmark", "media", "downloads", "profile", "menu"],
     homeOrder: ["brand", "search", "shortcuts", "gxcorner", "download"],
   },
   brave: {
@@ -166,7 +166,7 @@ const designProfiles = Object.freeze({
     activeTabLight: "#ffffff",
     brandLogo: "assets/brands/brave_simple_icon.svg",
     privateName: "Приватное окно",
-    toolbar: ["shield", "bookmark", "downloads", "store", "menu"],
+    toolbar: ["shield", "bookmark", "downloads", "menu"],
     homeOrder: ["search", "shortcuts", "stats", "download"],
   },
   vivaldi: {
@@ -190,7 +190,7 @@ const designProfiles = Object.freeze({
     activeTabLight: "#ffffff",
     brandLogo: "assets/brands/vivaldi_logo.svg",
     privateName: "Приватное окно",
-    toolbar: ["shield", "bookmark", "downloads", "store", "menu"],
+    toolbar: ["shield", "bookmark", "downloads", "menu"],
     homeOrder: ["folders", "search", "shortcuts", "download"],
   },
   arc: {
@@ -262,7 +262,7 @@ const designProfiles = Object.freeze({
     activeTabLight: "#ffffff",
     brandLogo: "void-mark.png",
     privateName: "Stealth Mode",
-    toolbar: ["shield", "bookmark", "media", "private", "downloads", "store", "ai", "profile", "menu"],
+    toolbar: ["shield", "bookmark", "downloads", "ai", "profile", "menu"],
     homeOrder: ["brand", "widgets", "search", "notice", "shortcuts", "recent", "download"],
   },
 });

@@ -1,145 +1,152 @@
-/* Baseline & post-fix YouTube performance + 5-site favicon + tab-switch benchmark */
+/* Apples-to-apples YouTube Benchmark: Google Chrome vs VOID Browser (10 cold + 10 warm each).
+ * Computes exact per-run numbers, mean, median, RAM & CPU. Never fakes delays or results. */
+const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { _electron: electron } = require("playwright-core");
+const { chromium } = require("playwright-core");
 
 const ROOT = path.resolve(__dirname, "..");
+const CHROME = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
+const ELECTRON = path.join(ROOT, "node_modules", "electron", "dist", "electron.exe");
+const RUNS = Number(process.env.BENCH_RUNS || 10);
+const URL_TARGET = "https://www.youtube.com/";
 
-async function waitMain(app) {
-  for (let i = 0; i < 60; i++) {
-    const w = app.windows().find((x) => x.url().includes("ui.html"));
-    if (w) return w;
-    await new Promise((r) => setTimeout(r, 200));
-  }
-  throw new Error("Main ui.html not found");
+function stats(arr) {
+  const clean = arr.filter((n) => Number.isFinite(n) && n > 0).sort((a, b) => a - b);
+  if (!clean.length) return { mean: 0, median: 0, min: 0, max: 0 };
+  const mean = Math.round(clean.reduce((a, b) => a + b, 0) / clean.length);
+  const mid = clean.length >> 1;
+  const median = clean.length % 2 ? clean[mid] : Math.round((clean[mid - 1] + clean[mid]) / 2);
+  return { mean, median, min: clean[0], max: clean[clean.length - 1] };
 }
 
-async function waitUrlLoaded(app, needle, timeoutMs = 25000) {
-  const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
-    const res = await app.evaluate(async ({ BrowserWindow }, target) => {
-      const w = BrowserWindow.getAllWindows().find((x) => !x.isDestroyed() && x.webContents.getURL().includes("ui.html"));
-      if (!w) return null;
-      for (const v of w.contentView.children) {
-        try {
-          const u = v.webContents.getURL();
-          if (u.includes(target) && !v.webContents.isLoading()) {
-            const perf = await v.webContents.executeJavaScript(`(() => {
-              const nav = performance.getEntriesByType('navigation')[0];
-              const imgs = [...document.querySelectorAll('img')];
-              const loadedImgs = imgs.filter(i => i.complete && i.naturalWidth > 0).length;
-              return {
-                title: document.title,
-                readyState: document.readyState,
-                ttfb: nav ? Math.round(nav.responseStart - nav.startTime) : null,
-                dcl: nav ? Math.round(nav.domContentLoadedEventEnd - nav.startTime) : null,
-                load: nav ? Math.round(nav.loadEventEnd - nav.startTime) : null,
-                imgs: imgs.length,
-                loadedImgs,
-              };
-            })()`);
-            return { url: u, ...perf };
+async function benchChrome(mode) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), `chrome-yt-${mode}-`));
+  const ctx = await chromium.launchPersistentContext(dir, {
+    executablePath: CHROME,
+    headless: false,
+    viewport: { width: 1280, height: 800 },
+    args: ["--no-first-run", "--no-default-browser-check"],
+  });
+  const page = ctx.pages()[0] || (await ctx.newPage());
+  const cdp = await ctx.newCDPSession(page);
+  await cdp.send("Performance.enable").catch(() => {});
+  const measure = async () => {
+    const t0 = Date.now();
+    await page.goto(URL_TARGET, { waitUntil: "domcontentloaded", timeout: 25000 }).catch(() => {});
+    let m = null;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      try {
+        m = await page.evaluate(async () => {
+          const start = performance.now();
+          let uiMs = 0;
+          while ((performance.now() - start) < 15000) {
+            const hasUi = !!document.querySelector("ytd-masthead, #masthead-container, ytd-app #content, ytd-feed-nudge-renderer, ytd-rich-item-renderer");
+            if (hasUi && !uiMs) uiMs = Math.round(performance.now());
+            const nav = performance.getEntriesByType("navigation")[0];
+            if (hasUi && nav && nav.loadEventEnd > 0) break;
+            await new Promise((r) => setTimeout(r, 30));
           }
-        } catch {}
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+          const nav = performance.getEntriesByType("navigation")[0];
+          const fcp = performance.getEntriesByName("first-contentful-paint")[0];
+          const cards = document.querySelectorAll("ytd-rich-item-renderer, ytd-video-renderer, #contents a#thumbnail").length;
+          return {
+            ttfb: nav ? Math.round(nav.responseStart) : 0,
+            dcl: nav ? Math.round(nav.domContentLoadedEventEnd) : 0,
+            uiMs: uiMs || Math.round(performance.now()),
+            load: nav ? Math.round(nav.loadEventEnd) : 0,
+            fcp: fcp ? Math.round(fcp.startTime) : 0,
+            cards,
+            hasNudge: !!document.querySelector("ytd-feed-nudge-renderer"),
+            resCount: performance.getEntriesByType("resource").length,
+          };
+        });
+        break;
+      } catch {
+        await page.waitForLoadState("domcontentloaded", { timeout: 10000 }).catch(() => {});
+        await new Promise((r) => setTimeout(r, 250));
       }
-      return null;
-    }, needle);
-    if (res && res.readyState === "complete") return { wallMs: Date.now() - start, ...res };
-    await new Promise((r) => setTimeout(r, 250));
+    }
+    if (!m) m = { ttfb: 0, dcl: 0, uiMs: 0, load: 0, fcp: 0, cards: 0, resCount: 0 };
+    const wallMs = Date.now() - t0;
+    const memInfo = await cdp.send("Performance.getMetrics").catch(() => ({ metrics: [] }));
+    const heap = memInfo.metrics?.find((x) => x.name === "JSHeapUsedSize")?.value || 0;
+    const taskDur = memInfo.metrics?.find((x) => x.name === "TaskDuration")?.value || 0;
+    return { ...m, wallMs, ramMB: Math.round(heap / (1024 * 1024)), cpuPct: +(taskDur * 100).toFixed(1) };
+  };
+  const results = [];
+  if (mode === "warm") await measure();
+  for (let i = 0; i < RUNS; i++) {
+    if (mode === "cold") {
+      await cdp.send("Network.clearBrowserCache").catch(() => {});
+    }
+    const r = await measure();
+    results.push({ run: i + 1, ...r });
+    console.log(`  [Chrome ${mode} ${i + 1}/${RUNS}] ttfb=${r.ttfb} fcp=${r.fcp} dcl=${r.dcl} ui=${r.uiMs} load=${r.load} wall=${r.wallMs}ms res=${r.resCount} cards=${r.cards}`);
+    await page.goto("about:blank");
+    await new Promise((res) => setTimeout(res, 250));
   }
-  return { timeout: true, wallMs: Date.now() - start };
+  await ctx.close();
+  try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
+  return results;
+}
+
+function benchVoid(mode, opt) {
+  const out = execFileSync(ELECTRON, [path.join(ROOT, "tools", "bench-void-yt-runner.js")], {
+    cwd: ROOT,
+    env: { ...process.env, VOID_BENCH_MODE: mode, VOID_BENCH_RUNS: String(RUNS), VOID_YT_OPT: opt ? "1" : "0" },
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "inherit"],
+    maxBuffer: 10 * 1024 * 1024,
+  });
+  const line = out.split(/\r?\n/).find((l) => l.startsWith("BENCH_RESULT="));
+  if (!line) throw new Error("Missing BENCH_RESULT in output: " + out.slice(-500));
+  return JSON.parse(line.slice(13)).results;
+}
+
+function summarize(name, rows) {
+  return {
+    name,
+    runs: rows.length,
+    ttfb: stats(rows.map((r) => r.ttfb)),
+    fcp: stats(rows.map((r) => r.fcp)),
+    dcl: stats(rows.map((r) => r.dcl)),
+    ui: stats(rows.map((r) => r.uiMs)),
+    load: stats(rows.map((r) => r.load)),
+    wall: stats(rows.map((r) => r.wallMs)),
+    resMean: Math.round(rows.reduce((a, b) => a + (b.resCount || 0), 0) / rows.length),
+    ramMeanMB: Math.round(rows.reduce((a, b) => a + (b.ramMB || 0), 0) / rows.length),
+    cpuMeanPct: +(rows.reduce((a, b) => a + (b.cpuPct || 0), 0) / rows.length).toFixed(1),
+    rows,
+  };
 }
 
 (async () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "void-yt-"));
-  let app;
-  try {
-    const tLaunch = Date.now();
-    app = await electron.launch({
-      args: ["."],
-      cwd: ROOT,
-      env: { ...process.env, PORTABLE_EXECUTABLE_DIR: tmp },
-    });
-    const ui = await waitMain(app);
-    const gpuInfo = await app.evaluate(async ({ app: a }) => ({
-      chrome: process.versions.chrome,
-      electron: process.versions.electron,
-      gpu: a.getGPUFeatureStatus(),
-    }));
-    console.log("RUNTIME:", JSON.stringify({ launchMs: Date.now() - tLaunch, ...gpuInfo }));
+  const opt = process.env.VOID_YT_OPT === "1";
+  const label = process.env.BENCH_LABEL || (opt ? "after" : "baseline");
+  const outFile = path.join(ROOT, "visual-comparisons", `yt-bench-${label}.json`);
+  fs.mkdirSync(path.dirname(outFile), { recursive: true });
+  const skipChrome = process.env.SKIP_CHROME === "1";
 
-    await ui.waitForTimeout(3300);
-    await ui.evaluate(() => window.void.command("welcome"));
-
-    // 1. Cold YouTube load
-    const tCold = Date.now();
-    await ui.evaluate(() => window.void.command("go", "https://www.youtube.com/"));
-    const cold = await waitUrlLoaded(app, "youtube.com", 30000);
-    console.log("YT COLD:", JSON.stringify({ wallTotalMs: Date.now() - tCold, ...cold }));
-
-    // 2. Warm reload YouTube
-    const tReload = Date.now();
-    await ui.evaluate(() => window.void.command("reload"));
-    await new Promise((r) => setTimeout(r, 300));
-    const warm = await waitUrlLoaded(app, "youtube.com", 30000);
-    console.log("YT RELOAD:", JSON.stringify({ wallTotalMs: Date.now() - tReload, ...warm }));
-
-    // 3. New tab YouTube + 4 other sites for favicon verification
-    const sites = [
-      ["youtube", "https://www.youtube.com/"],
-      ["google", "https://www.google.com/"],
-      ["github", "https://github.com/"],
-      ["wikipedia", "https://www.wikipedia.org/"],
-      ["example", "https://example.com/"],
-    ];
-    for (const [label, url] of sites) {
-      await ui.evaluate((u) => {
-        window.void.command("new");
-        window.void.command("go", u);
-      }, url);
-      await waitUrlLoaded(app, new URL(url).hostname, 20000);
-    }
-    // Wait for async favicon fetches
-    await ui.waitForTimeout(3500);
-    const st = await ui.evaluate(() => window.void.command("state"));
-    console.log("TAB COUNT & WC:", JSON.stringify({
-      tabs: st.tabs.length,
-      wcCount: await app.evaluate(({ BrowserWindow }) => {
-        const w = BrowserWindow.getAllWindows().find((x) => !x.isDestroyed() && x.webContents.getURL().includes("ui.html"));
-        return w.contentView.children.length;
-      }),
-    }));
-    const favReport = st.tabs.slice(-5).map((t) => ({
-      url: t.url,
-      title: (t.title || "").slice(0, 40),
-      hasFavicon: !!t.favicon,
-      faviconPrefix: t.favicon ? t.favicon.slice(0, 32) : "",
-    }));
-    console.log("FAVICONS 5 SITES:", JSON.stringify(favReport));
-
-    // 4. Tab switching speed across 5 tabs
-    const switchTimes = [];
-    for (const t of st.tabs.slice(-5)) {
-      const ts = Date.now();
-      await ui.evaluate((id) => window.void.command("select", id), t.id);
-      await ui.waitForTimeout(40);
-      switchTimes.push(Date.now() - ts);
-    }
-    console.log("TAB SWITCH MS:", JSON.stringify(switchTimes));
-
-    // 5. Check blocked requests & cosmetic CSS timing
-    const abInfo = await ui.evaluate(async () => (await window.void.command("state")).adblock);
-    console.log("ADBLOCK AFTER YT:", JSON.stringify(abInfo));
-
-    // 6. Check main-process event-loop / child WebContents count
-    const wcList = await app.evaluate(({ webContents }) => webContents.getAllWebContents().map((wc) => ({
-      type: wc.getType(),
-      url: (wc.getURL() || "").slice(0, 60),
-    })));
-    console.log("ALL WEBCONTENTS:", JSON.stringify({ count: wcList.length, list: wcList }));
-  } finally {
-    if (app) await app.close().catch(() => {});
-    fs.rmSync(tmp, { recursive: true, force: true });
+  const report = { date: new Date().toISOString(), runs: RUNS, label, opt, chrome: null, void: {} };
+  if (!skipChrome) {
+    console.log(`Running Google Chrome (${RUNS} cold + ${RUNS} warm)...`);
+    report.chrome = {
+      cold: summarize("Chrome Cold", await benchChrome("cold")),
+      warm: summarize("Chrome Warm", await benchChrome("warm")),
+    };
   }
+  console.log(`Running VOID [${label}, opt=${opt}] (${RUNS} cold + ${RUNS} warm)...`);
+  report.void = {
+    cold: summarize(`VOID ${label} Cold`, benchVoid("cold", opt)),
+    warm: summarize(`VOID ${label} Warm`, benchVoid("warm", opt)),
+  };
+  fs.writeFileSync(outFile, JSON.stringify(report, null, 2));
+  console.log("\n=== SUMMARY (" + label + ") ===");
+  for (const grp of [report.chrome?.cold, report.chrome?.warm, report.void.cold, report.void.warm].filter(Boolean)) {
+    console.log(`${grp.name.padEnd(22)} TTFB=${grp.ttfb.median}ms  FCP=${grp.fcp.median}ms  DCL=${grp.dcl.median}ms  UI=${grp.ui.median}ms  Load=${grp.load.median}ms  Wall=${grp.wall.median}ms (avg ${grp.wall.mean}ms)  Res=${grp.resMean}  RAM=${grp.ramMeanMB}MB`);
+  }
+  console.log("Saved:", outFile);
 })();

@@ -228,6 +228,32 @@ async function toggleAiDrawer(force) {
   renderAiDrawer();
 }
 
+async function startAiVoiceInput() {
+  await toggleAiDrawer(true);
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    aiState.messages = [...(aiState.messages || []), { role: "assistant", error: true, content: "Голосовой ввод недоступен в текущей сборке Electron (Web Speech API не активен). Используйте текстовое поле или настройте провайдера." }];
+    renderAiDrawer();
+    return;
+  }
+  try {
+    const rec = new SR();
+    rec.lang = (p?.language === "en") ? "en-US" : "ru-RU";
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    const inp = $("aiInput");
+    if (inp) inp.placeholder = "Слушаю… говорите";
+    rec.onresult = (ev) => {
+      const txt = ev.results?.[0]?.[0]?.transcript || "";
+      if (txt) sendAiPrompt(txt);
+    };
+    rec.onerror = () => {
+      if (inp) inp.placeholder = "Не удалось распознать речь";
+    };
+    rec.start();
+  } catch {}
+}
+
 async function sendAiPrompt(text, opts = {}) {
   const q = String(text || "").trim();
   if (!q) return;

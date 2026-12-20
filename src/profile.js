@@ -1,22 +1,63 @@
 const hotkeys = {
-  address: "Ctrl+KeyL",
+  // Вкладки
   new: "Ctrl+KeyT",
   close: "Ctrl+KeyW",
-  reload: "Ctrl+KeyR",
-  find: "Ctrl+KeyF",
-  downloads: "Ctrl+KeyJ",
-  history: "Ctrl+KeyH",
-  bookmark: "Ctrl+KeyD",
-  private: "Ctrl+Shift+KeyN",
   undo: "Ctrl+Shift+KeyT",
-  tabs: "Ctrl+Shift+KeyA",
-  studio: "Ctrl+Comma",
   next: "Ctrl+Tab",
-  ai: "Ctrl+Shift+KeyI",
-  screenshot: "Ctrl+Shift+KeyS",
+  prev: "Ctrl+Shift+Tab",
+  pin: "Alt+KeyP",
+  duplicate: "Ctrl+Shift+KeyD",
+  tabs: "Ctrl+Shift+KeyA",
+  tab1: "Ctrl+Digit1",
+  tab2: "Ctrl+Digit2",
+  tab3: "Ctrl+Digit3",
+  tab4: "Ctrl+Digit4",
+  tab5: "Ctrl+Digit5",
+  tab6: "Ctrl+Digit6",
+  tab7: "Ctrl+Digit7",
+  tab8: "Ctrl+Digit8",
+  tab9: "Ctrl+Digit9",
+  // Окна
+  newWindow: "Ctrl+KeyN",
+  fullscreen: "F11",
   bossKey: "Ctrl+Shift+KeyB",
+  // Навигация
+  address: "Ctrl+KeyL",
+  reload: "Ctrl+KeyR",
+  hardReload: "Ctrl+Shift+KeyR",
+  back: "Alt+ArrowLeft",
+  forward: "Alt+ArrowRight",
+  home: "Alt+Home",
+  find: "Ctrl+KeyF",
+  // Загрузки и изображения
+  downloads: "Ctrl+KeyJ",
+  openDownloadsFolder: "Ctrl+Alt+KeyJ",
+  cancelActiveDownload: "",
+  saveActiveImage: "Alt+Shift+KeyS",
+  // Закладки
+  bookmark: "Ctrl+KeyD",
+  bookmarks: "Ctrl+Shift+KeyO",
+  // История
+  history: "Ctrl+KeyH",
+  // Скриншоты
+  screenshot: "Ctrl+Shift+KeyS",
+  // VOID AI
+  ai: "Ctrl+Shift+KeyI",
+  aiVoice: "Ctrl+Shift+KeyV",
+  // Режимы Classic и Zen
+  modeClassic: "",
+  modeZen: "",
+  toggleMode: "Ctrl+Shift+KeyZ",
   spacePrev: "Ctrl+Alt+ArrowLeft",
   spaceNext: "Ctrl+Alt+ArrowRight",
+  studio: "Ctrl+Comma",
+  // Приватность
+  private: "Ctrl+Shift+KeyN",
+  clearData: "Ctrl+Shift+Delete",
+  // Дополнительные инструменты
+  commands: "Ctrl+Shift+KeyP",
+  settings: "Alt+Comma",
+  devtools: "F12",
 };
 const { designProfiles } = require("./design-profiles/profiles");
 const defaults = {
@@ -96,7 +137,11 @@ const defaults = {
   gxRamLimit: 0,
   gxNetLimit: 0,
   gxSounds: false,
-  launchSplash: false,
+  voidLogo: 1,
+  launchAnim: 1,
+  launchSplash: true,
+  launchSound: false,
+  launchVolume: 70,
   tabStyle: "standard",
   tabRadius: 8,
   tabCompact: false,
@@ -220,6 +265,9 @@ function clean(p = {}) {
     ["siteDarkIntensity", 20, 100],
     ["eyeCareStrength", 5, 70],
     ["dlParallel", 1, 8],
+    ["voidLogo", 1, 4],
+    ["launchAnim", 1, 4],
+    ["launchVolume", 0, 100],
   ])
     obj[k] = Math.max(min, Math.min(max, Math.round(obj[k])));
   for (let [k, allowed] of Object.entries({
@@ -271,14 +319,45 @@ function clean(p = {}) {
   if (!["top", "center", "bottom", "left", "right"].includes(obj.position))
     obj.position = "center";
   obj.keys = { ...hotkeys };
-  const KEY_RE = /^(?:(?:Ctrl|Shift|Alt)\+)+(?:Key[A-Z]|Digit[0-9]|Comma|Tab|ArrowLeft|ArrowRight|ArrowUp|ArrowDown|F(?:[1-9]|1[0-2]))$|^F(?:[1-9]|1[0-2])$/;
+  const KEY_RE = /^(?:(?:Ctrl|Shift|Alt|Win)\+)+(?:Key[A-Z]|Digit[0-9]|Comma|Period|Slash|Minus|Equal|BracketLeft|BracketRight|Space|Tab|Home|End|Delete|Backspace|ArrowLeft|ArrowRight|ArrowUp|ArrowDown|F(?:[1-9]|1[0-2]))$|^F(?:[1-9]|1[0-2])$/;
   if (p.keys && typeof p.keys === "object") {
     const merged = { ...hotkeys };
     for (const k of Object.keys(hotkeys)) {
-      if (typeof p.keys[k] === "string" && KEY_RE.test(p.keys[k])) merged[k] = p.keys[k];
+      if (p.keys[k] === "") merged[k] = "";
+      else if (typeof p.keys[k] === "string" && KEY_RE.test(p.keys[k])) merged[k] = p.keys[k];
     }
-    const vals = Object.values(merged);
-    if (new Set(vals).size === vals.length) obj.keys = merged;
+    obj.keys = merged;
+  }
+  obj.altKeys = {};
+  if (p.altKeys && typeof p.altKeys === "object") {
+    for (const k of Object.keys(hotkeys)) {
+      if (typeof p.altKeys[k] === "string" && KEY_RE.test(p.altKeys[k])) obj.altKeys[k] = p.altKeys[k];
+    }
+  }
+  const ALLOWED_VOID_CMDS = ["adblock", "media", "downloads", "history", "bookmarks", "ai", "settings", "studio", "privacy", "snapshot", "split", "tabs", "commands", "private"];
+  obj.customHotkeys = [];
+  if (Array.isArray(p.customHotkeys)) {
+    for (const item of p.customHotkeys.slice(0, 40)) {
+      if (!item || typeof item !== "object") continue;
+      const actionType = ["openUrl", "newTab", "switchTabIndex", "voidCommand"].includes(item.actionType) ? item.actionType : "";
+      if (!actionType) continue;
+      let target = "";
+      if (actionType === "openUrl") {
+        target = safe(String(item.target || "").trim());
+        if (!target) continue;
+      } else if (actionType === "switchTabIndex") {
+        const n = Math.max(1, Math.min(9, Number(item.target) || 1));
+        target = String(n);
+      } else if (actionType === "voidCommand") {
+        if (!ALLOWED_VOID_CMDS.includes(item.target)) continue;
+        target = item.target;
+      }
+      const shortcut = typeof item.shortcut === "string" && KEY_RE.test(item.shortcut) ? item.shortcut : "";
+      const altShortcut = typeof item.altShortcut === "string" && KEY_RE.test(item.altShortcut) ? item.altShortcut : "";
+      const id = String(item.id || "").replace(/[^a-z0-9_-]/gi, "").slice(0, 32) || ("ch_" + obj.customHotkeys.length);
+      const label = String(item.label || target || actionType).trim().slice(0, 60);
+      obj.customHotkeys.push({ id, label, actionType, target, shortcut, altShortcut });
+    }
   }
   return obj;
 }
@@ -360,6 +439,14 @@ function profile(data = {}) {
         }))
       : [],
     welcomed: !!data.welcomed,
+    tutorial: {
+      version: 2,
+      completed: !!data.tutorial?.completed,
+      skipped: !!data.tutorial?.skipped,
+      lastStep: Math.max(0, Math.min(7, Number(data.tutorial?.lastStep) || 0)),
+      seenVersion: Math.max(0, Number(data.tutorial?.seenVersion) || 0),
+      dismissedUpdate: Math.max(0, Number(data.tutorial?.dismissedUpdate) || 0),
+    },
     tabs: (Array.isArray(data.tabs) ? data.tabs : [])
       .slice(0, 300)
       .map((t) => ({

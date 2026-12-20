@@ -1,11 +1,59 @@
 # VOID Browser — Test & Verification Report (`VOID_TEST_REPORT.md`)
 
-**Date:** 2026-12-20 (Universal AI Provider System update)  
+**Date:** 2026-12-20 (alpha.3 — Branding, Startup Animations, Centered Bar & 11-Category Hotkeys)  
 **Tested Builds:**
 - Source (`electron .`) — Electron `45.7.0` / Chromium `156.0.8078.129`
 - Packaged `.tools\dist\win-unpacked\VOID Browser.exe` (`20.12.2026`)
-- Installer `.tools\dist\VOID-Browser-Setup.exe` (`152.5 MB`, `20.12.2026 09:44:38`)
-- Portable `.tools\dist\VOID-Browser-Portable.exe` (`407.9 MB`, `20.12.2026 09:45:13`)
+- Installer `.tools\dist\VOID-Browser-Setup.exe` (`154.2 MB`, `20.12.2026 11:14:49`)
+- Portable `.tools\dist\VOID-Browser-Portable.exe` (`409.9 MB`, `20.12.2026 11:15:19`)
+
+---
+
+## -2. Tabs Alignment, Alt+Click Save As & Custom/Alt Hotkeys Verification (2026-12-20)
+
+### Suite G: `tools/verify-tabs-alt-hotkeys.js` (10/10 PASS, 0 page errors)
+- **Per-browser tab shapes & folder positioning (`src/design-profiles/chrome-layout.css`)**:
+  - Verified across 7 desktop modes (`chrome`, `firefox`, `edge`, `brave`, `opera`, `opera-gx`, `vivaldi`): `+` sits immediately after the last tab (`plusGap: 10–13 px`), `.classicSpace` folder follows right after `+` (`spaceGapFromPlus: 2–12 px`, `608–727 px` from right edge), vertical center aligned within `0–1 px` (`labelMidY ≈ plusMidY ≈ spaceMidY`).
+  - Chrome active tab concave bottom radial ears render unclipped without triggering scroll chevrons (`padding-inline: 11px`); Safari full-width tab rule preserved (`body:not(.profile-safari)`).
+  - Visually inspected all 7 screenshots (`visual-comparisons/tabs-{chrome,firefox,edge,brave,opera,opera-gx,vivaldi}.png`) and `visual-comparisons/hotkeys-upgraded.png`.
+- **Alt + Left Click → Native Windows Save As (`src/media-page.js`, `src/main.js`)**:
+  - Direct `<img>` wrapped in `<a href="/navigated">` did NOT navigate; fetched original PNG bytes, proposed `sample.png` with deduplicated image filters, saved byte-exact file (`saved1Ok: true`).
+  - Image hidden behind overlay `<div>` (YouTube thumbnail scenario) resolved via `elementsFromPoint()`; saved byte-exact file (`saved2Ok: true`).
+  - Protected `blob:` image displayed clear Russian warning dialog instead of failing silently.
+- **Alternative & Custom Hotkey Actions (`src/profile.js`, `src/preload.js`, `src/main.js`, `src/ui.js`)**:
+  - Added `tab1`–`tab9`, `hardReload`, `openDownloadsFolder`, `cancelActiveDownload`, `saveActiveImage`, `aiVoice`, `modeClassic`, `modeZen`, alternative bindings (`altKeys`), and safe allowlisted `customHotkeys` (`openUrl`, `newTab`, `switchTabIndex`, `voidCommand` — no shell/arbitrary code execution).
+  - Fixed global `document.onsubmit` bug that hijacked `<dialog>` form submits (`Open Local Demo` closed the Settings panel) by guarding `e.target.closest?.("dialog")` and calling `ev.stopPropagation()`.
+  - Conflict detection spans primary, alternative & custom shortcuts (`modalConflictWarn` verified on `Ctrl+T`); Windows-reserved warnings shown (`Win+L`, `Win+D`, `Alt+Tab`, `Alt+F4`, `Ctrl+Alt+Del`).
+  - Custom shortcut `Ctrl+Alt+KeyS` executed live (`panelAfterCustom: "studio"`); `altKeys.tab2` and 2 custom actions persisted across restart.
+
+### Regressions Re-verified After Edits
+- `tools/verify-branding-hotkeys-ui.js`: **ALL PASSED** (0 console/page errors; updated expected `.hkCatTitle` count `11 → 12` for new `Пользовательские действия` header).
+- `tools/verify-user-5bugs.js`: **PASS** (`zen1.bf: "none"`, `safariCheck`, `ffCheck`, `storeBarCheck`, `gxCheck`, `errs: []`).
+
+---
+
+## -1. Branding, Layout & 11-Category Hotkeys Verification (2026-12-20)
+
+### Suite E: `tools/verify-branding-hotkeys-ui.js` (PASS on Source & Packaged `VOID Browser.exe`)
+- Centered search bar & single-line alignment: `navH=44px` matching dynamic `titleBarOverlay.height=44`, toolbar button vertical drift **`0.5 px`**, search center `495 / 490 px`, zero puzzle clutter on `#nav`.
+- Start Page hero: `.voidHeroMark` removed — displays only **`VOID`** wordmark.
+- Extensions moved into three-dots (`...`) popup window submenu (`sub: "store"` → `kind: "store"`).
+- 4 VOID logos (`void-logo-1..4.{png,ico}`) loaded & visually verified on both pure dark & pure white backgrounds; Logo 3 auto-linked to Animation 3 & updated sidebar logo + external `userData/branding/void-logo-3.ico`.
+- 4 extracted startup MP4 animations (`void-startup-1..4.mp4`, `1280×720`, `~3.80 s`, AAC audio, `303–422 KB` each) decoded cleanly in Electron `<video>`, previewed inline, played on restart, and skipped immediately via `Escape` / click.
+- 11-category Hotkeys editor: all 11 categories rendered, custom rebind (`history → Ctrl+Alt+KeyY`), conflict detection (`2` amber rows), clear (`×`), single-row reset (`↺`), **real execution** of custom shortcut opening History panel, and full persistence across restart.
+- Classic & Zen modes verified cleanly (including updated Zen `Search...` sidebar screenshot); `0` console/page errors.
+
+### Suite F: Merged Upstream & Regression Tests
+- `tools/test-ai-core.js`: **14 / 14 PASS** (includes upstream AI Hub OpenRouter pinning + `LOCAL ONLY` test).
+- `tools/verify-user-5bugs.js`: **PASS** (`zen1.bf: "none"`, `zen25.bf: "none"`, `stripBefore: 46 → stripAfter: 46`, `errs: []`).
+
+### Visual Screenshots Inspected
+- `visual-comparisons/branding-hotkeys/void-zen-centered-nav.png`
+- `visual-comparisons/branding-hotkeys/studio-branding.png`
+- `visual-comparisons/branding-hotkeys/hotkeys-11-categories.png`
+- `visual-comparisons/branding-hotkeys/void-startup-splash-3.png`
+- `visual-comparisons/branding-hotkeys/void-classic-mode.png`
+- `visual-comparisons/branding-hotkeys/void-zen-profile.png`
 
 ---
 
