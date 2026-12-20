@@ -5,14 +5,15 @@ function update(state) {
   return state;
 }
 window.addEventListener("keydown", (e) => {
-  if (e.target?.dataset?.bind || e.metaKey || e.altKey) return;
+  if (e.target?.dataset?.bind || e.metaKey) return;
   if (e.target?.id === "address" && !document.getElementById("suggest")?.hidden && e.code === "Escape") return;
-  let id = (e.ctrlKey ? "Ctrl+" : "") + (e.shiftKey ? "Shift+" : "") + e.code;
+  let id = (e.ctrlKey ? "Ctrl+" : "") + (e.altKey ? "Alt+" : "") + (e.shiftKey ? "Shift+" : "") + e.code;
   if (keys.includes(id) || id === "Escape" || id === "F5") {
     e.preventDefault();
     ipcRenderer.send("ui-key", {
       type: "keyDown",
       control: e.ctrlKey,
+      alt: e.altKey,
       shift: e.shiftKey,
       code: e.code,
     });
@@ -28,5 +29,17 @@ contextBridge.exposeInMainWorld("void", {
   },
   onFocus: (fn) => {
     ipcRenderer.on("focus-address", () => fn());
+  },
+  onUiAction: (fn) => {
+    ipcRenderer.on("ui-action", (_, payload) => fn(payload));
+  },
+  onPlaySound: (fn) => {
+    ipcRenderer.on("play-sound", (_, name) => fn(name));
+  },
+  onAiLog: (fn) => {
+    ipcRenderer.on("ai-log", (_, entry) => fn(entry));
+  },
+  onAiStream: (fn) => {
+    ipcRenderer.on("ai-stream", (_, payload) => fn(payload));
   },
 });

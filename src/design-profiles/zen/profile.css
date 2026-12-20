@@ -52,13 +52,15 @@ body.profile-zen #rail {
   min-width: 0;
   width: var(--side);
   background: color-mix(in srgb, var(--bar) var(--alpha, 70%), transparent) !important;
-  backdrop-filter: blur(var(--blur, 0px)) saturate(140%) !important;
-  -webkit-backdrop-filter: blur(var(--blur, 0px)) saturate(140%) !important;
   border-right: 0;
   box-shadow: inset -1px 0 0 rgba(255,255,255,0.06);
   padding: 6px 7px 8px;
   gap: 3px;
   position: relative;
+}
+body.profile-zen:not(.acrylic) #rail {
+  backdrop-filter: blur(var(--blur, 0px)) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(var(--blur, 0px)) saturate(140%) !important;
 }
 body.profile-zen #rail > .flex { height: 28px; flex: none; gap: 2px; -webkit-app-region: drag; }
 body.profile-zen #rail > .flex button,
@@ -66,9 +68,15 @@ body.profile-zen #rail .arrows button { -webkit-app-region: no-drag; }
 body.profile-zen:not(.Glass) { background: #111113; }
 body.profile-zen.Glass #rail {
   background: color-mix(in srgb, var(--bar) var(--alpha, 58%), transparent) !important;
+  box-shadow: inset -1px 0 0 rgba(255,255,255,0.12);
+}
+body.profile-zen.Glass:not(.acrylic) #rail {
   backdrop-filter: blur(var(--blur, 16px)) saturate(155%) !important;
   -webkit-backdrop-filter: blur(var(--blur, 16px)) saturate(155%) !important;
-  box-shadow: inset -1px 0 0 rgba(255,255,255,0.12);
+}
+body.profile-zen.Glass.acrylic #rail {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 body.profile-zen.Glass.zeroGlass #rail {
   background: transparent !important;

@@ -12,6 +12,7 @@ const {
   Menu,
   nativeImage,
   clipboard,
+  globalShortcut,
 } = require("electron");
 const {
   safe,
@@ -32,6 +33,8 @@ const {
 } = require("./design-profiles/profiles");
 const VoidAdBlocker = require("./adblock");
 const importer = require("./importer");
+const downloader = require("./downloader");
+const { VoidAI } = require("./ai");
 const fs = require("node:fs"),
   path = require("node:path"),
   os = require("node:os"),
@@ -60,12 +63,25 @@ app.commandLine.appendSwitch("ignore-gpu-blocklist");
 app.commandLine.appendSwitch("enable-parallel-downloading");
 app.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion");
 app.commandLine.appendSwitch("enable-features", "BackForwardCache");
+const FORBIDDEN_FLAGS = /^(?:--no-sandbox|--disable-web-security|--disable-site-isolation-trials|--allow-running-insecure-content|--ignore-certificate-errors|--remote-debugging-port)/i;
+try {
+  const early = JSON.parse(fs.readFileSync(path.join(app.getPath("userData"), "state.json"), "utf8"));
+  const rawFlags = [early?.prefs?.chromiumFlags || "", early?.prefs?.launchArgs || ""].join(" ");
+  for (const tok of rawFlags.split(/\s+/).filter(Boolean).slice(0, 12)) {
+    if (!FORBIDDEN_FLAGS.test(tok) && /^--[a-z0-9-]+(?:=[a-z0-9.,:_-]+)?$/i.test(tok)) {
+      const [k, v] = tok.slice(2).split("=");
+      if (v !== undefined) app.commandLine.appendSwitch(k, v);
+      else app.commandLine.appendSwitch(k);
+    }
+  }
+} catch {}
 const file = (n) => path.join(app.getPath("userData"), n);
 const stateFile = file("state.json");
 let data,
   win,
   popupWin,
   adblocker,
+  ai,
   active,
   split,
   panel = "",
@@ -73,10 +89,16 @@ let data,
   timer,
   quitting = false,
   zenPeeking = false,
+  aiOpen = false,
+  bmEdgeOpen = false,
+  bossHidden = false,
   privateSession,
   blocked = 0,
   chromePopupHeight = 0,
   folder = "",
+  readabilityCache = "",
+  persistQueue = false,
+  persistWriting = false,
   allowed = new Map();
 let tabs = [],
   closed = [],
@@ -111,25 +133,132 @@ function backup() {
     tabs: tabs.filter((t) => !t.private).map(snapshotTab),
   };
 }
-function persist() {
+function serializeState() {
+  return JSON.stringify({
+    ...backup(),
+    history: data.history,
+    folder,
+    savedFiles: downloads
+      .filter((d) => !d.private && d.path)
+      .slice(0, 100)
+      .map(({ path: pth, bytes, url }) => ({ path: pth, bytes, url: url || "" })),
+  });
+}
+function persistSync() {
   clearTimeout(timer);
-  if (detachedProcess) return;
+  if (detachedProcess || !data) return;
   try {
-    fs.writeFileSync(
-      stateFile + ".tmp",
-      JSON.stringify({
-        ...backup(),
-        history: data.history,
-        folder,
-        savedFiles: downloads
-          .filter((d) => !d.private && d.path)
-          .slice(0, 100)
-          .map(({ path, bytes }) => ({ path, bytes })),
-      }),
-    );
+    fs.writeFileSync(stateFile + ".tmp", serializeState());
     fs.renameSync(stateFile + ".tmp", stateFile);
   } catch (e) {
     console.error(e.message);
+  }
+}
+async function persist() {
+  clearTimeout(timer);
+  if (detachedProcess || !data) return;
+  if (persistWriting) { persistQueue = true; return; }
+  persistWriting = true;
+  try {
+    const payload = serializeState();
+    await fs.promises.writeFile(stateFile + ".tmp", payload);
+    await fs.promises.rename(stateFile + ".tmp", stateFile);
+  } catch (e) {
+    console.error(e.message);
+  } finally {
+    persistWriting = false;
+    if (persistQueue) { persistQueue = false; persist(); }
+  }
+}
+function getPageConfig() {
+  const p = data?.prefs || {};
+  return {
+    autoCopySelection: !!p.autoCopySelection,
+    middleClickPaste: !!p.middleClickPaste,
+    altClickSaveImage: p.altClickSaveImage !== false,
+    videoToolbar: p.videoToolbar !== false,
+    siteDarkMode: !!p.siteDarkMode,
+    siteDarkIntensity: p.siteDarkIntensity ?? 85,
+    siteDarkExclude: p.siteDarkExclude || "",
+    eyeCareMode: !!p.eyeCareMode,
+    eyeCareStrength: p.eyeCareStrength ?? 28,
+    superDrag: !!p.superDrag,
+    superDragLinkDir: p.superDragLinkDir || "right",
+    superDragTextDir: p.superDragTextDir || "left",
+    superDragImgAction: p.superDragImgAction || "open",
+  };
+}
+function pushPageConfig() {
+  const cfg = getPageConfig();
+  for (const t of tabs) {
+    const wc = web(t);
+    if (wc && !wc.isDestroyed()) {
+      try { wc.send("void-page-config", cfg); } catch {}
+    }
+  }
+}
+function toElectronAccel(combo) {
+  return String(combo || "")
+    .replace(/\bComma\b/g, ",")
+    .replace(/\bKey([A-Z])\b/g, "$1")
+    .replace(/\bDigit([0-9])\b/g, "$1")
+    .replace(/\bArrowLeft\b/g, "Left")
+    .replace(/\bArrowRight\b/g, "Right")
+    .replace(/\bArrowUp\b/g, "Up")
+    .replace(/\bArrowDown\b/g, "Down")
+    .replace(/\bCtrl\+/g, "CommandOrControl+");
+}
+function toggleBossKey() {
+  if (!win || win.isDestroyed()) return;
+  bossHidden = !bossHidden;
+  if (bossHidden) {
+    for (const w of BrowserWindow.getAllWindows()) {
+      if (!w.isDestroyed()) w.hide();
+    }
+    for (const t of tabs) {
+      const wc = web(t);
+      if (wc && !wc.isDestroyed()) {
+        t._bossMuted = wc.isAudioMuted();
+        wc.setAudioMuted(true);
+      }
+    }
+  } else {
+    win.show();
+    win.focus();
+    for (const t of tabs) {
+      const wc = web(t);
+      if (wc && !wc.isDestroyed() && t._bossMuted === false) wc.setAudioMuted(false);
+    }
+  }
+}
+let registeredBoss = "";
+function registerBossKey() {
+  try {
+    if (registeredBoss) { globalShortcut.unregister(registeredBoss); registeredBoss = ""; }
+    const accel = toElectronAccel(data?.prefs?.keys?.bossKey || "Ctrl+Shift+KeyB");
+    if (accel && globalShortcut.register(accel, toggleBossKey)) registeredBoss = accel;
+  } catch {}
+}
+function getReadabilitySource() {
+  if (!readabilityCache) {
+    readabilityCache = fs.readFileSync(path.join(__dirname, "Readability.js"), "utf8");
+  }
+  return readabilityCache;
+}
+function injectUserAssets(t) {
+  const wc = web(t);
+  const url = wc?.getURL() || "";
+  if (!wc || wc.isDestroyed() || !safe(url)) return;
+  const host = new URL(url).hostname.toLowerCase();
+  const styles = (data.userStyles || []).filter((x) => x.enabled !== false && x.host && (x.host === "*" || host === x.host || host.endsWith("." + x.host)));
+  for (const st of styles) {
+    wc.insertCSS(st.css, { cssOrigin: "user" }).catch(() => {});
+  }
+  if (data.prefs.userScriptsEnabled) {
+    const scripts = (data.userScripts || []).filter((x) => x.enabled && x.host && (x.host === "*" || host === x.host || host.endsWith("." + x.host)));
+    for (const sc of scripts) {
+      wc.executeJavaScriptInIsolatedWorld(1004, [{ code: sc.js }]).catch(() => {});
+    }
   }
 }
 let lastHistory, lastBookmarks, pendingFrame, wallCache, remoteSearch, lastTitlebarKey = "";
@@ -226,9 +355,9 @@ function layout() {
     id = p.designProfile,
     [width, height] = win.getContentSize(),
     side = sideDesignProfile(p),
-    left = side
+    left = (side
       ? (id === "zen" ? (p.collapsed ? (zenPeeking ? Math.min(p.width, 188) : 6) : Math.min(p.width, 188)) : (p.collapsed ? 56 : p.width))
-      : (dockDesignProfile(p) ? 44 : 0),
+      : (dockDesignProfile(p) ? 44 : 0)) + (bmEdgeOpen && !side && !panel ? 252 : 0),
     topHeights = {
       chrome: 76, firefox: 82, edge: side ? 42 : 80, safari: 76,
       opera: 80, "opera-gx": 80, brave: 82, vivaldi: 74,
@@ -237,11 +366,13 @@ function layout() {
     };
   const cwsMatch = /^https:\/\/(?:chromewebstore\.google\.com|chrome\.google\.com\/webstore)\/detail\/[^?#]*\/([a-p]{32})(?:[/?#]|$)/i.exec(active?.url || "");
   const storeBarH = cwsMatch && !panel ? 38 : 0;
-  const top = (p.bookmarksBar && !active.private ? 32 : 0) + (id === "zen"
+  const bmBarH = p.bookmarksBar && !p.bmAutoHide && !panel && id !== "zen" ? 32 : 0;
+  const bottomStripH = !side && p.tabPosition === "bottom" && id === "void" ? 40 : 0;
+  const top = (id === "zen"
       ? ((split || storeBarH) && !panel ? 32 : topHeights.zen) + storeBarH
-      : (topHeights[id] ?? 80) + (split && !panel ? 32 : 0) + storeBarH) + chromePopupHeight,
-    bottom = statusBarDesignProfile(p) ? 24 : (id === "arc" ? 8 : (id === "zen" && active?.url && !panel ? 6 : 0)),
-    insetRight = id === "arc" ? 8 : (id === "zen" && active?.url && !panel ? 6 : 0);
+      : (topHeights[id] ?? 80) - bottomStripH + bmBarH + (split && !panel ? 32 : 0) + storeBarH) + chromePopupHeight,
+    bottom = (statusBarDesignProfile(p) ? 24 : (id === "arc" ? 8 : (id === "zen" && active?.url && !panel ? 6 : 0))) + bottomStripH,
+    insetRight = (id === "arc" ? 8 : (id === "zen" && active?.url && !panel ? 6 : 0)) + (aiOpen && !panel ? Math.min(404, Math.floor(width * 0.45)) : 0);
   const visible =
     panel || !data.welcomed || active.error
       ? []
@@ -289,17 +420,19 @@ function add(url = "", priv = false, meta = {}) {
     private: priv,
     title: meta.title || "",
     loading: false,
+    lastActiveAt: Date.now(),
   };
   tabs.push(t);
   return t;
 }
 function select(t) {
   if (!t) return;
-  store.closePopup();
-  if (active && tabs.includes(active)) active.last = true;
+  store.closeExtensionPopup();
+  if (active && tabs.includes(active)) { active.last = true; active.lastActiveAt = Date.now(); }
   for (let other of tabs) if (other.space === t.space) other.last = other === t;
   remoteSearch?.abort();
   active = t;
+  t.lastActiveAt = Date.now();
   data.space = t.space;
   panel = "";
   split = null;
@@ -563,8 +696,13 @@ function configure(s, priv) {
           info.isMainFrame &&
           wc.getURL().startsWith("https:"),
       );
-    const url = wc.getURL(),
-      key = permissionKey(url, perm);
+    const url = wc.getURL();
+    const mediaTypes = Array.isArray(info.mediaTypes) ? info.mediaTypes : [];
+    const permLabel = perm === "media"
+      ? (mediaTypes.includes("video") && !mediaTypes.includes("audio") ? "камера" : mediaTypes.includes("audio") && !mediaTypes.includes("video") ? "микрофон" : "камера и микрофон")
+      : perm;
+    const permId = perm === "media" && mediaTypes.length === 1 ? `media:${mediaTypes[0]}` : perm;
+    const key = permissionKey(url, permId);
     if (
       !key ||
       !url.startsWith("https:") ||
@@ -576,10 +714,7 @@ function configure(s, priv) {
     if (!priv && allowed.has(key)) return cb(true);
     let res = await dialog.showMessageBox(win, {
       message: "Разрешить доступ?",
-      detail:
-        new URL(url).origin +
-        " · " +
-        (perm === "media" ? "камера и микрофон" : perm),
+      detail: new URL(url).origin + " · " + permLabel,
       buttons: ["Запретить", "Разрешить"],
       cancelId: 0,
     });
@@ -589,13 +724,18 @@ function configure(s, priv) {
     emit();
   });
   s.webRequest.onBeforeRequest((d, cb) => {
+    const reqUrl = d.url || "";
+    // Fast-path non-HTTP(S) & mainFrame requests so Ghostery engine isn't invoked needlessly
+    if (d.resourceType === "mainFrame" || !/^https?:/i.test(reqUrl)) {
+      return cb({ cancel: false });
+    }
     let cancel = false;
     if (adblocker && adblocker.shouldBlock(d)) {
       cancel = true;
       adblocker.recordBlock(d);
-    } else if (data.prefs.tracking && d.resourceType !== "mainFrame" && safe(d.url)) {
+    } else if (data.prefs.tracking && safe(reqUrl)) {
       cancel = /(^|\.)(doubleclick\.net|google-analytics\.com|googletagmanager\.com|mc\.yandex\.ru|connect\.facebook\.net)$/i.test(
-        new URL(d.url).hostname,
+        new URL(reqUrl).hostname,
       );
     }
     if (cancel && !priv) blocked++;
@@ -641,9 +781,16 @@ function configure(s, priv) {
       status: "Выбор файла",
     };
     downloads.unshift(d);
-    item.setSaveDialogOptions({
-      defaultPath: path.join(folder || app.getPath("downloads"), d.name),
-    });
+    const targetDir = folder || app.getPath("downloads");
+    const autoPath = data.prefs.dlAutoRename !== false
+      ? downloader.uniqueSavePath(targetDir, d.name)
+      : path.join(targetDir, d.name);
+    d.name = path.basename(autoPath);
+    if (!data.prefs.askDownloadLocation) {
+      try { item.setSavePath(autoPath); d.status = "Загрузка"; } catch {}
+    } else {
+      item.setSaveDialogOptions({ defaultPath: autoPath });
+    }
     let prev = Date.now(),
       bytes = 0;
     item.on("updated", () => {
@@ -661,6 +808,9 @@ function configure(s, priv) {
       d.bytes = item.getReceivedBytes();
       d.status = state;
       d.path = state === "completed" ? item.getSavePath() : "";
+      if (state === "completed" && data.prefs.dlSound && data.prefs.dlSound !== "none" && win && !win.isDestroyed()) {
+        win.webContents.send("play-sound", data.prefs.dlSound);
+      }
       emit(!priv);
     });
     emit();
@@ -810,6 +960,12 @@ function navigate(t, url) {
       if (params.selectionText) {
         items.push({ label: "Копировать", icon: "copy", op: "copyText", val: params.selectionText, key: "Ctrl+C" });
         items.push({ label: "Искать выделенное", icon: "search", op: "searchText", val: params.selectionText });
+        if (data.prefs.aiEnabled !== false) {
+          items.push({ type: "separator" });
+          items.push({ label: "Объяснить через VOID AI", icon: "sparkles", op: "aiSelection", val: JSON.stringify({ task: "selection", prompt: "Объясни этот текст простыми словами:", text: String(params.selectionText).slice(0, 6000) }) });
+          items.push({ label: "Перевести через VOID AI", icon: "globe", op: "aiSelection", val: JSON.stringify({ task: "translate", prompt: "Переведи этот текст на русский язык (или на английский, если он уже на русском):", text: String(params.selectionText).slice(0, 6000) }) });
+          items.push({ label: "Улучшить через VOID AI", icon: "sparkles", op: "aiSelection", val: JSON.stringify({ task: "write", prompt: "Улучши стиль и ясность этого текста:", text: String(params.selectionText).slice(0, 6000) }) });
+        }
         items.push({ type: "separator" });
       }
       if (params.hasImageContents && safe(params.srcURL)) {
@@ -836,7 +992,11 @@ function navigate(t, url) {
         wc.insertCSS(css, { cssOrigin: "user" }).catch(() => {});
       }
     };
-    wc.on("dom-ready", injectAdblockCSS);
+    wc.on("dom-ready", () => {
+      injectAdblockCSS();
+      injectUserAssets(t);
+      try { wc.send("void-page-config", getPageConfig()); } catch {}
+    });
     wc.on("did-start-loading", () => {
       t.loading = true;
       t.error = "";
@@ -939,8 +1099,8 @@ function shortcut(e, k) {
     }
     return;
   }
-  let key = (k.control ? "Ctrl+" : "") + (k.shift ? "Shift+" : "") + k.code;
-  if (k.alt || k.meta) return;
+  let key = (k.control ? "Ctrl+" : "") + (k.alt ? "Alt+" : "") + (k.shift ? "Shift+" : "") + k.code;
+  if (k.meta) return;
   let cmd =
     key === "Escape"
       ? "escape"
@@ -959,6 +1119,19 @@ function shortcut(e, k) {
   }
   if (cmd === "escape" && !panel) return;
   e.preventDefault();
+  if (cmd === "bossKey") { toggleBossKey(); return; }
+  if (cmd === "screenshot") { command("snapshot").catch(console.error); return; }
+  if (cmd === "ai") { show(panel === "ai" ? "" : "ai"); return; }
+  if (cmd === "spacePrev") {
+    const idx = (data.space - 1 + data.spaces.length) % data.spaces.length;
+    command("space", idx).catch(console.error);
+    return;
+  }
+  if (cmd === "spaceNext") {
+    const idx = (data.space + 1) % data.spaces.length;
+    command("space", idx).catch(console.error);
+    return;
+  }
   if (cmd === "address") {
     win.webContents.focus();
     win.webContents.send("focus-address");
@@ -1293,12 +1466,24 @@ async function command(c, v) {
         else data.bookmarks = data.bookmarks.filter((_, index) => index !== i);
       }
       break;
+    case "openUrlNewTab": {
+      const targetUrl = safe(v || "");
+      if (!targetUrl) return;
+      panel = "";
+      split = null;
+      const nt = add(targetUrl, t.private);
+      select(nt);
+      navigate(nt, targetUrl);
+      web(nt)?.focus();
+      break;
+    }
     case "addBookmark": {
       const url = safe(v?.url || "");
       const title = String(v?.title || "").trim().slice(0, 200) || url;
+      const folder = String(v?.folder || "").trim().slice(0, 60);
       if (!url) return { ok: false, error: "Введите корректную ссылку (https://…)" };
       if (!data.bookmarks.some((b) => b.url === url)) {
-        const entry = { url, title, favicon: "" };
+        const entry = { url, title, favicon: "", folder };
         data.bookmarks = [entry, ...data.bookmarks];
         lastBookmarks = null;
         fetchBookmarkFavicon(url).then((icon) => {
@@ -1310,6 +1495,45 @@ async function command(c, v) {
         }).catch(() => {});
       }
       break;
+    }
+    case "editBookmark": {
+      const oldUrl = String(v?.oldUrl || "");
+      const newUrl = safe(v?.url || oldUrl);
+      if (!newUrl) return { ok: false, error: "Введите корректную ссылку (https://…)" };
+      const title = String(v?.title || "").trim().slice(0, 200) || newUrl;
+      const folder = String(v?.folder || "").trim().slice(0, 60);
+      const bm = data.bookmarks.find((b) => b.url === oldUrl);
+      if (bm) {
+        bm.url = newUrl;
+        bm.title = title;
+        bm.folder = folder;
+        lastBookmarks = null;
+      }
+      break;
+    }
+    case "moveBookmark": {
+      const [fromUrl, toUrl] = Array.isArray(v) ? v : [];
+      const fromIdx = data.bookmarks.findIndex((b) => b.url === fromUrl);
+      const toIdx = data.bookmarks.findIndex((b) => b.url === toUrl);
+      if (fromIdx >= 0 && toIdx >= 0 && fromIdx !== toIdx) {
+        const [item] = data.bookmarks.splice(fromIdx, 1);
+        data.bookmarks.splice(toIdx, 0, item);
+        lastBookmarks = null;
+      }
+      break;
+    }
+    case "bmContextMenu": {
+      const bm = data.bookmarks.find((b) => b.url === v?.url);
+      if (!bm) return;
+      const items = [
+        { type: "label", label: bm.title || bm.url },
+        { op: "openBmNewTab", val: bm.url, icon: "external-link", label: "Открыть в новой вкладке" },
+        { op: "editBm", val: bm.url, icon: "settings", label: "Изменить закладку…" },
+        { type: "separator" },
+        { op: "removeBookmark", val: bm.url, icon: "trash-2", label: "Удалить закладку", danger: true },
+      ];
+      openPopup("context", { x: v.x, y: v.y, width: v.width || 0, height: v.height || 0 }, { items });
+      return;
     }
     case "detectBrowsers":
       return importer.detectBrowsers();
@@ -1351,6 +1575,14 @@ async function command(c, v) {
     }
     case "zenPeek":
       zenPeeking = !!v;
+      layout();
+      return;
+    case "aiDrawerOpen":
+      aiOpen = !!v;
+      layout();
+      return;
+    case "bmEdgeOpen":
+      bmEdgeOpen = !!v;
       layout();
       return;
     case "translatePage": {
@@ -1441,7 +1673,179 @@ async function command(c, v) {
       services.backdrop(win, { ...data.prefs, glass: isGlassActive() });
       updateTitlebar();
       nativeTheme.themeSource = data.prefs.theme;
+      pushPageConfig();
+      if (v.keys) registerBossKey();
       break;
+    case "aiStatus":
+      return ai ? ai.getStatus() : { enabled: false, providers: [], catalog: [], models: [], messages: [], actionLog: [] };
+    case "aiSend":
+      if (!ai) return { ok: false, error: "VOID AI не инициализирован" };
+      if (v && typeof v === "object") return await ai.send(v.prompt, { task: v.task, selectedText: v.selectedText });
+      return await ai.send(v);
+    case "aiStop":
+      return ai ? ai.stop() : { ok: false };
+    case "aiTest":
+      if (!ai) return { ok: false, error: "VOID AI не инициализирован" };
+      if (v && typeof v === "object") return await ai.testConnection(v.providerId, v.model);
+      return await ai.testConnection(v);
+    case "aiSetKey":
+      return ai ? ai.setKey(v?.provider, v?.key) : { ok: false };
+    case "aiSetYtKey":
+      return ai ? ai.setYtKey(v?.key) : { ok: false };
+    case "aiClear":
+      return ai ? ai.clearHistory() : { ok: false };
+    case "aiSaveProvider":
+      return ai ? ai.saveProvider(v) : { ok: false };
+    case "aiRemoveProvider":
+      return ai ? ai.removeProvider(String(v || "")) : { ok: false };
+    case "aiToggleProvider":
+      return ai ? ai.toggleProvider(v?.id, v?.enabled) : { ok: false };
+    case "aiRefreshModels":
+      return ai ? await ai.refreshModels(String(v || "")) : { ok: false };
+    case "aiAddModel":
+      return ai ? ai.addManualModel(v) : { ok: false };
+    case "aiRemoveModel":
+      return ai ? ai.removeManualModel(v?.providerId, v?.id) : { ok: false };
+    case "aiUpdateSettings":
+      return ai ? ai.updateSettings(v) : { ok: false };
+    case "aiScanLocal":
+      return ai ? await ai.scanLocalServers() : [];
+    case "aiResetUsage":
+      return ai ? ai.resetUsage() : { ok: false };
+    case "pickExe": {
+      const picked = await dialog.showOpenDialog(win, {
+        properties: ["openFile"],
+        filters: [{ name: "Executable", extensions: ["exe"] }],
+      });
+      if (!picked.canceled && picked.filePaths[0]) {
+        data.prefs = clean({ ...p, dlExternalPath: picked.filePaths[0] });
+      }
+      return data.prefs.dlExternalPath;
+    }
+    case "dlExternal": {
+      const url = safe(v || "");
+      if (!url) return { ok: false, error: "Некорректная ссылка" };
+      return await downloader.launchExternalDownloader(p.dlExternalPath, url, folder || app.getPath("downloads"));
+    }
+    case "dlParallel": {
+      const url = safe(v?.url || "");
+      if (!url) return { ok: false, error: "Введите корректную HTTPS ссылку" };
+      const targetDir = folder || app.getPath("downloads");
+      let fname = "download.bin";
+      try { fname = path.basename(new URL(url).pathname) || "download.bin"; } catch {}
+      const dest = downloader.uniqueSavePath(targetDir, fname);
+      const entry = { id: ++next, item: null, private: t.private, name: path.basename(dest), url, total: 0, bytes: 0, status: "Загрузка", speed: 0 };
+      downloads.unshift(entry);
+      emit();
+      downloader.downloadParallel(url, dest, {
+        fetchFn: (u, o) => (t.private ? privateSession || normal : normal).fetch(u, o),
+        connections: p.dlParallel || 4,
+        onProgress: ({ bytes, total, speed }) => { entry.bytes = bytes; entry.total = total; entry.speed = speed; emit(); },
+      }).then((res) => {
+        entry.status = "completed"; entry.path = res.path; entry.bytes = res.bytes; entry.total = res.total;
+        if (p.dlSound && p.dlSound !== "none" && win && !win.isDestroyed()) win.webContents.send("play-sound", p.dlSound);
+        emit(!t.private);
+      }).catch((err) => {
+        entry.status = "interrupted"; entry.error = err.message; emit();
+      });
+      return { ok: true, id: entry.id };
+    }
+    case "addUserStyle": {
+      const host = String(v?.host || "").trim().toLowerCase().slice(0, 120);
+      const css = String(v?.css || "").slice(0, 20000);
+      if (!host || !css) return { ok: false, error: "Укажите домен и CSS" };
+      data.userStyles = [...(data.userStyles || []).filter((x) => x.host !== host), { host, css, enabled: true }].slice(0, 50);
+      for (const tabItem of tabs) injectUserAssets(tabItem);
+      break;
+    }
+    case "toggleUserStyle":
+      data.userStyles = (data.userStyles || []).map((x) => x.host === v ? { ...x, enabled: !x.enabled } : x);
+      break;
+    case "removeUserStyle":
+      data.userStyles = (data.userStyles || []).filter((x) => x.host !== v);
+      break;
+    case "addUserScript": {
+      const host = String(v?.host || "").trim().toLowerCase().slice(0, 120);
+      const js = String(v?.js || "").slice(0, 20000);
+      if (!host || !js) return { ok: false, error: "Укажите домен и JavaScript" };
+      if (!(await confirm(`Добавить пользовательский скрипт для «${host}»? Скрипты выполняются только при включённом режиме User Scripts.`))) return { ok: false };
+      data.userScripts = [...(data.userScripts || []).filter((x) => x.host !== host), { host, js, enabled: true }].slice(0, 30);
+      break;
+    }
+    case "toggleUserScript":
+      data.userScripts = (data.userScripts || []).map((x) => x.host === v ? { ...x, enabled: !x.enabled } : x);
+      break;
+    case "removeUserScript":
+      data.userScripts = (data.userScripts || []).filter((x) => x.host !== v);
+      break;
+    case "resetCategory": {
+      const def = clean();
+      const map = {
+        appearance: ["theme", "style", "colorScheme", "glass", "alpha", "blur", "dim", "radius", "accent", "font", "motion", "designProfile", "zen", "collapsed", "width"],
+        tabs: ["tabStyle", "tabRadius", "tabCompact", "tabPosition", "hideTabSearch", "hideTabSeparators", "tabWheelScroll", "tabRmbWheelScroll", "tabDoubleClickClose", "tabRightClickClose", "tabHoverSwitch", "tabAutoSleepMin", "verticalTabs", "tabPreview"],
+        bookmarks: ["bookmarksBar", "bmAutoHide", "bmAlign", "bmIconsOnly", "bmMaxWidth", "bmHideExtras", "bmHoverExpand", "bmOpenNewTab", "bmEdgeSidebar"],
+        webtools: ["autoCopySelection", "middleClickPaste", "altClickSaveImage", "videoToolbar", "siteDarkMode", "siteDarkIntensity", "siteDarkExclude", "eyeCareMode", "eyeCareStrength", "userScriptsEnabled", "superDrag", "superDragLinkDir", "superDragTextDir", "superDragImgAction"],
+        downloads: ["dlAutoRename", "dlSound", "dlParallel", "dlExternalPath", "askDownloadLocation"],
+        privacy: ["tracking", "cookies", "doNotTrack", "httpsOnly", "blockPopups", "safeBrowsing", "clearOnExit", "adblockEnabled", "adblockLevel"],
+        ai: ["aiEnabled", "aiProvider", "aiModel", "aiEndpoint", "aiAllowNav", "aiAllowPageRead", "aiConfirmRisky"],
+      };
+      const keysToReset = map[v];
+      if (!keysToReset) return { ok: false };
+      const patch = {};
+      for (const k of keysToReset) patch[k] = def[k];
+      data.prefs = clean({ ...data.prefs, ...patch });
+      services.backdrop(win, { ...data.prefs, glass: isGlassActive() });
+      updateTitlebar();
+      pushPageConfig();
+      break;
+    }
+    case "applyPreset": {
+      const presets = {
+        minimal: { presetProfile: "minimal", bookmarksBar: false, tabCompact: true, hideTabSearch: true, hideTabSeparators: true, clock: false, weather: false, recent: false, links: true, eyeCareMode: false, siteDarkMode: false, glass: true, alpha: 42, blur: 14 },
+        productivity: { presetProfile: "productivity", bookmarksBar: true, bmEdgeSidebar: true, tabAutoSleepMin: 30, tabWheelScroll: true, superDrag: true, autoCopySelection: false, videoToolbar: true, aiEnabled: true, restore: true },
+        privacy: { presetProfile: "privacy", adblockEnabled: true, adblockLevel: "aggressive", tracking: true, doNotTrack: true, httpsOnly: true, clearOnExit: true, network: false, suggest: false, aiAllowPageRead: false, aiConfirmRisky: true, userScriptsEnabled: false },
+        developer: { presetProfile: "developer", bookmarksBar: true, tabStyle: "floating", tabCompact: true, tabDoubleClickClose: true, middleClickPaste: true, autoCopySelection: true, altClickSaveImage: true, videoToolbar: true, aiEnabled: true },
+      };
+      const patch = presets[v];
+      if (!patch) return { ok: false };
+      data.prefs = clean({ ...data.prefs, ...patch });
+      if (adblocker) adblocker.configure({ enabled: data.prefs.adblockEnabled, level: data.prefs.adblockLevel });
+      services.backdrop(win, { ...data.prefs, glass: isGlassActive() });
+      updateTitlebar();
+      pushPageConfig();
+      break;
+    }
+    case "createRollingBackup": {
+      try {
+        const dir = file("backups");
+        fs.mkdirSync(dir, { recursive: true });
+        const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+        const dest = path.join(dir, `void-backup-${stamp}.json`);
+        fs.writeFileSync(dest, JSON.stringify({ ...backup(), format: "VOID-1" }));
+        const files = fs.readdirSync(dir).filter((f) => f.startsWith("void-backup-")).sort();
+        while (files.length > 5) {
+          const old = files.shift();
+          try { fs.unlinkSync(path.join(dir, old)); } catch {}
+        }
+        return { ok: true, path: dest, count: files.length };
+      } catch (e) {
+        return { ok: false, error: e.message };
+      }
+    }
+    case "autoSleepNow": {
+      let slept = 0;
+      for (const x of tabs) {
+        if (x !== active && x !== split && !x.pin && x.view && !x.loading && !web(x)?.isCurrentlyAudible()) {
+          dispose(x);
+          x.sleeping = true;
+          slept++;
+        }
+      }
+      return { ok: true, slept };
+    }
+    case "applyBossKey":
+      toggleBossKey();
+      return { ok: true };
     case "adblockUpdate":
       return adblocker ? await adblocker.updateLists() : { ok: false, error: "AdBlock недоступен" };
     case "adblockToggleSite":
@@ -1590,7 +1994,7 @@ async function command(c, v) {
           {
             code:
               "(()=>{" +
-              fs.readFileSync(path.join(__dirname, "Readability.js"), "utf8") +
+              getReadabilitySource() +
               "\n;const r=new Readability(document.cloneNode(true)).parse();return r&&{title:r.title,text:r.textContent.slice(0,1000000)}})()",
           },
         ]);
@@ -1750,21 +2154,7 @@ else
     }
     if (!data.prefs.restore) data.tabs = data.tabs.filter((t) => t.pin);
     adblocker = new VoidAdBlocker(app.getPath("userData"), () => emit());
-    await adblocker.init();
-    adblocker.configure({ enabled: data.prefs.adblockEnabled, level: data.prefs.adblockLevel });
     normal = configure(session.fromPartition("persist:void"), false);
-    // Warm up DNS/TLS connections for YouTube & Google media so video thumbnails & pages load faster
-    for (const host of [
-      "https://www.youtube.com",
-      "https://i.ytimg.com",
-      "https://www.gstatic.com",
-      "https://yt3.ggpht.com",
-      "https://music.youtube.com",
-      "https://fonts.gstatic.com",
-      "https://www.google.com",
-    ]) {
-      try { normal.preconnect({ url: host, numSockets: 4 }); } catch {}
-    }
     loadFaviconCache();
     if (!privateProcess) {
       const { ElectronChromeExtensions } = require("electron-chrome-extensions");
@@ -1784,7 +2174,70 @@ else
       });
       await store.init(normal);
     }
-    ensureBookmarkFavicons();
+    await Promise.all([
+      adblocker.init().then(() => adblocker.configure({ enabled: data.prefs.adblockEnabled, level: data.prefs.adblockLevel })),
+
+    ]);
+    ai = new VoidAI(app.getPath("userData"), {
+      getPrefs: () => data.prefs,
+      listTabs: () => tabs.map((x) => ({ id: x.id, title: x.title || x.url || "Новая вкладка", url: x.url, active: x === active })),
+      openTab: (url, makeActive = true) => {
+        const nt = add(url, active?.private || false, { space: data.space });
+        if (makeActive) select(nt);
+        else navigate(nt, url);
+        emit(true);
+        return { id: nt.id, url };
+      },
+      navigate: (url) => { if (active) { panel = ""; split = null; navigate(active, url); } },
+      switchTab: (id) => {
+        const tgt = tabs.find((x) => x.id === id);
+        if (!tgt) return false;
+        select(tgt);
+        return true;
+      },
+      closeTab: (id) => {
+        const tgt = tabs.find((x) => x.id === id);
+        if (!tgt) return false;
+        close(tgt);
+        return true;
+      },
+      searchWeb: (q) => {
+        const url = address(q, data.prefs, active?.private || false);
+        if (url) select(add(url, active?.private || false, { space: data.space }));
+        return url;
+      },
+      getPageText: async () => {
+        const w = web(active);
+        if (!w || !active?.url) return null;
+        try {
+          const r = await w.executeJavaScriptInIsolatedWorld(1001, [{
+            code: `(()=>{${getReadabilitySource()}\n;const r=new Readability(document.cloneNode(true)).parse();return r?{title:r.title,text:r.textContent.slice(0,15000)}:{title:document.title,text:(document.body?.innerText||'').slice(0,15000)}})()`,
+          }]);
+          return { ...r, url: active.url };
+        } catch {
+          return null;
+        }
+      },
+      confirm: (msg) => confirm(msg),
+      onLog: (entry) => {
+        if (win && !win.isDestroyed()) win.webContents.send("ai-log", entry);
+      },
+      onStream: (chunk) => {
+        if (win && !win.isDestroyed()) win.webContents.send("ai-stream", chunk);
+      },
+    });
+    // Warm up DNS/TLS connections for YouTube & Google media (deferred 250ms so first paint stays fast)
+    setTimeout(() => {
+      for (const host of [
+        "https://www.youtube.com",
+        "https://i.ytimg.com",
+        "https://yt3.ggpht.com",
+        "https://www.gstatic.com",
+      ]) {
+        try { normal.preconnect({ url: host, numSockets: 2 }); } catch {}
+      }
+    }, 250);
+    setImmediate(() => ensureBookmarkFavicons());
     win = new BrowserWindow({
       width: 1260,
       height: 810,
@@ -1799,6 +2252,21 @@ else
     });
     services.backdrop(win, { ...data.prefs, glass: isGlassActive() });
     updateTitlebar();
+    registerBossKey();
+    const autoSleepTimer = setInterval(() => {
+      const mins = Number(data?.prefs?.tabAutoSleepMin || 0);
+      if (!mins || quitting) return;
+      const cutoff = Date.now() - mins * 60000;
+      let changed = false;
+      for (const x of tabs) {
+        if (x !== active && x !== split && !x.pin && x.view && !x.loading && !web(x)?.isCurrentlyAudible() && (x.lastActiveAt || 0) < cutoff) {
+          dispose(x);
+          x.sleeping = true;
+          changed = true;
+        }
+      }
+      if (changed) emit();
+    }, 60000);
     win.removeMenu();
     win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     win.webContents.on("will-navigate", (e) => e.preventDefault());
@@ -1825,6 +2293,7 @@ else
     });
     ipcMain.on("cws-page-install", async (e, extId) => {
       try {
+        if (e.senderFrame !== e.sender.mainFrame || !tabs.some((x) => web(x) === e.sender)) return;
         const senderUrl = e.sender.getURL() || "";
         if (
           typeof extId !== "string" ||
@@ -1839,9 +2308,37 @@ else
         await message(err.message || String(err));
       }
     });
-    ipcMain.on("popup-close", () => closePopup());
-    ipcMain.on("popup-resize", (_, size) => {
-      if (!popupWin || popupWin.isDestroyed() || !size) return;
+    ipcMain.on("page-tool-ready", (e) => {
+      if (e.senderFrame !== e.sender.mainFrame || !tabs.some((x) => web(x) === e.sender)) return;
+      try { e.sender.send("void-page-config", getPageConfig()); } catch {}
+    });
+    ipcMain.on("page-tool", (e, msg) => {
+      if (e.senderFrame !== e.sender.mainFrame || !msg || typeof msg !== "object") return;
+      const srcTab = tabs.find((x) => web(x) === e.sender);
+      if (!srcTab) return;
+      const op = msg.op;
+      if (op === "copy" && typeof msg.text === "string" && msg.text.length <= 50000) {
+        if (data.prefs.autoCopySelection || data.prefs.superDrag) clipboard.writeText(msg.text);
+      } else if (op === "paste" && data.prefs.middleClickPaste) {
+        e.sender.paste();
+      } else if (op === "download" && safe(msg.url)) {
+        (srcTab.private ? privateSession || normal : normal)?.downloadURL(safe(msg.url));
+      } else if (op === "openBgTab" && safe(msg.url)) {
+        const nt = add(safe(msg.url), srcTab.private, { space: srcTab.space });
+        navigate(nt, safe(msg.url));
+        emit(true);
+      } else if (op === "search" && typeof msg.text === "string" && msg.text.trim()) {
+        const u = address(msg.text.trim().slice(0, 200), data.prefs, srcTab.private);
+        if (u) select(add(u, srcTab.private, { space: srcTab.space }));
+      }
+    });
+    const isPopupSender = (e) =>
+      !!popupWin && !popupWin.isDestroyed() &&
+      e.sender === popupWin.webContents &&
+      e.senderFrame === popupWin.webContents.mainFrame;
+    ipcMain.on("popup-close", (e) => { if (isPopupSender(e)) closePopup(); });
+    ipcMain.on("popup-resize", (e, size) => {
+      if (!isPopupSender(e) || !size) return;
       const b = popupWin.getBounds();
       const wb = win.getContentBounds();
       const w = Math.max(200, Math.min(440, Math.round(size.width || b.width)));
@@ -1861,7 +2358,8 @@ else
       }
       popupWin.setBounds({ x, y, width: w, height: h });
     });
-    ipcMain.handle("popup-action", async (_, { op, value } = {}) => {
+    ipcMain.handle("popup-action", async (e, { op, value } = {}) => {
+      if (!isPopupSender(e)) return;
       const w = web(active);
       switch (op) {
         case "new": select(add(data.prefs.start, active.private)); break;
@@ -1873,6 +2371,12 @@ else
         case "go": if (safe(value)) { panel = ""; navigate(active, value); } break;
         case "bookmark": await command("bookmark"); return { state: buildPopupPayload("bookmarks") };
         case "addBookmark": await command("addBookmark", value); return { state: buildPopupPayload("bookmarks") };
+        case "openBmNewTab":
+          if (safe(value)) { panel = ""; const nt = add(value, active.private); select(nt); navigate(nt, value); }
+          break;
+        case "editBm":
+          win.webContents.send("ui-action", { op: "editBm", value: String(value || "") });
+          break;
         case "removeBookmark": await command("remove", value); return { state: buildPopupPayload("bookmarks") };
         case "clearHistory": await command("clearHistory"); return { state: buildPopupPayload("history") };
         case "selectTab": { const tgt = tabs.find((x) => x.id === Number(value)); if (tgt) select(tgt); break; }
@@ -1887,6 +2391,16 @@ else
         case "openLink": if (safe(value)) select(add(value, active.private)); break;
         case "copyText": if (value) clipboard.writeText(String(value)); break;
         case "searchText": if (value) { const u = address(String(value), data.prefs, active.private); if (u) select(add(u, active.private)); } break;
+        case "aiSelection":
+          if (value) {
+            try {
+              const payload = JSON.parse(String(value));
+              if (payload?.text && win && !win.isDestroyed()) {
+                win.webContents.send("ui-action", { op: "aiSelection", task: payload.task, prompt: payload.prompt, text: payload.text });
+              }
+            } catch {}
+          }
+          break;
         case "back": await command("back"); break;
         case "forward": await command("forward"); break;
         case "reload": await command("reload"); break;
@@ -1935,7 +2449,7 @@ else
           break;
         case "extManage":
           show("store");
-          win.webContents.executeJavaScript(`detail=${JSON.stringify(String(value || ""))};render(s,true);`).catch(() => {});
+          win.webContents.send("ui-action", { op: "extManage", value: String(value || "") });
           break;
         case "extUpdateCws":
           await store.manage(win, { id: value, op: "updateCws" });
@@ -1963,12 +2477,16 @@ else
       }
       emit(true);
     });
-    win.on("resize", () => { closePopup(); layout(); });
-    win.on("move", closePopup);
+    win.on("resize", () => { closePopup(); store.closeExtensionPopup(); layout(); });
+    win.on("move", () => { closePopup(); store.closeExtensionPopup(); });
     nativeTheme.on("updated", () => { updateTitlebar(); emit(); });
     win.on("close", () => {
       quitting = true;
+      clearInterval(autoSleepTimer);
+      try { globalShortcut.unregisterAll(); } catch {}
+      ai?.stop();
       closePopup();
+      store.closeExtensionPopup();
       if (popupWin && !popupWin.isDestroyed()) popupWin.destroy();
       adblocker?.saveMeta();
       try {
@@ -1977,7 +2495,7 @@ else
         fs.writeFileSync(getFaviconCacheFile(), JSON.stringify(obj));
       } catch {}
       if (data.prefs.clearOnExit) normal?.clearCache().catch(() => {});
-      persist();
+      persistSync();
       for (let t of tabs) dispose(t);
     });
     app.on("second-instance", (_,argv) => {

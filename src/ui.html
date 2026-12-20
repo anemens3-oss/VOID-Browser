@@ -15,20 +15,23 @@
   <body>
     <div id="appBg" aria-hidden="true"></div>
     <div id="titlebar" aria-hidden="true"></div>
-    <div id="launch" aria-label="Запуск VOID Browser">
-      <video id="launchVideo" autoplay muted playsinline preload="auto" aria-hidden="true"><source src="void-launch.mp4" type="video/mp4"></video>
+    <div id="launch" aria-label="Запуск VOID Browser" hidden>
+      <video id="launchVideo" muted playsinline preload="none" aria-hidden="true"><source src="void-launch.mp4" type="video/mp4"></video>
     </div>
     <aside id="rail"></aside>
     <aside id="dock" hidden></aside>
+    <aside id="bmEdgeDrawer" hidden aria-label="Боковая панель закладок"></aside>
     <main>
       <div id="strip"></div>
       <nav id="nav"></nav>
+      <div id="bookmarksBar" hidden></div>
       <div id="splitBar" hidden></div>
       <div id="storeBar" hidden></div>
       <div id="savedSites" role="navigation" aria-label="Закладки" hidden></div>
       <section id="surface"></section>
       <footer id="statusBar" hidden></footer>
     </main>
+    <aside id="aiDrawer" hidden aria-label="VOID AI"></aside>
     <div id="welcome" hidden></div>
     <script src="catalog.js"></script>
     <script src="center.js"></script>
@@ -40,6 +43,7 @@
     <script src="site-logos.js"></script>
     <script src="profile-surfaces.js"></script>
     <script src="gradient-editor.js"></script>
+    <script src="ai-ui.js"></script>
     <script src="ui.js"></script>
   </body>
 </html>
