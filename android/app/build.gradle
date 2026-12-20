@@ -1,19 +1,67 @@
 plugins {
- id 'com.android.application'
+    id 'com.android.application'
 }
+
+def keystoreProps = new Properties()
+def keystorePropsFile = rootProject.file('keystore.properties')
+def hasReleaseKeystore = keystorePropsFile.exists()
+if (hasReleaseKeystore) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+
 android {
- namespace 'space.voidbrowser'
- compileSdk { version = release(37) { minorApiLevel = 2 } }
- defaultConfig {
-    applicationId 'space.voidbrowser'
-    minSdk 31
-    targetSdk 34
-    versionCode 5
-    versionName '0.4.1'
- }
- compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    namespace 'space.voidbrowser'
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
+
+    defaultConfig {
+        applicationId 'space.voidbrowser'
+        // Target Android 8.0+ (Oreo, API 26). Verified against GeckoView 162 AAR manifest during build.
+        minSdk 26
+        targetSdk 35
+        versionCode 6
+        versionName '0.7.0-alpha.4'
+    }
+
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            release {
+                storeFile rootProject.file(keystoreProps['storeFile'])
+                storePassword keystoreProps['storePassword']
+                keyAlias keystoreProps['keyAlias']
+                keyPassword keystoreProps['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-debug'
+        }
+        release {
+            minifyEnabled false
+            shrinkResources false
+            if (hasReleaseKeystore) {
+                signingConfig signingConfigs.release
+            }
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    bundle {
+        abi { enableSplit = true }
+        language { enableSplit = true }
+    }
 }
+
 dependencies {
- implementation 'org.mozilla.geckoview:geckoview:162.0.20261214154921'
- implementation 'androidx.activity:activity-ktx:1.9.3'
+    implementation 'org.mozilla.geckoview:geckoview:162.0.20261214154921'
+    implementation 'androidx.activity:activity-ktx:1.9.3'
+    implementation 'androidx.core:core-ktx:1.15.0'
+    implementation 'com.google.zxing:core:3.5.3'
 }
