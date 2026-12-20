@@ -1,4 +1,31 @@
-# VOID Browser 11-in-1 — Changelog (`VOID_CHANGELOG.md`)
+# VOID Browser — Changelog (`VOID_CHANGELOG.md`)
+
+## [0.7.0-alpha.2 — Universal AI Provider System] — 2026-12-20
+
+### Added
+- **Modular `src/ai-core/` Architecture (28 Built-in Providers + Custom API)**:
+  - `catalog.js`: 20 Cloud providers (`OpenAI`, `OpenRouter`, `Google Gemini`, `Anthropic Claude`, `Groq`, `DeepSeek`, `Qwen / Alibaba Cloud`, `Mistral AI`, `xAI Grok`, `Together AI`, `Fireworks AI`, `Cerebras`, `SambaNova`, `NVIDIA NIM`, `Cohere`, `Perplexity`, `Hugging Face Inference`, `GitHub Models`, `SiliconFlow`, `Novita AI`), 8 Local providers (`Ollama`, `LM Studio`, `llama.cpp Server`, `LocalAI`, `vLLM`, `Jan`, `KoboldCpp`, `OpenAI-compatible Local Server`), 4 API formats, 5 auth types, 11 AI task definitions.
+  - `adapters/`: `openai.js` (OpenAI-compatible + Ollama `/api/tags` + llama.cpp `/props`), `anthropic.js` (`/v1/messages`), `gemini.js` (`generateContent` / `streamGenerateContent?alt=sse`), `cohere.js` (`/v2/chat`), shared `common.js` SSE reader & header builder.
+  - `model-manager.js`, `local-manager.js` (auto-scan default local ports + hard `Local Only` guard), `request-router.js` (`manual` / `auto` / `task`), `fallback-manager.js` (ordered failover, cross-provider privacy consent, no duplicate retry after side effects), `connection-tester.js` (real minimal generation probe), `key-storage.js` (`safeStorage` DPAPI + encrypted sensitive extra headers), `usage-tracker.js` (`ai-usage.json`), `error-handler.js` (normalized `STATUS` taxonomy + `redactSecrets`).
+  - `src/ai.js` retained as thin compatibility wrapper re-exporting `VoidAICore`.
+- **Redesigned AI Settings UI (5 Tabs + Modals in `src/ai-ui.js`, `src/ui.js`, `src/design-profiles/base.css`)**:
+  - Tabs: `Провайдеры`, `Модели` (no fabricated metadata — `—` when unknown), `Маршрутизатор` (11 task routes + fallback chain), `Локальный ИИ` (`Local Only Mode` + server scanner + setup guide), `Ключи и расход` (DPAPI status, YouTube key, tool permissions, SSE streaming switch, usage stats & action log).
+  - Searchable 28-provider **Add/Edit Provider** modal & **Manual Model** modal (`<dialog>` with dark color scheme & sticky footer).
+- **Streaming Drawer & Selected-Text Context Menu**:
+  - Live SSE streaming via `onAiStream`, `Offline / Local AI` badge, per-reply provider/model + `Fallback` tags, quick page buttons (`Пересказать`, `Перевести`, `Объяснить`).
+  - Page `context-menu` actions for selected text (`Объяснить` / `Перевести` / `Улучшить через VOID AI`) via structured IPC `ui-action`.
+- **New Automated Test Suites**: `tools/test-ai-core.js` (13 mock-HTTP unit/integration checks) & `tools/verify-ai-universal.js` (11 Playwright Electron E2E checks + restart persistence).
+
+### Security Hardened
+- Fixed Gemini & YouTube Data API v3 key transport: keys are now sent strictly via HTTP headers (`x-goog-api-key` / `X-Goog-Api-Key`) — **never** in URL query strings.
+- Sensitive extra headers (`Authorization`, `*key*`, `*token*`, `*secret*`) are automatically split into DPAPI-encrypted `ai-secrets.bin` and excluded from `ai-providers.json`.
+- Added `ai-providers.json` and `ai-usage.json` to `.gitignore`.
+
+### Fixed
+- Fixed `LocalAIManager.probeServer` / `scanDefaults` returning model objects while `renderAiLocalTab` & `aiConnectLocal` expected strings; added missing `localKind` field to `scanDefaults()`.
+- Fixed `error-handler.js` checking `AbortError` before `TimeoutError`; fixed `usage-tracker.js` `reset()` to flush synchronously.
+- Fixed `document.onsubmit` in `src/ui.js` so `#aiProvForm` and `#aiModelForm` submissions are not hijacked as URL navigation.
+- Fixed `.aiSwitch` checkbox hit-area (`width: 100%; height: 100%`), hero title sync on primary provider change, `VOID AI` drawer header wrapping, `32768 → 32k` formatting, modal focus border, and YouTube key input width.
 
 ## [0.7.0-alpha.1 — 11-in-1 Upgrade] — 2026-12-19
 

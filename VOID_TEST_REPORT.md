@@ -1,11 +1,40 @@
-# VOID Browser 11-in-1 — Test & Verification Report (`VOID_TEST_REPORT.md`)
+# VOID Browser — Test & Verification Report (`VOID_TEST_REPORT.md`)
 
-**Date:** 2026-12-19  
+**Date:** 2026-12-20 (Universal AI Provider System update)  
 **Tested Builds:**
 - Source (`electron .`) — Electron `45.7.0` / Chromium `156.0.8078.129`
-- Packaged `win-unpacked\VOID Browser.exe` (`250,777,088` bytes, `19.12.2026 21:38:29`)
-- Installer `.tools\dist\VOID-Browser-Setup.exe` (`159,869,289` bytes, `19.12.2026 21:39:10`)
-- Portable `.tools\dist\VOID-Browser-Portable.exe` (`427,530,254` bytes, `19.12.2026 21:39:43`)
+- Packaged `.tools\dist\win-unpacked\VOID Browser.exe` (`20.12.2026`)
+- Installer `.tools\dist\VOID-Browser-Setup.exe` (`152.5 MB`, `20.12.2026 09:44:38`)
+- Portable `.tools\dist\VOID-Browser-Portable.exe` (`407.9 MB`, `20.12.2026 09:45:13`)
+
+---
+
+## 0. Universal AI Core Verification (2026-12-20)
+
+### Suite C: `tools/test-ai-core.js` (13/13 PASS — real local `node:http` mock servers)
+- Catalog check: 20 cloud + 8 local = 28 providers, 4 API formats, 11 tasks.
+- Secret redaction (`Bearer`, `sk-`, `AIza`, `hf_`, `ghp_`, `gsk_`, `xai-`, query keys, custom secrets).
+- All 4 adapters (`openai`, `anthropic`, `gemini`, `cohere`): model discovery, non-fabricated metadata (`null` when omitted), SSE streaming, tool call roundtrip, OpenRouter extra headers, sensitive header separation.
+- Gemini `x-goog-api-key` & YouTube `X-Goog-Api-Key` header verification (no `key=` in URL).
+- Ollama `/api/tags`, llama.cpp `/v1/models` + `/props` (`n_ctx`), `LocalAIManager.probeServer`.
+- Connection Tester real generation probe + exact `STATUS` taxonomy (`Authentication Failed`, `Model Unavailable`, `Invalid Endpoint`, `Rate Limited`, `Unsupported API Format`, `Server Offline`).
+- `Local Only` hard block on cloud providers, `testConnection`, fallbacks & YouTube search.
+- Fallback failover (`offline → online`), cross-provider consent decline, no duplicate retry after side effects.
+- Legacy `ai-secrets.bin` / `prefs` migration, restart persistence & `AbortController` streaming cancel.
+
+### Suite D: `tools/verify-ai-universal.js` (11/11 PASS on Source & Packaged `VOID Browser.exe`)
+- 5 tabs rendered (`providers`, `models`, `router`, `local`, `security`), zero horizontal overflow.
+- Add Provider modal: 28 templates, catalog search (`ollama → 1`), custom local provider save.
+- Real Electron `safeStorage` (DPAPI) encryption: `encrypted: true`, masked keys, 0 plaintext leaks in `aiStatus`, `ai-providers.json`, `state.json`, or `ai-secrets.bin`.
+- Refresh Models + real generation Connection Test → `Connected · 13 ms`.
+- Models tab displays `32k` / `—` / `✓` honestly; Router tab displays 11 task routes + synced hero title.
+- `Local Only Mode` toggle + `Offline / Local AI` badge + SSE streaming reply in `#aiDrawer`.
+- Key deletion & full restart persistence (providers, `localOnly`, history, usage).
+- 0 console errors, 0 page errors. Visually inspected all 6 screenshots (`ai-providers.png`, `ai-add-provider-modal.png`, `ai-providers-connected.png`, `ai-models.png`, `ai-router.png`, `ai-local.png`, `ai-drawer-streaming.png`, `ai-security.png`).
+
+### Honest Live-Server Notes
+- All 6 default local AI ports on this PC (`Ollama:11434`, `LM Studio:1234`, `llama.cpp:8080`, `vLLM:8000`, `Jan:1337`, `KoboldCpp:5001`) were **offline** during testing. Live external paid LLM APIs and live local inference servers were **not** queried with real user keys/models; adapter, SSE, error, and Local AI flows were verified against real local `node:http` mock servers.
+- Live internet YouTube Web Search (`ytInitialData`) was verified end-to-end via `verify-11in1.js` (**6 real videos returned**).
 
 ---
 

@@ -1573,6 +1573,149 @@ document.onclick = async (e) => {
   if (a === "aiOpenSettings") { if (typeof toggleAiDrawer === "function") toggleAiDrawer(false); cmd("panel", "ai"); return; }
   if (a === "aiCloseDrawer") { if (typeof toggleAiDrawer === "function") toggleAiDrawer(false); return; }
   if (a === "aiQuick") { if (typeof sendAiPrompt === "function") sendAiPrompt(v); return; }
+  if (a === "aiTaskQuick") {
+    const prompts = {
+      summarize: "Кратко перескажи основное содержание этой страницы по пунктам.",
+      translate: "Переведи основной текст этой страницы на русский язык (или на английский, если он уже на русском).",
+      analyze: "Объясни простыми словами, о чём эта страница и какие ключевые выводы стоит вынести.",
+    };
+    if (typeof sendAiPrompt === "function") sendAiPrompt(prompts[v] || prompts.analyze, { task: v });
+    return;
+  }
+  if (a === "aiTab") { aiSettingsTab = v || "providers"; render(s, true); return; }
+  if (a === "aiOpenAddProv") { if (typeof openAiProviderModal === "function") openAiProviderModal(null); return; }
+  if (a === "aiEditProv") {
+    const pr = (aiState.providers || []).find((x) => x.id === v);
+    if (pr && typeof openAiProviderModal === "function") openAiProviderModal(pr);
+    return;
+  }
+  if (a === "aiDelProv") {
+    const res = await cmd("aiRemoveProvider", v);
+    if (res?.status) aiState = res.status;
+    render(s, true);
+    return;
+  }
+  if (a === "aiToggleProv") {
+    const res = await cmd("aiToggleProvider", { id: v, enabled: !!b.checked });
+    if (res?.status) aiState = res.status;
+    render(s, true);
+    return;
+  }
+  if (a === "aiTestProv") {
+    aiLastTestMsg[v] = { ok: true, text: "Проверка реальной генерации…" };
+    render(s, true);
+    const r = await cmd("aiTest", { providerId: v });
+    if (r?.coreStatus) aiState = r.coreStatus;
+    else await refreshAiStatus();
+    aiLastTestMsg[v] = r?.ok
+      ? { ok: true, text: `✓ ${r.status || "Connected"} (${r.model || ""}${Number.isFinite(r.latencyMs) ? `, ${r.latencyMs} ms` : ""}): ${r.reply || "OK"}` }
+      : { ok: false, text: `✕ ${r?.status || "Ошибка"}: ${r?.error || "нет ответа"}` };
+    render(s, true);
+    return;
+  }
+  if (a === "aiRefreshProv") {
+    aiLastTestMsg[v] = { ok: true, text: "Загрузка списка моделей…" };
+    render(s, true);
+    const r = await cmd("aiRefreshModels", v);
+    if (r?.status && typeof r.status === "object") aiState = r.status;
+    else if (r?.coreStatus && typeof r.coreStatus === "object") aiState = r.coreStatus;
+    else await refreshAiStatus();
+    aiLastTestMsg[v] = r?.ok
+      ? { ok: true, text: `Найдено моделей: ${r.models?.length || 0}` }
+      : { ok: false, text: `✕ ${r?.status || "Ошибка"}: ${r?.error || "список моделей недоступен"}` };
+    render(s, true);
+    return;
+  }
+  if (a === "aiOpenAddModel") { if (typeof openAiModelModal === "function") openAiModelModal(); return; }
+  if (a === "aiDelModel") {
+    const sep = String(v || "").indexOf("::");
+    if (sep > 0) {
+      const res = await cmd("aiRemoveModel", { providerId: v.slice(0, sep), id: v.slice(sep + 2) });
+      if (res?.status) aiState = res.status;
+      render(s, true);
+    }
+    return;
+  }
+  if (a === "aiFbAdd") {
+    const pid = $("aiFbAddProv")?.value;
+    const mod = $("aiFbAddModel")?.value?.trim() || "";
+    if (!pid) return;
+    const next = [...(aiState.router?.fallbackChain || []), { providerId: pid, model: mod }];
+    const res = await cmd("aiUpdateSettings", { router: { fallbackChain: next } });
+    if (res?.status) aiState = res.status;
+    render(s, true);
+    return;
+  }
+  if (a === "aiFbUp" || a === "aiFbDown" || a === "aiFbDel") {
+    const idx = Number(v);
+    const next = [...(aiState.router?.fallbackChain || [])];
+    if (a === "aiFbDel") next.splice(idx, 1);
+    else if (a === "aiFbUp" && idx > 0) [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+    else if (a === "aiFbDown" && idx < next.length - 1) [next[idx], next[idx + 1]] = [next[idx + 1], next[idx]];
+    const res = await cmd("aiUpdateSettings", { router: { fallbackChain: next } });
+    if (res?.status) aiState = res.status;
+    render(s, true);
+    return;
+  }
+  if (a === "aiToggleLocalOnly") {
+    const res = await cmd("aiUpdateSettings", { localOnly: !!b.checked });
+    if (res?.status) aiState = res.status;
+    renderAiDrawer();
+    render(s, true);
+    return;
+  }
+  if (a === "aiToggleStreaming") {
+    const res = await cmd("aiUpdateSettings", { streaming: !!b.checked });
+    if (res?.status) aiState = res.status;
+    render(s, true);
+    return;
+  }
+  if (a === "aiToggleFbAuto") {
+    const res = await cmd("aiUpdateSettings", { router: { allowAutoFallback: !!b.checked } });
+    if (res?.status) aiState = res.status;
+    return;
+  }
+  if (a === "aiToggleFbConfirm") {
+    const res = await cmd("aiUpdateSettings", { router: { confirmCrossProviderFallback: !!b.checked } });
+    if (res?.status) aiState = res.status;
+    return;
+  }
+  if (a === "aiScanLocal") {
+    aiLocalScanning = true;
+    render(s, true);
+    aiLocalScanResults = await cmd("aiScanLocal");
+    aiLocalScanning = false;
+    render(s, true);
+    return;
+  }
+  if (a === "aiConnectLocal") {
+    const srv = (aiLocalScanResults || []).find((x) => x.id === v);
+    if (srv) {
+      const res = await cmd("aiSaveProvider", {
+        templateId: srv.id,
+        name: srv.name,
+        type: "local",
+        localKind: srv.localKind,
+        apiFormat: "openai",
+        authType: "none",
+        baseUrl: srv.baseUrl,
+        modelsEndpoint: srv.id === "ollama" ? srv.baseUrl.replace(/\/v1\/?$/i, "") + "/api/tags" : "/models",
+        defaultModel: typeof srv.models?.[0] === "string" ? srv.models[0] : (srv.models?.[0]?.id || srv.models?.[0]?.name || ""),
+      });
+      if (res?.status) aiState = res.status;
+      aiSettingsTab = "providers";
+      render(s, true);
+    } else if (typeof openAiProviderModal === "function") {
+      openAiProviderModal(null, v);
+    }
+    return;
+  }
+  if (a === "aiResetUsage") {
+    const res = await cmd("aiResetUsage");
+    if (res?.status) aiState = res.status;
+    render(s, true);
+    return;
+  }
   if (a === "aiStopRun") { await cmd("aiStop"); if (typeof refreshAiStatus === "function") { await refreshAiStatus(); renderAiDrawer(); } return; }
   if (a === "aiClearHist") { await cmd("aiClear"); if (typeof refreshAiStatus === "function") { await refreshAiStatus(); renderAiDrawer(); } if (s.panel === "ai") render(s, true); return; }
   if (a === "aiSaveKey") {
@@ -1989,7 +2132,32 @@ document.onkeydown = (e) => {
   }
   cmd("prefs", { keys: { ...p.keys, [id]: key } });
 };
-document.onchange = (e) => {
+document.onchange = async (e) => {
+  if (e.target.id === "aiModelFilterSelect") {
+    aiModelFilter = e.target.value;
+    render(s, true);
+    return;
+  }
+  if (e.target.dataset.aiRouter) {
+    const key = e.target.dataset.aiRouter;
+    const res = await cmd("aiUpdateSettings", { router: { [key]: e.target.value } });
+    if (res?.status) aiState = res.status;
+    renderAiDrawer();
+    if (key === "primaryProviderId" || key === "primaryModel") render(s, true);
+    return;
+  }
+  if (e.target.dataset.aiTaskProv || e.target.dataset.aiTaskModel) {
+    const taskId = e.target.dataset.aiTaskProv || e.target.dataset.aiTaskModel;
+    const nextRoutes = { ...(aiState.router?.taskRoutes || {}) };
+    const cur = { ...(nextRoutes[taskId] || {}) };
+    if (e.target.dataset.aiTaskProv) cur.providerId = e.target.value;
+    if (e.target.dataset.aiTaskModel) cur.model = e.target.value.trim();
+    if (!cur.providerId && !cur.model) delete nextRoutes[taskId];
+    else nextRoutes[taskId] = cur;
+    const res = await cmd("aiUpdateSettings", { router: { taskRoutes: nextRoutes } });
+    if (res?.status) aiState = res.status;
+    return;
+  }
   if (e.target.dataset.impCat) {
     importCats[e.target.dataset.impCat] = !!e.target.checked;
     return;
@@ -2022,6 +2190,7 @@ document.onchange = (e) => {
   else if (el.id === "spaces") cmd("space", +el.value);
 };
 document.onsubmit = (e) => {
+  if (e.target.id === "aiProvForm" || e.target.id === "aiModelForm") return;
   e.preventDefault();
   let i = e.target.querySelector("input");
   if (e.target.id === "aiForm") {
@@ -2081,6 +2250,14 @@ document.oninput = (e) => {
   if (e.target.id === "catalogQuery") {
     query = e.target.value;
     filterTiles();
+  }
+  if (e.target.id === "aiModelSearchInput") {
+    aiModelSearch = e.target.value;
+    const pos = e.target.selectionStart;
+    render(s, true);
+    const ni = $("aiModelSearchInput");
+    if (ni) { ni.focus(); try { ni.setSelectionRange(pos, pos); } catch {} }
+    return;
   }
   if (e.target.id === "dlSearchInput") {
     dlSearchQuery = e.target.value;
@@ -2210,6 +2387,9 @@ window.void.onUiAction?.((payload) => {
   if (!payload) return;
   if (payload.op === "editBm") openEditBookmarkModal(payload.value);
   if (payload.op === "extManage") { detail = payload.value || ""; render(s, true); }
+  if (payload.op === "aiSelection" && typeof sendAiPrompt === "function") {
+    sendAiPrompt(payload.prompt || "Объясни этот текст:", { task: payload.task || "selection", selectedText: payload.text || "" });
+  }
 });
 window.void.onPlaySound?.((kind) => {
   if (typeof playDownloadSound === "function") playDownloadSound(kind);
@@ -2218,6 +2398,9 @@ window.void.onAiLog?.((entry) => {
   if (typeof aiState !== "undefined" && entry) {
     aiState.actionLog = [...(aiState.actionLog || []), entry].slice(-40);
   }
+});
+window.void.onAiStream?.((payload) => {
+  if (typeof handleAiStreamChunk === "function") handleAiStreamChunk(payload);
 });
 window.void.onFocus(() => {
   $("address")?.focus();

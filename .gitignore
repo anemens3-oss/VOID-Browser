@@ -67,6 +67,8 @@ crx-extensions/
 VOID Profile/
 ai-secrets.bin
 ai-history.json
+ai-providers.json
+ai-usage.json
 backups/
 
 # Environment, secrets and local editor/system files

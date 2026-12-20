@@ -951,6 +951,12 @@ function navigate(t, url) {
       if (params.selectionText) {
         items.push({ label: "Копировать", icon: "copy", op: "copyText", val: params.selectionText, key: "Ctrl+C" });
         items.push({ label: "Искать выделенное", icon: "search", op: "searchText", val: params.selectionText });
+        if (data.prefs.aiEnabled !== false) {
+          items.push({ type: "separator" });
+          items.push({ label: "Объяснить через VOID AI", icon: "sparkles", op: "aiSelection", val: JSON.stringify({ task: "selection", prompt: "Объясни этот текст простыми словами:", text: String(params.selectionText).slice(0, 6000) }) });
+          items.push({ label: "Перевести через VOID AI", icon: "globe", op: "aiSelection", val: JSON.stringify({ task: "translate", prompt: "Переведи этот текст на русский язык (или на английский, если он уже на русском):", text: String(params.selectionText).slice(0, 6000) }) });
+          items.push({ label: "Улучшить через VOID AI", icon: "sparkles", op: "aiSelection", val: JSON.stringify({ task: "write", prompt: "Улучши стиль и ясность этого текста:", text: String(params.selectionText).slice(0, 6000) }) });
+        }
         items.push({ type: "separator" });
       }
       if (params.hasImageContents && safe(params.srcURL)) {
@@ -1658,19 +1664,41 @@ async function command(c, v) {
       if (v.keys) registerBossKey();
       break;
     case "aiStatus":
-      return ai ? ai.getStatus() : { enabled: false, providers: [], messages: [], actionLog: [] };
+      return ai ? ai.getStatus() : { enabled: false, providers: [], catalog: [], models: [], messages: [], actionLog: [] };
     case "aiSend":
-      return ai ? await ai.send(v) : { ok: false, error: "VOID AI не инициализирован" };
+      if (!ai) return { ok: false, error: "VOID AI не инициализирован" };
+      if (v && typeof v === "object") return await ai.send(v.prompt, { task: v.task, selectedText: v.selectedText });
+      return await ai.send(v);
     case "aiStop":
       return ai ? ai.stop() : { ok: false };
     case "aiTest":
-      return ai ? await ai.testConnection() : { ok: false, error: "VOID AI не инициализирован" };
+      if (!ai) return { ok: false, error: "VOID AI не инициализирован" };
+      if (v && typeof v === "object") return await ai.testConnection(v.providerId, v.model);
+      return await ai.testConnection(v);
     case "aiSetKey":
       return ai ? ai.setKey(v?.provider, v?.key) : { ok: false };
     case "aiSetYtKey":
       return ai ? ai.setYtKey(v?.key) : { ok: false };
     case "aiClear":
       return ai ? ai.clearHistory() : { ok: false };
+    case "aiSaveProvider":
+      return ai ? ai.saveProvider(v) : { ok: false };
+    case "aiRemoveProvider":
+      return ai ? ai.removeProvider(String(v || "")) : { ok: false };
+    case "aiToggleProvider":
+      return ai ? ai.toggleProvider(v?.id, v?.enabled) : { ok: false };
+    case "aiRefreshModels":
+      return ai ? await ai.refreshModels(String(v || "")) : { ok: false };
+    case "aiAddModel":
+      return ai ? ai.addManualModel(v) : { ok: false };
+    case "aiRemoveModel":
+      return ai ? ai.removeManualModel(v?.providerId, v?.id) : { ok: false };
+    case "aiUpdateSettings":
+      return ai ? ai.updateSettings(v) : { ok: false };
+    case "aiScanLocal":
+      return ai ? await ai.scanLocalServers() : [];
+    case "aiResetUsage":
+      return ai ? ai.resetUsage() : { ok: false };
     case "pickExe": {
       const picked = await dialog.showOpenDialog(win, {
         properties: ["openFile"],
@@ -2163,6 +2191,9 @@ else
       onLog: (entry) => {
         if (win && !win.isDestroyed()) win.webContents.send("ai-log", entry);
       },
+      onStream: (chunk) => {
+        if (win && !win.isDestroyed()) win.webContents.send("ai-stream", chunk);
+      },
     });
     // Warm up DNS/TLS connections for YouTube & Google media (deferred 250ms so first paint stays fast)
     setTimeout(() => {
@@ -2326,6 +2357,16 @@ else
         case "openLink": if (safe(value)) select(add(value, active.private)); break;
         case "copyText": if (value) clipboard.writeText(String(value)); break;
         case "searchText": if (value) { const u = address(String(value), data.prefs, active.private); if (u) select(add(u, active.private)); } break;
+        case "aiSelection":
+          if (value) {
+            try {
+              const payload = JSON.parse(String(value));
+              if (payload?.text && win && !win.isDestroyed()) {
+                win.webContents.send("ui-action", { op: "aiSelection", task: payload.task, prompt: payload.prompt, text: payload.text });
+              }
+            } catch {}
+          }
+          break;
         case "back": await command("back"); break;
         case "forward": await command("forward"); break;
         case "reload": await command("reload"); break;

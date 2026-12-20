@@ -39,4 +39,7 @@ contextBridge.exposeInMainWorld("void", {
   onAiLog: (fn) => {
     ipcRenderer.on("ai-log", (_, entry) => fn(entry));
   },
+  onAiStream: (fn) => {
+    ipcRenderer.on("ai-stream", (_, payload) => fn(payload));
+  },
 });
