@@ -41,12 +41,12 @@ function buildGradientCss(g) {
   if (!g || !Array.isArray(g.points) || g.points.length < 2) return null;
   const soft = Math.max(20, Math.min(95, Number(g.softness) || 58));
   const bright = Math.max(20, Math.min(160, Number(g.brightness) || 100));
-  const angle = Math.max(0, Math.min(360, Number(g.angle) || 135));
+  const angle = Math.max(0, Math.min(360, Number(g.angle ?? 135)));
   const base = g.base || "#091124";
   let image = "";
   if (g.type === "linear") {
-    const stops = g.points
-      .map((pt, i) => `${pt.color} ${Math.round((i / (g.points.length - 1)) * 100)}%`)
+    const stops = [...g.points].sort((a,b)=>a.x-b.x)
+      .map(pt => `${pt.color} ${pt.x}%`)
       .join(", ");
     image = `linear-gradient(${angle}deg, ${stops})`;
   } else if (g.type === "radial") {

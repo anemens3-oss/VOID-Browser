@@ -41,6 +41,7 @@
       "icon": "src/void.ico"
     },
     "nsis": {
+      "include": "tools/browser-registration.nsh",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "artifactName": "VOID-Browser-Setup.exe"
@@ -54,6 +55,7 @@
   "description": "Your web. Your space.",
   "dependencies": {
     "@ghostery/adblocker-electron": "^2.20.3",
+    "electron-chrome-extensions": "4.10.0",
     "qrcode": "^1.5.4"
   }
 }

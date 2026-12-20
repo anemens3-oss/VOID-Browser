@@ -25,6 +25,7 @@ const defaults = {
   radius: 5,
   density: 40,
   alpha: 58,
+  grain: 3,
   blur: 16,
   dim: 28,
   fit: "cover",
@@ -151,6 +152,7 @@ function clean(p = {}) {
     ["dim", 0, 95],
     ["blur", 0, 30],
     ["alpha", 0, 100],
+    ["grain", 0, 16],
     ["readWidth", 450, 1100],
     ["readSize", 14, 36],
     ["font", 12, 18],
@@ -220,7 +222,8 @@ const items = (a) =>
 function cleanGradient(g) {
   if (!g || typeof g !== "object") return null;
   const type = ["mesh", "linear", "radial"].includes(g.type) ? g.type : "mesh";
-  const angle = Math.max(0, Math.min(360, Math.round(Number(g.angle) || 135)));
+  const bounded = (value,max,fallback) => Number.isFinite(Number(value)) ? Math.max(0,Math.min(max,Math.round(Number(value)))) : fallback;
+  const angle = bounded(g.angle,360,135);
   const brightness = Math.max(20, Math.min(160, Math.round(Number(g.brightness) || 100)));
   const softness = Math.max(20, Math.min(95, Math.round(Number(g.softness) || 58)));
   const base = /^#[a-f\d]{6}$/i.test(g.base || "") ? g.base : "#091124";
@@ -228,8 +231,8 @@ function cleanGradient(g) {
   const points = rawPts
     .filter((pt) => pt && /^#[a-f\d]{6}$/i.test(pt.color || ""))
     .map((pt) => ({
-      x: Math.max(0, Math.min(100, Math.round(Number(pt.x) || 50))),
-      y: Math.max(0, Math.min(100, Math.round(Number(pt.y) || 50))),
+      x: bounded(pt.x,100,50),
+      y: bounded(pt.y,100,50),
       color: pt.color,
     }));
   if (points.length < 2) return null;

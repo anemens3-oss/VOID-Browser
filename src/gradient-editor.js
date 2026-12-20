@@ -155,6 +155,22 @@ function initGradientEditor() {
   const g = ensureGradDraft();
 
   let draggingIdx = -1;
+  canvas.addEventListener("keydown",event=>{
+    const dot=event.target.closest("[data-grad-dot]");
+    if (!dot || !["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(event.key)) return;
+    event.preventDefault();
+    gradSelected=Number(dot.dataset.gradDot);
+    const pt=g.points[gradSelected];
+    const axis=["ArrowLeft","ArrowRight"].includes(event.key) ? "x" : "y";
+    const step=(event.shiftKey ? 5 : 1)*(["ArrowLeft","ArrowUp"].includes(event.key)?-1:1);
+    pt[axis]=Math.min(100,Math.max(0,pt[axis]+step));
+    dot.style.left=pt.x+"%";
+    dot.style.top=pt.y+"%";
+    applyGradLive(g);
+  });
+  canvas.addEventListener("keyup",event=>{
+    if(event.key.startsWith("Arrow") && event.target.closest("[data-grad-dot]")) saveGradDraft();
+  });
   const movePoint = (clientX, clientY) => {
     if (draggingIdx < 0) return;
     const r = canvas.getBoundingClientRect();
@@ -184,13 +200,15 @@ function initGradientEditor() {
   canvas.addEventListener("pointermove", (e) => {
     if (draggingIdx >= 0) movePoint(e.clientX, e.clientY);
   });
-  canvas.addEventListener("pointerup", () => {
+  const endDrag = () => {
     if (draggingIdx >= 0) {
       draggingIdx = -1;
       saveGradDraft();
     }
-  });
+  };
+  for (const event of ["pointerup","pointercancel","lostpointercapture"]) canvas.addEventListener(event,endDrag);
   canvas.addEventListener("dblclick", (e) => {
+    if (e.target.closest("[data-grad-dot]")) return;
     if (g.points.length >= 6) return;
     const r = canvas.getBoundingClientRect();
     const x = Math.max(0, Math.min(100, Math.round(((e.clientX - r.left) / r.width) * 100)));

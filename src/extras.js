@@ -38,6 +38,8 @@ function extras(kind) {
       '<div class="extDetailHero">' + iconHtml + '<div><h2>' +
       esc(x.name) + '</h2><small>' + esc(x.cat) + ' · v' + esc(x.version) + (x.source === "cws" ? ' · Chrome Web Store' : x.custom ? ' · Локальное Chromium' : ' · Встроенное') + ' · MV' + (x.manifestVersion || 3) + '</small></div></div>' +
       '<p>' + esc(x.desc) + '</p>' +
+      (x.permissions?.some(p=>p.startsWith("declarativeNetRequest"))
+        ? '<p role="status">Расширению нужна фильтрация запросов Chrome. В этой версии VOID её работа не гарантирована. Проверьте защиту в разделе «Блокировка рекламы».</p>' : '') +
       (x.permissions?.length
         ? '<h3>Разрешения</h3><div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:12px">' +
           x.permissions.map((pm) => '<span class="ruleTag">' + esc(pm) + '</span>').join("") +

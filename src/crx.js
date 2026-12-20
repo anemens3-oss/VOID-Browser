@@ -196,7 +196,6 @@ async function downloadAndUnpackCrx(input, destRoot, fetchFn) {
     }
     if (fs.existsSync(dir)) fs.rmSync(dir, { recursive: true, force: true });
     fs.renameSync(tmpDir, dir);
-    patchServiceWorkerCompat(dir, manifest);
     const name = resolveLocalized(dir, manifest.name, manifest.default_locale) || extId;
     const desc = resolveLocalized(dir, manifest.description, manifest.default_locale) || "Установлено из Chrome Web Store";
     return {

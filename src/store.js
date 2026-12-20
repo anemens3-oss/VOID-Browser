@@ -54,12 +54,6 @@ function readManifestMeta(dir) {
 async function loadCustom(x) {
   const mfPath = path.join(x.dir, "manifest.json");
   if (!fs.existsSync(mfPath)) throw Error("Папка расширения больше недоступна");
-  if (x.source === "cws") {
-    try {
-      const mf = JSON.parse(fs.readFileSync(mfPath, "utf8"));
-      crx.patchServiceWorkerCompat(x.dir, mf);
-    } catch {}
-  }
   const ext = await session.extensions.loadExtension(x.dir, { allowFileAccess: false });
   loaded.set(x.id, ext);
   return ext;
@@ -243,9 +237,6 @@ exports.openExtensionWindow = async (win, id, kind = "popup", anchor) => {
     require("./extension-anchor")(win,w,id,anchor);
   }
   w.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  w.webContents.on("dom-ready", () => {
-    w.webContents.executeJavaScript(crx.VOID_SW_SHIM).catch(() => {});
-  });
   const extName = entry?.name || catalog.find((x) => x.id === id)?.name || id;
   try { await w.loadURL(url); } catch {
     if (!w.isDestroyed()) w.destroy();

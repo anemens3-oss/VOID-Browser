@@ -88,6 +88,10 @@ const prefs = {
   webSecurity: true,
 };
 const web = (t) => t?.view?.webContents;
+let extensionTabs;
+function incomingLink(argv) {
+  return argv.slice(1).map(safe).find(Boolean);
+}
 const local = () => tabs.filter((t) => t.space === data.space);
 const snapshotTab = ({
   view,
@@ -303,6 +307,7 @@ function select(t) {
     t.sleeping = false;
     navigate(t, t.url);
   }
+  if (!t.private && web(t)) extensionTabs?.selectTab(web(t));
   layout();
   emit(true);
 }
@@ -391,7 +396,7 @@ function show(name) {
   emit();
   if (name) win.webContents.focus();
 }
-const isGlassActive = () => Boolean(data?.prefs?.glass || data?.spaces?.[data.space]?.style === "Glass");
+const isGlassActive = () => Boolean(data?.prefs?.glass);
 function updateTitlebar() {
   const glassOn = isGlassActive();
   const light = data.prefs.theme === "light" ||
@@ -684,6 +689,10 @@ function navigate(t, url) {
       },
     });
     const wc = web(t);
+    if (!t.private && extensionTabs) {
+      extensionTabs.addTab(wc, win);
+      if (t === active) extensionTabs.selectTab(wc);
+    }
     wc.setWindowOpenHandler(({ url }) => {
       if (safe(url))
         setImmediate(() => {
@@ -970,7 +979,8 @@ function init() {
   let selected = local().find((t) => t.active) || local()[0] || add();
   for (let t of tabs) delete t.active;
   nativeTheme.themeSource = data.prefs.theme;
-  select(selected);
+  const incoming = incomingLink(process.argv);
+  select(incoming ? add(incoming, false) : selected);
 }
 const message = (msg) => dialog.showMessageBox(win, { message: msg });
 const confirm = async (msg) =>
@@ -1756,7 +1766,24 @@ else
       try { normal.preconnect({ url: host, numSockets: 4 }); } catch {}
     }
     loadFaviconCache();
-    await store.init(normal);
+    if (!privateProcess) {
+      const { ElectronChromeExtensions } = require("electron-chrome-extensions");
+      const findTab = wc => tabs.find(tab => !tab.private && web(tab) === wc);
+      extensionTabs = new ElectronChromeExtensions({
+        session: normal,
+        selectTab(wc) { const tab = findTab(wc); if (tab && tab !== active) select(tab); },
+        removeTab(wc) { const tab = findTab(wc); if (tab) close(tab); },
+        async createTab(details) {
+          const url = safe(details.url);
+          if (!url || !win || !active) throw Error("Only HTTP(S) tabs are supported");
+          const tab = add(url, false);
+          if (details.active === false) navigate(tab,url);
+          else select(tab);
+          return [web(tab),win];
+        },
+      });
+      await store.init(normal);
+    }
     ensureBookmarkFavicons();
     win = new BrowserWindow({
       width: 1260,
@@ -1953,8 +1980,10 @@ else
       persist();
       for (let t of tabs) dispose(t);
     });
-    app.on("second-instance", () => {
-      win.restore();
+    app.on("second-instance", (_,argv) => {
+      const incoming = incomingLink(argv);
+      if (incoming) select(add(incoming,false));
+      if (win.isMinimized()) win.restore();
       win.focus();
     });
     init();

@@ -222,6 +222,17 @@ function field(key, title, values) {
   );
 }
 const panel = (k, label, icon) => btn("panel", icon, label, label, k, "btn");
+function fitStrip() {
+  const strip = $("strip"), list = strip.querySelector(".tabs");
+  if (strip.hidden || !list) return;
+  const arrows = strip.querySelectorAll(".tabScrollBtn");
+  arrows.forEach(el => el.hidden = true);
+  const overflow = list.scrollWidth > list.clientWidth + 1;
+  arrows.forEach(el => el.hidden = !overflow);
+  if (overflow) list.querySelector(".active")?.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
+}
+new ResizeObserver(fitStrip).observe($("strip"));
+$("designProfileStyle").addEventListener("load",fitStrip);
 function tabList() {
   let a = s.tabs
     .filter((x) => x.space === s.space)
@@ -388,7 +399,7 @@ function render(next, force = false) {
     }
   }
   const isLightStyle = p.theme === "light" || (p.theme === "system" && !s.dark) || ["Light", "Paper"].includes(sp.style) || p.colorScheme === "paper-light";
-  const isGlass = Boolean(p.glass || sp.style === "Glass");
+  const isGlass = Boolean(p.glass);
   const topChromeMap = { chrome: 76, firefox: 76, edge: 76, safari: 76, opera: 76, "opera-gx": 76, brave: 76, vivaldi: 76, void: 76 };
   document.body.className = [
     isLightStyle ? "" : "dark",
@@ -416,6 +427,7 @@ function render(next, force = false) {
     "--r": p.radius + "px",
     "--accent": p.accent,
     "--alpha": p.alpha + "%",
+    "--grain": String(p.grain / 100),
     "--fs": p.font + "px",
     "--blur": p.blur + "px",
     "--opacity": (100 - p.dim) / 100,
@@ -540,6 +552,7 @@ function render(next, force = false) {
       bar.dataset.mark = rail;
       bar.dataset.media = "";
       bar.querySelector(".tabs").scrollTo(...scroll);
+      if (!side) requestAnimationFrame(fitStrip);
       if (previous !== t.id)
         bar
           .querySelector(".active")
@@ -627,7 +640,7 @@ function render(next, force = false) {
         icons.puzzle +
         '<span class="grow cut">Chrome Web Store · ID <code>' + esc(extId) + '</code> — официальная кнопка Chrome недоступна в Electron</span>' +
         (installed
-          ? '<span class="storeBarDone">✓ Установлено в VOID</span>'
+          ? '<span class="storeBarDone">' + (s.extensions.find(x=>x.id==="cws-"+extId)?.permissions?.some(pm=>pm.startsWith("declarativeNetRequest")) ? "Установлено · фильтрация не подтверждена" : "✓ Установлено в VOID") + '</span>'
           : '<button type="button" class="storeBarBtn" data-act="cwsInstall" data-val="' + esc(extId) + '">Установить в VOID</button>');
     } else {
       storeBar.innerHTML = "";
@@ -1096,6 +1109,7 @@ function panels() {
         ((s.spaces[s.space].style === "Custom" || p.colorScheme === "custom") ? '<h3>Своя палитра</h3>' + field("customBg", "Фон") + field("customBar", "Панели") + field("customCard", "Контролы") + field("customInk", "Текст") + field("customLine", "Границы") + field("customAccent", "Акцент") : "") +
         field("glass", "Эффект стекла (Glass / Acrylic)") +
         field("alpha", "Непрозрачность Glass, % (0 — прозрачно)", [0, 100]) +
+        field("grain", "Зернистость стекла, %", [0, 16]) +
         field("blur", "Размытие фона, px (0 — без блюра)", [0, 30]) +
         field("dim", "Затемнение обоев, %", [0, 95]) +
         field("tint", "Оттенок стекла") +
@@ -1753,6 +1767,7 @@ document.oninput = (e) => {
     r.style.setProperty("--fill", (100 * (r.value - r.min) / (r.max - r.min)) + "%");
     const output = r.nextElementSibling;
     if (output?.classList.contains("rangeValue")) output.value = r.value;
+    if (r.dataset.pref === "grain") document.body.style.setProperty("--grain",String(Number(r.value)/100));
     if (r.dataset.pref === "alpha") {
       document.body.style.setProperty("--alpha", r.value + "%");
       const blurNow = Number(document.querySelector('[data-pref="blur"]')?.value ?? p.blur);
