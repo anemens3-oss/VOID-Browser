@@ -5,7 +5,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Persistent browser data store with safe legacy v0.4.1 migration.
+ * Persistent browser data store (VOID Browser Core).
+ * All 11 mobile design profiles share this single store — switching profiles never loses data.
  */
 class VoidStore(context: Context) {
     private val prefs = context.getSharedPreferences("void", Context.MODE_PRIVATE)
@@ -15,7 +16,6 @@ class VoidStore(context: Context) {
     }
 
     private fun migrateLegacyIfNeeded() {
-        // Migrate legacy String-array bookmarks ("marks") -> structured BookmarkEntry list ("marks_v2")
         if (!prefs.contains("marks_v2") && prefs.contains("marks")) {
             val raw = runCatching { JSONArray(prefs.getString("marks", "[]")) }.getOrNull()
             if (raw != null && raw.length() > 0) {
@@ -29,7 +29,6 @@ class VoidStore(context: Context) {
                 prefs.edit().putString("marks_v2", out.toString()).apply()
             }
         }
-        // Migrate legacy String-array history -> structured HistoryEntry list ("history_v2")
         if (!prefs.contains("history_v2") && prefs.contains("history")) {
             val raw = runCatching { JSONArray(prefs.getString("history", "[]")) }.getOrNull()
             if (raw != null && raw.length() > 0) {
@@ -44,17 +43,87 @@ class VoidStore(context: Context) {
                 prefs.edit().putString("history_v2", out.toString()).apply()
             }
         }
-        // Seed default Quick Links once
         if (!prefs.contains("quick_links")) {
             saveQuickLinks(
                 listOf(
                     QuickLink("ql_yt", "YouTube", "https://www.youtube.com"),
                     QuickLink("ql_gh", "GitHub", "https://github.com"),
                     QuickLink("ql_wp", "Wikipedia", "https://www.wikipedia.org"),
-                    QuickLink("ql_tg", "Telegram", "https://web.telegram.org")
+                    QuickLink("ql_tg", "Telegram", "https://web.telegram.org"),
+                    QuickLink("ql_rd", "Reddit", "https://www.reddit.com"),
+                    QuickLink("ql_mdn", "MDN", "https://developer.mozilla.org")
                 )
             )
         }
+    }
+
+    // --- Active 11-Profile Selection ---
+    var mobileProfile: MobileProfileId
+        get() = MobileProfileId.fromId(prefs.getString("mobile_profile_id", MobileProfileId.VOID.id))
+        set(v) { prefs.edit().putString("mobile_profile_id", v.id).apply() }
+
+    // --- Profile-Specific UX Preferences (preserved across switches) ---
+    var safariTabBarBottom: Boolean
+        get() = prefs.getBoolean("safari_tab_bar_bottom", true)
+        set(v) { prefs.edit().putBoolean("safari_tab_bar_bottom", v).apply() }
+
+    var landscapeTabBar: Boolean
+        get() = prefs.getBoolean("landscape_tab_bar", true)
+        set(v) { prefs.edit().putBoolean("landscape_tab_bar", v).apply() }
+
+    var websiteTinting: Boolean
+        get() = prefs.getBoolean("website_tinting", true)
+        set(v) { prefs.edit().putBoolean("website_tinting", v).apply() }
+
+    var blockAllCookies: Boolean
+        get() = prefs.getBoolean("block_all_cookies", false)
+        set(v) { prefs.edit().putBoolean("block_all_cookies", v).apply() }
+
+    var fraudWarning: Boolean
+        get() = prefs.getBoolean("fraud_warning", true)
+        set(v) { prefs.edit().putBoolean("fraud_warning", v).apply() }
+
+    var darkWebPages: Boolean
+        get() = prefs.getBoolean("dark_web_pages", false)
+        set(v) { prefs.edit().putBoolean("dark_web_pages", v).apply() }
+
+    var desktopUserAgent: Boolean
+        get() = prefs.getBoolean("desktop_ua", false)
+        set(v) { prefs.edit().putBoolean("desktop_ua", v).apply() }
+
+    var favoritesExpanded: Boolean
+        get() = prefs.getBoolean("favorites_expanded", false)
+        set(v) { prefs.edit().putBoolean("favorites_expanded", v).apply() }
+
+    var gxReleaseFilter: String
+        get() = prefs.getString("gx_release_filter", "ALL") ?: "ALL"
+        set(v) { prefs.edit().putString("gx_release_filter", v).apply() }
+
+    var operaFeedCategory: String
+        get() = prefs.getString("opera_feed_cat", "For you") ?: "For you"
+        set(v) { prefs.edit().putString("opera_feed_cat", v).apply() }
+
+    var arcSpace: String
+        get() = prefs.getString("arc_space", "Personal") ?: "Personal"
+        set(v) { prefs.edit().putString("arc_space", v).apply() }
+
+    var vivaldiFolder: String
+        get() = prefs.getString("vivaldi_folder", "Speed Dial") ?: "Speed Dial"
+        set(v) { prefs.edit().putString("vivaldi_folder", v).apply() }
+
+    // --- Real Privacy & Content Blocking Counters ---
+    fun getPrivacyStats(): PrivacyStats = PrivacyStats(
+        trackersBlocked = prefs.getLong("stat_trackers_blocked", 0L),
+        adsBlocked = prefs.getLong("stat_ads_blocked", 0L)
+    )
+
+    fun recordTrackerBlocked(isAd: Boolean = false) {
+        val key = if (isAd) "stat_ads_blocked" else "stat_trackers_blocked"
+        prefs.edit().putLong(key, prefs.getLong(key, 0L) + 1L).apply()
+    }
+
+    fun resetPrivacyStats() {
+        prefs.edit().putLong("stat_trackers_blocked", 0L).putLong("stat_ads_blocked", 0L).apply()
     }
 
     // --- Core Settings ---
@@ -62,8 +131,8 @@ class VoidStore(context: Context) {
         get() = VoidMode.fromId(prefs.getString("void_mode", VoidMode.CLASSIC.id))
         set(v) { prefs.edit().putString("void_mode", v.id).apply() }
 
-    var themeMode: Int // 0 = System, 1 = Dark (default), 2 = Light
-        get() = prefs.getInt("themeMode", 1)
+    var themeMode: Int // 0 = Auto (profile native / system), 1 = Dark, 2 = Light
+        get() = prefs.getInt("themeMode", 0)
         set(v) { prefs.edit().putInt("themeMode", v.coerceIn(0, 2)).apply() }
 
     var searchEngine: String
@@ -284,7 +353,6 @@ class VoidStore(context: Context) {
         val existing = getBookmarks().toMutableList()
         val seen = existing.map { it.url }.toMutableSet()
         var added = 0
-        // Try JSON format first
         runCatching {
             val root = JSONObject(raw)
             val items = root.optJSONArray("items") ?: JSONArray()
@@ -297,7 +365,6 @@ class VoidStore(context: Context) {
                 }
             }
         }
-        // Fallback: Netscape HTML bookmarks export
         if (added == 0) {
             val rx = Regex("<A[^>]+HREF=[\"'](https?://[^\"']+)[\"'][^>]*>([^<]*)</A>", RegexOption.IGNORE_CASE)
             for (m in rx.findAll(raw)) {
@@ -311,6 +378,60 @@ class VoidStore(context: Context) {
         }
         if (added > 0) saveBookmarks(existing)
         return added
+    }
+
+    // --- Reading List ---
+    fun getReadingList(): List<ReadingListEntry> {
+        val arr = runCatching { JSONArray(prefs.getString("reading_list_v1", "[]")) }.getOrDefault(JSONArray())
+        return (0 until arr.length()).mapNotNull { i ->
+            val o = arr.optJSONObject(i) ?: return@mapNotNull null
+            val u = o.optString("url")
+            if (!VoidUrls.isSafeUrl(u)) null
+            else ReadingListEntry(u, o.optString("title", VoidUrls.hostOf(u)), o.optLong("ts"), o.optBoolean("read"))
+        }
+    }
+
+    fun saveReadingList(items: List<ReadingListEntry>) {
+        val arr = JSONArray()
+        items.take(500).forEach {
+            arr.put(JSONObject().put("url", it.url).put("title", it.title).put("ts", it.savedAt).put("read", it.read))
+        }
+        prefs.edit().putString("reading_list_v1", arr.toString()).apply()
+    }
+
+    fun addReadingList(url: String, title: String) {
+        if (!VoidUrls.isSafeUrl(url)) return
+        val next = listOf(ReadingListEntry(url, title.ifBlank { VoidUrls.hostOf(url) })) + getReadingList().filter { it.url != url }
+        saveReadingList(next)
+    }
+
+    // --- Per-Site Permissions ---
+    fun getSitePermissions(): List<SitePermissionEntry> {
+        val arr = runCatching { JSONArray(prefs.getString("site_perms_v1", "[]")) }.getOrDefault(JSONArray())
+        return (0 until arr.length()).mapNotNull { i ->
+            val o = arr.optJSONObject(i) ?: return@mapNotNull null
+            val h = o.optString("host")
+            if (h.isBlank()) null
+            else SitePermissionEntry(h, o.optBoolean("autoplay"), o.optBoolean("popups"), o.optBoolean("notif"))
+        }
+    }
+
+    fun saveSitePermission(entry: SitePermissionEntry) {
+        val next = listOf(entry) + getSitePermissions().filter { it.host != entry.host }
+        val arr = JSONArray()
+        next.take(200).forEach {
+            arr.put(JSONObject().put("host", it.host).put("autoplay", it.autoplayAllowed).put("popups", it.popupsAllowed).put("notif", it.notificationsAllowed))
+        }
+        prefs.edit().putString("site_perms_v1", arr.toString()).apply()
+    }
+
+    fun removeSitePermission(host: String) {
+        val next = getSitePermissions().filter { it.host != host }
+        val arr = JSONArray()
+        next.forEach {
+            arr.put(JSONObject().put("host", it.host).put("autoplay", it.autoplayAllowed).put("popups", it.popupsAllowed).put("notif", it.notificationsAllowed))
+        }
+        prefs.edit().putString("site_perms_v1", arr.toString()).apply()
     }
 
     // --- History ---
@@ -418,7 +539,7 @@ class VoidStore(context: Context) {
 
     // --- Hotkeys & Custom Actions ---
     fun getHotkeyOverrides(): Map<String, String> {
-        val obj = runCatching { JSONObject(prefs.getString("hotkeys_v2", "{}")) }.getOrDefault(JSONObject())
+        val obj = runCatching { JSONObject(prefs.getString("hotkeys_v2", "{}") ?: "{}") }.getOrDefault(JSONObject())
         val map = mutableMapOf<String, String>()
         obj.keys().forEach { k -> map[k] = obj.optString(k) }
         return map

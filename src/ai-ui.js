@@ -95,10 +95,17 @@ function aiStatusPill(status, latencyMs) {
 }
 
 function aiFmtText(raw) {
-  return esc(raw || "")
-    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-    .replace(/`([^`]+)`/g, "<code>$1</code>")
-    .replaceAll("\n", "<br>");
+  const parts = String(raw || "").split("```");
+  return parts.map((seg, i) => {
+    if (i % 2 === 1) {
+      const code = seg.includes("\n") ? seg.slice(seg.indexOf("\n") + 1) : seg;
+      return `<pre class="aiCodeBlock"><code>${esc(code.trimEnd())}</code></pre>`;
+    }
+    return esc(seg)
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replaceAll("\n", "<br>");
+  }).join("");
 }
 
 function aiPrimaryMeta() {

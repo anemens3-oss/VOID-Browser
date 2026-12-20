@@ -12,6 +12,29 @@ enum class VoidMode(val id: String, val label: String) {
     }
 }
 
+enum class MobileProfileId(val id: String, val displayName: String, val shortName: String) {
+    CHROME("chrome", "Google Chrome", "Chrome"),
+    FIREFOX("firefox", "Mozilla Firefox", "Firefox"),
+    EDGE("edge", "Microsoft Edge", "Edge"),
+    SAFARI("safari", "Apple Safari", "Safari"),
+    OPERA("opera", "Opera", "Opera"),
+    BRAVE("brave", "Brave", "Brave"),
+    VIVALDI("vivaldi", "Vivaldi", "Vivaldi"),
+    OPERA_GX("opera-gx", "Opera GX", "Opera GX"),
+    ARC("arc", "Arc", "Arc"),
+    ZEN("zen", "Zen Browser", "Zen"),
+    VOID("void", "VOID Original", "VOID");
+
+    companion object {
+        val ordered: List<MobileProfileId> = listOf(
+            CHROME, FIREFOX, EDGE, SAFARI, OPERA, BRAVE, VIVALDI, OPERA_GX, ARC, ZEN, VOID
+        )
+
+        fun fromId(raw: String?): MobileProfileId =
+            values().firstOrNull { it.id == raw } ?: VOID
+    }
+}
+
 enum class DownloadStatus {
     RUNNING, PAUSED, COMPLETED, CANCELLED, FAILED
 }
@@ -26,6 +49,13 @@ data class BookmarkEntry(
     val url: String,
     val title: String,
     val folder: String = ""
+)
+
+data class ReadingListEntry(
+    val url: String,
+    val title: String,
+    val savedAt: Long = System.currentTimeMillis(),
+    val read: Boolean = false
 )
 
 data class HistoryEntry(
@@ -64,6 +94,32 @@ data class OfflinePageEntry(
     val savedAt: Long
 )
 
+data class SitePermissionEntry(
+    val host: String,
+    val autoplayAllowed: Boolean = false,
+    val popupsAllowed: Boolean = false,
+    val notificationsAllowed: Boolean = false
+)
+
+data class PrivacyStats(
+    val trackersBlocked: Long = 0L,
+    val adsBlocked: Long = 0L
+) {
+    val totalBlocked: Long get() = trackersBlocked + adsBlocked
+    val estimatedDataKb: Long get() = totalBlocked * 42L
+    val estimatedTimeSec: Long get() = (totalBlocked * 50L) / 1000L
+}
+
+data class AddonCatalogItem(
+    val slug: String,
+    val name: String,
+    val developer: String,
+    val version: String,
+    val summary: String,
+    val xpiUrl: String = "",
+    val androidCompatible: Boolean = true
+)
+
 data class AiProviderPreset(
     val id: String,
     val name: String,
@@ -79,7 +135,8 @@ data class AiChatMessage(
     val role: String, // "user" | "assistant" | "action"
     val text: String,
     val meta: String = "",
-    val ytResults: List<YouTubeResult> = emptyList()
+    val ytResults: List<YouTubeResult> = emptyList(),
+    val isError: Boolean = false
 )
 
 data class YouTubeResult(
@@ -155,5 +212,12 @@ object VoidUrls {
         }
         val target = tpl.replace("%s", enc)
         return if (isSafeUrl(target)) target else null
+    }
+
+    fun formatBytesKb(kb: Long): String = when {
+        kb >= 1024 * 1024 -> String.format("%.1f GB", kb / (1024.0 * 1024.0))
+        kb >= 1024 -> String.format("%.1f MB", kb / 1024.0)
+        kb > 0 -> "$kb KB"
+        else -> "0"
     }
 }
