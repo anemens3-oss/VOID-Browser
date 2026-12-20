@@ -69,6 +69,7 @@ function buildMainMenu(d) {
         row("qr", "", "qr-code", "Поделиться QR-кодом", "", {disabled:!hasUrl}) +
         row("sub","tools","layers","Другие инструменты","",{chev:true}) +
         sep() + row("panel","keys","info","Справка","",{chev:true}) +
+        row("checkUpdates","","download","Проверить обновления") +
         row("panel","settings","settings","Настройки") +
         row("quit","","log-out","Выход")
       );

@@ -1,0 +1,20 @@
+name: Manifest test
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/release-test.mjs
+      - run: mkdir release-assets && node tools/release.mjs manifest && node tools/release.mjs publish
+        env:
+          TEST_RELEASE: 'true'
+          RELEASE_TAG: automation-test-${{ github.run_id }}
+          GITHUB_TOKEN: ${{ github.token }}

@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import {verifyEnvelope,compareVersions} from './release.mjs';
+const {privateKey,publicKey}=crypto.generateKeyPairSync('ed25519'),bytes=Buffer.from('test');
+const sig=crypto.sign(null,bytes,privateKey).toString('base64');
+assert(verifyEnvelope(bytes,sig,publicKey));
+assert(!verifyEnvelope(Buffer.from('tampered'),sig,publicKey));
+assert.equal(compareVersions('0.8.0','0.8.0-alpha.2'),1);
+assert.equal(compareVersions('0.8.0-alpha.2','0.8.0-alpha.1'),1);
+assert.equal(compareVersions('0.8.0','0.8.0'),0);
+console.log('Release signature, tampering and version tests passed');
