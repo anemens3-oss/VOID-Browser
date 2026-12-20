@@ -1,6 +1,9 @@
 name: Manifest test
 on:
   workflow_dispatch:
+  push:
+    branches: [codex/release-automation]
+    paths: [.github/workflows/update-manifest.yml, tools/release.mjs, tools/release-test.mjs]
 permissions:
   contents: write
 jobs:
