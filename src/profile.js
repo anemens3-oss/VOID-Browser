@@ -116,6 +116,7 @@ const defaults = {
   language: "ru",
   startupMode: "restore",
   verticalTabs: false,
+  braveToolbarHidden: false,
   tabPreview: true,
   bookmarksBar: false,
   adblockEnabled: true,

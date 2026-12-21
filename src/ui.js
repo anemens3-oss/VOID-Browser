@@ -684,10 +684,11 @@ function render(next, force = false) {
     !side && p.tabPosition === "bottom" && p.designProfile === "void" ? "tabPosBottom" : "",
     p.hideTabSearch ? "hideTabSearch" : "",
     p.hideTabSeparators ? "hideTabSeparators" : "",
+    p.designProfile === "brave" && p.braveToolbarHidden ? "braveToolbarHidden" : "",
   ].filter(Boolean).join(" ");
   let css = {
     "--tint": p.tint,
-    "--top-chrome": (side ? 0 : (topChromeMap[p.designProfile] || 76)) + "px",
+    "--top-chrome": (side ? 0 : (p.designProfile === "brave" && p.braveToolbarHidden ? 38 : (topChromeMap[p.designProfile] || 76))) + "px",
     "--side": (p.designProfile === "zen" ? (p.collapsed ? 0 : Math.min(p.width, 188)) : (mini ? 56 : p.width)) + "px",
     "--density": p.density + "px",
     "--r": p.radius + "px",
@@ -762,6 +763,7 @@ function render(next, force = false) {
     btn("home", "house", "Стартовая");
   const railKey = JSON.stringify([
     p.designProfile,
+    p.braveToolbarHidden,
     p.voidLogo || 1,
     side,
     [...collapsedGroups],
@@ -813,6 +815,9 @@ function render(next, force = false) {
         tabList() +
         btn("scrollTabs", "chevron-right", "Прокрутить вправо", "", "180", "tabScrollBtn") +
         btn("new", "plus", tr("newTab")) +
+        (p.designProfile === "brave"
+          ? btn("toggleBraveToolbar", p.braveToolbarHidden ? "chevron-down" : "arrow-up", p.braveToolbarHidden ? "Показать панель Brave" : "Скрыть панель Brave", "", "", "braveToolbarToggle")
+          : "") +
         btn(
           "panel",
           "folder",
@@ -1126,12 +1131,12 @@ async function loadBrowserImporter(box) {
     '</div>' +
     '</div>';
 }
-function rows(a, del = false) {
+function rows(a, del = false, searchable = false) {
   return (
     a
       .map(
         (x) =>
-          '<div class="row">' +
+          '<div class="row"' + (searchable ? ' data-history-row data-history-text="' + esc((x.title || "") + " " + (x.url || "")) + '"' : '') + '>' +
           '<button type="button" class="grow rowSiteBtn" data-act="go" data-val="' + esc(x.url) + '" title="' + esc(x.url) + '">' +
           (typeof renderSiteLogo === "function" ? renderSiteLogo(x, "rowSiteLogo") : icons.globe) +
           '<span class="cut">' + esc(x.title || x.url) + '</span></button>' +
@@ -1821,7 +1826,10 @@ function panels() {
       break;
     }
     case "history":
-      body = action("clearHistory", "Очистить") + rows(s.history);
+      body = '<label class="historySearchLabel" for="historyFilter">' + (p.language === "en" ? "Search history" : "Найти в истории") + '</label>' +
+        '<input id="historyFilter" type="search" placeholder="' + (p.language === "en" ? "Title or address" : "Название или адрес") + '" autocomplete="off">' +
+        action("clearHistory", p.language === "en" ? "Clear history" : "Очистить") + rows(s.history, false, true) +
+        '<p id="historyFilterEmpty" class="muted" hidden>' + (p.language === "en" ? "No matching pages" : "Совпадений нет") + '</p>';
       break;
     case "bookmarks": {
       const folders = [...new Set((s.bookmarks || []).map((b) => b.folder || "").filter(Boolean))].sort();
@@ -2343,6 +2351,7 @@ document.onclick = async (e) => {
   if (a === "adblockRemoveRule") { await cmd("adblockRemoveRule", v); render(await cmd("state"), true); return; }
   if (a === "adblockToggleSite") { await cmd("adblockToggleSite", v); render(await cmd("state"), true); return; }
   if (a === "toggleVertical") return cmd("prefs", { verticalTabs: !p.verticalTabs });
+  if (a === "toggleBraveToolbar" && p.designProfile === "brave") return cmd("prefs", { braveToolbarHidden: !p.braveToolbarHidden });
   if (a === "splitToggle") return cmd("split", s.tabs.find((x) => x.space === s.space && x.id !== t.id && x.url)?.id || 0);
   if (a === "panel" && v === "media") {
     const r = b.getBoundingClientRect();
@@ -2686,6 +2695,17 @@ document.onfocusin = (e) => {
   }
 };
 document.oninput = (e) => {
+  if (e.target.id === "historyFilter") {
+    const query = e.target.value.trim().toLocaleLowerCase(p.language === "en" ? "en" : "ru");
+    let visible = 0;
+    for (const row of document.querySelectorAll("[data-history-row]")) {
+      row.hidden = !row.dataset.historyText.toLocaleLowerCase(p.language === "en" ? "en" : "ru").includes(query);
+      if (!row.hidden) visible++;
+    }
+    const empty = document.querySelector("#historyFilterEmpty");
+    if (empty) empty.hidden = !!visible || !query;
+    return;
+  }
   if (e.target.classList.contains("miniSeek")) {
     const pct = e.target.max > 0 ? Math.round((e.target.value / e.target.max) * 100) : 0;
     e.target.style.setProperty("--pct", pct + "%");

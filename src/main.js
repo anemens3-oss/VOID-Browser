@@ -385,7 +385,7 @@ function layout() {
       : (dockDesignProfile(p) ? 44 : 0)) + (bmEdgeOpen && !side && !panel ? 252 : 0),
     topHeights = {
       chrome: 76, firefox: 82, edge: side ? 42 : 80, safari: 76,
-      opera: 80, "opera-gx": 80, brave: 82, vivaldi: 74,
+      opera: 80, "opera-gx": 80, brave: p.braveToolbarHidden ? 38 : 82, vivaldi: 74,
       arc: 44, zen: active?.url && !panel && !active.error ? 32 : 0,
       void: side ? 47 : 92,
     };

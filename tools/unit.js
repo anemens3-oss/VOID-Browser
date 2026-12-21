@@ -16,6 +16,8 @@ assert.equal(p.tabs[0].space, 0);
 assert.equal(address("file:///x", p.prefs, false), "");
 assert.equal(clean({ width: 900 }).width, 340);
 assert.equal(clean({ zen: false }).zen, false);
+assert.equal(clean({ braveToolbarHidden: true }).braveToolbarHidden, true);
+assert.equal(clean({ braveToolbarHidden: "true" }).braveToolbarHidden, false);
 assert.equal(
   address("!g hello", p.prefs, true),
   "https://www.google.com/search?q=hello",
