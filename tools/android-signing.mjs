@@ -85,13 +85,14 @@ function prepare() {
 function tool(name) {
   const home = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT;
   if (!home) throw new Error('ANDROID_HOME is required for APK verification');
-  const executable = join(home, 'build-tools', '36.0.0', `${name}${process.platform === 'win32' ? '.bat' : ''}`);
+  const suffix = process.platform === 'win32' ? (name === 'apksigner' ? '.bat' : '.exe') : '';
+  const executable = join(home, 'build-tools', '36.0.0', `${name}${suffix}`);
   if (!existsSync(executable)) throw new Error(`${name} not found in Android build-tools 36.0.0`);
   return executable;
 }
 
 function run(executable, args) {
-  const result = spawnSync(executable, args, { encoding: 'utf8', windowsHide: true, shell: process.platform === 'win32' });
+  const result = spawnSync(executable, args, { cwd: root, encoding: 'utf8', windowsHide: true, shell: process.platform === 'win32' });
   if (result.status !== 0) throw new Error(`APK verification tool failed: ${executable.split(/[\\/]/).at(-1)}`);
   return result.stdout;
 }
@@ -105,7 +106,7 @@ function verifyApks() {
     if (!existsSync(directory)) throw new Error(`Missing ${flavor} release APK directory`);
     const apks = readdirSync(directory).filter((file) => file.endsWith('.apk'));
     if (apks.length !== 1) throw new Error(`Expected exactly one ${flavor} release APK`);
-    const apk = join(directory, apks[0]);
+    const apk = join('android', 'app', 'build', 'outputs', 'apk', flavor, 'release', apks[0]);
     const output = run(signer, ['verify', '--print-certs', apk]);
     const digest = output.match(/Signer #1 certificate SHA-256 digest: ([0-9a-f]{64})/i)?.[1];
     const dn = output.match(/Signer #1 certificate DN: (.+)/)?.[1];
