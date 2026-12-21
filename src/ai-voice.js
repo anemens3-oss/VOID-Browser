@@ -8,6 +8,14 @@
   }
   let settings = read();
   const voices = () => window.speechSynthesis?.getVoices().filter(v => /^(ru|en)(-|$)/i.test(v.lang)) || [];
+  function preferredVoice() {
+    const russian = voices().filter(v => /^ru(-|$)/i.test(v.lang));
+    const score = v =>
+      (/neural|natural|online/i.test(v.name) ? 4 : 0) +
+      (/male|pavel|dmitry|dmitri|alexander|максим|павел|дмитрий|александр/i.test(v.name) ? 3 : 0) +
+      (v.localService ? 1 : 0);
+    return russian.sort((a, b) => score(b) - score(a))[0] || voices()[0];
+  }
   function save(next) {
     settings = {
       voiceURI: String(next.voiceURI || ''),
@@ -19,21 +27,31 @@
     localStorage.setItem(key, JSON.stringify(settings));
     return settings;
   }
-  function stop() { window.speechSynthesis?.cancel(); }
+  let generation = 0;
+  function stop() { generation++; window.speechSynthesis?.cancel(); }
   function speak(text) {
     if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return { ok: false, error: 'Озвучка недоступна в этой сборке.' };
-    const voice = voices().find(v => v.voiceURI === settings.voiceURI && v.lang === settings.lang);
+    const voice = voices().find(v => v.voiceURI === settings.voiceURI && v.lang === settings.lang) || (!settings.voiceURI ? preferredVoice() : null);
     if (!voice) return { ok: false, error: 'Выберите доступный голос в настройках озвучки.' };
-    const clean = String(text || '').replace(/```[\s\S]*?```/g, ' фрагмент кода ').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[*_`#]/g, '').trim().slice(0, 5000);
+    const clean = String(text || '').replace(/```[\s\S]*?```/g, ' фрагмент кода ').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[*_`#]/g, '').trim();
     if (!clean) return { ok: false, error: 'Нет текста для озвучки.' };
     stop();
-    const utterance = new SpeechSynthesisUtterance(clean);
-    utterance.voice = voice;
-    utterance.lang = voice.lang;
-    utterance.rate = settings.rate;
-    utterance.volume = settings.volume;
-    window.speechSynthesis.speak(utterance);
+    const current = generation;
+    const chunks = clean.match(/.{1,650}(?:[.!?;:]\s|$)|.{1,650}/gu) || [clean];
+    let index = 0;
+    const next = () => {
+      if (current !== generation || index >= chunks.length) return;
+      const utterance = new SpeechSynthesisUtterance(chunks[index++]);
+      utterance.voice = voice;
+      utterance.lang = voice.lang;
+      utterance.rate = settings.rate;
+      utterance.volume = settings.volume;
+      utterance.onend = next;
+      utterance.onerror = () => { if (current === generation) next(); };
+      window.speechSynthesis.speak(utterance);
+    };
+    next();
     return { ok: true };
   }
-  window.voidVoice = { get settings() { return { ...settings }; }, voices, save, stop, speak };
+  window.voidVoice = { get settings() { return { ...settings }; }, voices, preferredVoice, save, stop, speak };
 })();

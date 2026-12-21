@@ -8,6 +8,7 @@
 body:not(.dark) #aiDrawer {--paper:#fff;--copy:#151515;--rule:#ddd;--quiet:#535353;--raised:#f3f3f3}
 #aiDrawer .aiHead {border-color:var(--rule);padding:10px 14px}
 #aiDrawer .aiHead strong {font-size:15px;font-weight:600;flex:1}
+#aiDrawer .aiHeadModel {color:var(--quiet);font-size:11px;max-width:90px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #aiDrawer button {cursor:pointer;color:inherit;transition:background .12s}
 #aiDrawer button:hover {background:var(--rule)}
 #aiDrawer .aiHeadBtns button {width:32px;height:32px;display:grid;place-items:center}
@@ -42,6 +43,13 @@ body:not(.dark) #aiDrawer {--paper:#fff;--copy:#151515;--rule:#ddd;--quiet:#5353
 #aiInput {grid-row:1;grid-column:1/-1;width:100%;background:transparent;color:inherit;font:14px/1.5 "Segoe UI",sans-serif;resize:vertical;min-height:44px;max-height:22vh;padding:2px;border:none;outline:none}
 #aiDrawer .aiStopBtn {color:inherit;border:1px solid var(--rule);background:none}
 #aiDrawer .aiVoiceState {min-height:18px;padding:0 15px 7px;color:var(--quiet);font-size:11px}
+#aiDrawer .aiRecording {display:flex;align-items:center;gap:10px;padding:7px 15px 2px;color:var(--copy);font-size:12px}
+#aiDrawer .aiWave {height:16px;display:flex;align-items:center;gap:2px}
+#aiDrawer .aiWave i {display:block;width:2px;height:5px;border-radius:2px;background:currentColor;animation:voidVoiceWave 1s ease-in-out infinite alternate}
+#aiDrawer .aiWave i:nth-child(2),#aiDrawer .aiWave i:nth-child(4) {animation-delay:.2s}
+#aiDrawer .aiWave i:nth-child(3) {animation-delay:.4s}
+@keyframes voidVoiceWave {to {height:15px}}
+#aiDrawer [data-chat="voiceStop"] {background:var(--copy);color:var(--paper);font-weight:600}
 #aiVoiceDialog {width:min(420px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;padding:20px;background:#171717;color:#f6f6f6;border:1px solid #444;border-radius:12px;box-shadow:0 20px 60px #0008;font:13px/1.5 "Segoe UI",sans-serif}
 #aiVoiceDialog::backdrop {background:#0009}
 #aiVoiceDialog .aiVoiceHead {display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -50,6 +58,8 @@ body:not(.dark) #aiDrawer {--paper:#fff;--copy:#151515;--rule:#ddd;--quiet:#5353
 #aiVoiceDialog label {display:grid;gap:6px;margin:12px 0}
 #aiVoiceDialog select,#aiVoiceDialog button {background:#292929;color:#f6f6f6;border:1px solid #555;border-radius:7px;padding:8px}
 #aiVoiceDialog input[type=range] {width:100%;accent-color:#e6e6e6}
+#aiVoiceDialog input[type=range]::-webkit-slider-runnable-track {height:4px;background:#555;border-radius:4px}
+#aiVoiceDialog input[type=range]::-webkit-slider-thumb {width:14px;height:14px;margin-top:-5px;border:0;border-radius:50%;background:#f6f6f6}
 #aiVoiceDialog .aiVoiceCheck {display:flex;align-items:center}
 #aiVoiceDialog .aiVoiceActions {display:flex;gap:8px;margin-top:16px}
 #aiVoiceDialog button {cursor:pointer}
