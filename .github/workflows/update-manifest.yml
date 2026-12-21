@@ -16,8 +16,18 @@ jobs:
         with:
           node-version: 22
       - run: node tools/release-test.mjs
-      - run: mkdir release-assets && node tools/release.mjs manifest && node tools/release.mjs publish
+      - run: mkdir release-assets && printf 'VOID release automation checksum fixture\n' > release-assets/automation-fixture.txt
+      - name: Sign with permanent key and verify against pinned public key
+        run: node tools/release.mjs manifest
         env:
           TEST_RELEASE: 'true'
+          SIGNING_MODE: pinned
+          RELEASE_TAG: automation-test-${{ github.run_id }}
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+      - name: Upload draft and verify downloaded assets
+        run: node tools/release.mjs publish
+        env:
+          TEST_RELEASE: 'true'
+          SIGNING_MODE: pinned
           RELEASE_TAG: automation-test-${{ github.run_id }}
           GITHUB_TOKEN: ${{ github.token }}

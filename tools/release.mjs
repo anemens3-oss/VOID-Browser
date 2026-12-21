@@ -41,29 +41,42 @@ if(cmd==='manifest'){
  const dir=process.argv[3]||'release-assets';
  const test=process.env.TEST_RELEASE==='true';
  let privateKey=process.env.UPDATE_SIGNING_KEY;
- if(test)privateKey=crypto.generateKeyPairSync('ed25519').privateKey.export({type:'pkcs8',format:'pem'});
+ const pinned=process.env.SIGNING_MODE==='pinned';
+ if(test && !pinned)privateKey=crypto.generateKeyPairSync('ed25519').privateKey.export({type:'pkcs8',format:'pem'});
  if(!privateKey)throw Error('UPDATE_SIGNING_KEY is required');
  const tag=process.env.RELEASE_TAG||'v'+config.version;
- const assets=fs.readdirSync(dir).filter(n=>/\.(exe|apk|AppImage|deb|tar\.gz)$/.test(n)).map(name=>{
+ const assets=fs.readdirSync(dir).filter(n=>/\.(exe|apk|AppImage|deb|tar\.gz)$/.test(n)||(test && n==='automation-fixture.txt')).map(name=>{
   const data=fs.readFileSync(path.join(dir,name));
   return {name,size:data.length,sha256:crypto.createHash('sha256').update(data).digest('hex'),url:'https://github.com/anemens3-oss/VOID-Browser/releases/download/'+tag+'/'+encodeURIComponent(name)};
  });
  if(!test && !assets.length)throw Error('No verified build assets');
  const manifest=Buffer.from(JSON.stringify({schema:1,version:config.version,tag,test,commit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),createdAt:new Date().toISOString(),assets}));
+ let signature;
+ try {signature=crypto.sign(null,manifest,privateKey).toString('base64');}
+ catch {throw Error('UPDATE_SIGNING_KEY cannot sign Ed25519 data');}
+ if(pinned && !verifyEnvelope(manifest,signature,fs.readFileSync('src/update-public-key.pem')))
+   throw Error('Signing key does not match pinned public key');
  fs.writeFileSync(path.join(dir,'update-manifest.json'),manifest);
- fs.writeFileSync(path.join(dir,'update-manifest.sig'),crypto.sign(null,manifest,privateKey).toString('base64'));
+ fs.writeFileSync(path.join(dir,'update-manifest.sig'),signature);
  fs.writeFileSync(path.join(dir,'SHA256SUMS.txt'),assets.map(a=>a.sha256+'  '+a.name).join('\n')+'\n');
- if(test)fs.writeFileSync(path.join(dir,'test-public-key.pem'),crypto.createPublicKey(privateKey).export({format:'pem',type:'spki'}));
+ if(test && !pinned)fs.writeFileSync(path.join(dir,'test-public-key.pem'),crypto.createPublicKey(privateKey).export({format:'pem',type:'spki'}));
+ console.log(pinned?'Manifest signature verified with pinned public key':'Test manifest signed');
 }
 if(cmd==='publish'){
  const dir=process.argv[3]||'release-assets',test=process.env.TEST_RELEASE==='true',tag=process.env.RELEASE_TAG||'v'+config.version;
  if(!token)throw Error('GITHUB_TOKEN required');
  const existing=await request(api+'/releases?per_page=100');
  if(existing.some(r=>r.tag_name===tag))throw Error('Version already published');
- const key=test?fs.readFileSync(path.join(dir,'test-public-key.pem')):fs.readFileSync('src/update-public-key.pem');
+ const key=test && process.env.SIGNING_MODE!=='pinned'?fs.readFileSync(path.join(dir,'test-public-key.pem')):fs.readFileSync('src/update-public-key.pem');
  if(!verifyEnvelope(fs.readFileSync(path.join(dir,'update-manifest.json')),fs.readFileSync(path.join(dir,'update-manifest.sig'),'utf8'),key))throw Error('Invalid manifest signature');
  const manifest=read(path.join(dir,'update-manifest.json'));
- for(const asset of manifest.assets)if(crypto.createHash('sha256').update(fs.readFileSync(path.join(dir,asset.name))).digest('hex')!==asset.sha256)throw Error('Invalid hash');
+ if(manifest.test!==test || manifest.tag!==tag)throw Error('Manifest release identity mismatch');
+ if(test && !manifest.assets.length)throw Error('Test must include a checksum fixture');
+ for(const asset of manifest.assets){
+   const bytes=fs.readFileSync(path.join(dir,asset.name));
+   if(bytes.length!==asset.size || crypto.createHash('sha256').update(bytes).digest('hex')!==asset.sha256)throw Error('Invalid hash or size');
+ }
+ console.log('Manifest signature, asset sizes and SHA-256 verified');
  const sha=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
  const release=await request(api+'/releases','POST',{tag_name:tag,target_commitish:sha,name:test?'Automation test '+tag:'VOID Browser '+config.version,draft:true,prerelease:test||config.version.includes('-'),body:(test?'Automation test. Not an installable product release.\n\n':'')+fs.readFileSync('CHANGELOG.md','utf8')});
  for(const name of fs.readdirSync(dir)){
@@ -73,6 +86,7 @@ if(cmd==='publish'){
    const asset=await res.json();
    const downloaded=await fetch(asset.url,{headers:{Authorization:'Bearer '+token,Accept:'application/octet-stream'}});
    if(!downloaded.ok || !Buffer.from(await downloaded.arrayBuffer()).equals(data))throw Error('Download verification failed '+name);
+   console.log('Uploaded and downloaded identical asset: '+name);
  }
  if(!test)await request(api+'/releases/'+release.id,'PATCH',{draft:false});
  console.log(release.html_url);
