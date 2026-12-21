@@ -55,7 +55,6 @@ function buildMainMenu(d) {
         row("private", "", "glasses", "Окно инкогнито", "Ctrl+Shift+N") +
         sep() +
         '<div class="chromeAccount">' + row("panel","profile","user-round","Ваш профиль",d.isPrivate?"Инкогнито":"Локальный",{chev:true}) + '</div>' +
-        row("panel", "import", "download", "Импорт из браузера…") +
         row("panel", "history", "history", "История", "", {chev:true}) +
         row("panel", "downloads", "download", "Загрузки", "Ctrl+J") +
         row("panel", "bookmarks", "star", "Закладки и списки", "", {chev:true}) +
@@ -68,8 +67,7 @@ function buildMainMenu(d) {
         row("panel", "find", "search", "Найти на странице", "Ctrl+F", {disabled:!hasUrl}) +
         row("qr", "", "qr-code", "Поделиться QR-кодом", "", {disabled:!hasUrl}) +
         row("sub","tools","layers","Другие инструменты","",{chev:true}) +
-        sep() + row("panel","keys","info","Справка","",{chev:true}) +
-        row("checkUpdates","","download","Проверить обновления") +
+        sep() + row("sub","help","info","Справка","",{chev:true}) +
         row("panel","settings","settings","Настройки") +
         row("quit","","log-out","Выход")
       );
@@ -100,8 +98,8 @@ function buildMainMenu(d) {
 
     case "edge":
       return (
-        row("newWindow","","external-link","Новое окно","Ctrl+N") +
         row("new", "", "plus", "Новая вкладка", "Ctrl+T") +
+        row("newWindow","","external-link","Новое окно","Ctrl+N") +
         row("private", "", "glasses", "Новое окно InPrivate", "Ctrl+Shift+N") +
         sep() +
         zoomRow(z, true) +
@@ -118,8 +116,11 @@ function buildMainMenu(d) {
         row("splitToggle", "", "columns-2", "Разделить экран", "") +
         row("snapshot", "", "camera", "Снимок экрана", "") +
         row("panel", "find", "search", "Найти на странице", "Ctrl+F", { disabled: !hasUrl }) +
-        row("panel", "studio", "palette", "Персонализация") +
-        commonTail +
+        row("sub", "tools", "layers", "Дополнительные инструменты", "", { chev: true }) +
+        sep() +
+        row("panel", "settings", "settings", "Настройки") +
+        row("sub", "help", "info", "Справка и отзывы", "", { chev: true }) +
+        sep() +
         row("quit", "", "log-out", "Закрыть Edge")
       );
 
@@ -548,9 +549,9 @@ root.addEventListener("click", async (e) => {
       edit:[["edit","undo","Отменить"],["edit","copy","Копировать"],["edit","paste","Вставить"],["panel","find","Найти на странице"]],
       view:[["fullscreen","","Полный экран"],["panel","studio","Внешний вид"],["panel","history","История"]],
       favorites:[["panel","bookmarks","Все закладки"],["panel","import","Импорт…"]],
-      tools:[["panel","commands","Быстрые команды"],["panel","store","Расширения"],["panel","downloads","Загрузки"],["panel","studio","Темы оформления"],["panel","adblock","Блокировка рекламы"],["snapshot","","Захват страницы"],["devtools","","Для разработчиков"]],
+      tools:[["panel","commands","Быстрые команды"],["panel","store","Расширения"],["panel","downloads","Загрузки"],["panel","import","Импорт из браузера…"],["panel","studio","Темы оформления"],["panel","adblock","Блокировка рекламы"],["snapshot","","Захват страницы"],["devtools","","Для разработчиков"]],
       window:[["panel","spaces","Рабочие пространства"],["panel","tabs","Группы вкладок"],["splitToggle","","Разделить вкладки"]],
-      help:[["panel","keys","Клавиши и справка"]]
+      help:[["panel","keys","Клавиши и справка"],["checkUpdates","","Проверить обновления"]]
     };
     if(!groups[val]) return;
     root.dataset.kind="submenu";

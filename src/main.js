@@ -662,7 +662,7 @@ function openPopup(kind, pos = {}, extra = {}) {
   }
   lastPopupKind = kind;
   const bounds = win.getContentBounds();
-  const menuWidth = {chrome:300,vivaldi:206}[data.prefs.designProfile] || 310;
+  const menuWidth = {chrome:300,edge:420,vivaldi:206}[data.prefs.designProfile] || 310;
   const estW = kind === "context" ? 255 : kind === "menu" ? menuWidth : 330;
   const estH = kind === "menu" ? 620 : 420;
   const hasPos = Number.isFinite(pos.x) && Number.isFinite(pos.y);
