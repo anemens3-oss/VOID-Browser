@@ -19,11 +19,19 @@ body.profile-firefox #surface .ffTopRow {justify-content:flex-start;margin-botto
 body.profile-firefox .ffBrand {gap:10px;font:600 24px "Segoe UI";color:white}
 body.profile-firefox .ffBrand img{width:38px;height:38px}
 body.profile-firefox #surface .ffSearch {max-width:680px;border-radius:22px!important}
-body.profile-firefox #strip .tabs .tab.active {outline:1px solid var(--border);outline-offset:-1px}
+/* Firefox: distinct floating active tab and restrained inactive tabs. */
+body.profile-firefox #strip .tabs .tab{height:32px;min-width:132px;max-width:225px;flex:0 1 225px;border:1px solid transparent!important;border-radius:16px!important;margin:0 3px 0 0;background:transparent;box-shadow:none}
+body.profile-firefox #strip .tabs .tab:hover:not(.active){background:transparent;color:#fbfbfe;border-color:#716783!important}
+body.profile-firefox #strip .tabs .tab.active{background:#302c3c;border-color:#ae83e9!important;outline:0;box-shadow:inset 0 0 0 1px #5e477c}
+body.profile-firefox #strip .tabs .tab [data-act=close],body.profile-firefox #strip .tabs .tab [data-act=close]:hover{background:transparent!important;box-shadow:none!important;border:0!important}
 body.profile-edge #strip .tabs .tab {height:34px;border-radius:6px 6px 0 0!important}
 body.profile-edge #surface .edgeTiles button {background:transparent;gap:8px;box-shadow:none;border:0}
 body.profile-edge #surface .edgeSearch {border-radius:24px!important;max-width:740px}
 body.profile-safari #strip .tabs .tab.active {background:color-mix(in srgb,var(--ink) 15%,transparent);box-shadow:0 1px 3px #0002}
+/* Center the Safari address field against the full toolbar, not the space left by buttons. */
+body.profile-safari #nav{position:relative}
+body.profile-safari #nav form{position:absolute;left:50%;transform:translateX(-50%);width:min(38vw,560px);margin:0}
+@media(max-width:850px){body.profile-safari #nav form{position:static;transform:none;width:auto;min-width:120px;flex:1}}
 body.profile-safari #surface .safariStartWrap {width:min(88%,860px);margin-inline:auto}
 body.profile-safari #surface .safariGrid{gap:16px;grid-template-columns:repeat(auto-fit,minmax(80px,1fr))}
 body.profile-opera #strip .tabs .tab.active {border:0;box-shadow:0 1px 4px #0002;border-radius:9px!important}

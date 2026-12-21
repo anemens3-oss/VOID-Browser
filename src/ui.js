@@ -841,7 +841,7 @@ function render(next, force = false) {
   const langKey = p.language || "ru";
   if (n.dataset.mode !== mode + ":" + p.designProfile + ":" + langKey) {
     n.dataset.mode = mode + ":" + p.designProfile + ":" + langKey;
-    const formHtml = '<form><span id="security" class="flex"></span><input id="address" placeholder="' + (p.designProfile === "zen" ? "Search..." : tr("searchPlaceholder")) + '" spellcheck="false" autocomplete="off" aria-controls="suggest"><div id="suggest" class="suggestBox" role="listbox" hidden></div></form>';
+    const formHtml = '<form><span id="security" class="flex"></span><input id="address" placeholder="' + tr("searchPlaceholder") + '" spellcheck="false" autocomplete="off" aria-controls="suggest"><div id="suggest" class="suggestBox" role="listbox" hidden></div></form>';
     const tbHtml = (profileToolbar[p.designProfile] || profileToolbar.void).map((k) => toolbarButton(k, design)).join("");
     if (mode === "side") {
       n.innerHTML =

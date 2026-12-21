@@ -477,7 +477,7 @@ function renderAiSecurityTab() {
   const u = aiState.usage || { totalRequests: 0, totalErrors: 0, byProvider: {} };
   const encNote = aiState.encrypted
     ? "Шифрование активно: Windows DPAPI / Electron safeStorage (ai-secrets.bin вне state.json и Git)."
-    : "safeStorage недоступен в текущей ОС: ключи хранятся локально в userData/ai-secrets.bin вне state.json и Git.";
+    : "Защищённое хранилище недоступно: новые API-ключи не будут сохранены. Уже сохранённые ключи останутся без изменений.";
   const uRows = Object.entries(u.byProvider || {}).map(([pid, row]) => {
     const pr = (aiState.providers || []).find((x) => x.id === pid);
     const tok = row.hasTokenCounts ? `${row.inputTokens || 0} / ${row.outputTokens || 0}` : "—";
