@@ -1,5 +1,13 @@
 const $ = (id) => document.getElementById(id),
   cmd = window.void.command;
+let cachedWallName = "", cachedWallRequest;
+function wallpaperData(name) {
+  if (name !== cachedWallName) {
+    cachedWallName = name;
+    cachedWallRequest = cmd("wallData").catch(() => "");
+  }
+  return cachedWallRequest;
+}
 // Skip splash video by default for instant startup; play only when user opts in (prefs.launchSplash)
 const launch = $("launch"), launchVideo = $("launchVideo");
 const finishLaunch = () => { launch?.remove(); };
@@ -632,6 +640,8 @@ function render(next, force = false) {
   const wallBg = sp.wall || "";
   const appBg = $("appBg");
   if (appBg) {
+    const wallChanged = appBg.dataset.wallName !== wallBg;
+    appBg.dataset.wallName = wallBg;
     appBg.style.filter = "";
     if (wallBg === "gradient" && sp.gradient && typeof buildGradientCss === "function") {
       const gCss = buildGradientCss(sp.gradient);
@@ -649,7 +659,9 @@ function render(next, force = false) {
       appBg.style.backgroundColor = wallBg;
     } else if (wallBg.startsWith("wall-")) {
       appBg.style.backgroundColor = "#0b1120";
-      cmd("wallData").then((u) => { if (u) appBg.style.backgroundImage = 'url("' + u + '")'; });
+      if (wallChanged) wallpaperData(wallBg).then((u) => {
+        if (u && s.spaces[s.space].wall === wallBg) appBg.style.backgroundImage = 'url("' + u + '")';
+      });
     } else {
       // Rich default aurora/twilight gradient for Start Page backdrop (desktop shows through Acrylic chrome when Glass is ON)
       appBg.style.backgroundImage =
@@ -1005,9 +1017,9 @@ function render(next, force = false) {
           : renderProfileStartPage(design, s, p, t, catalog) + (typeof tutorialUpdateNoticeHtml === "function" ? tutorialUpdateNoticeHtml(s) : "");
     filterTiles();
     if ($("wall") && wallBg.startsWith("wall-")) {
-      cmd("wallData").then((u) => {
+      wallpaperData(wallBg).then((u) => {
         const wEl = $("wall");
-        if (wEl && u) {
+        if (wEl && u && s.spaces[s.space].wall === wallBg) {
           wEl.style.backgroundSize = p.fit || "cover";
           wEl.style.backgroundPosition = p.position || "center";
           wEl.style.backgroundImage = 'url("' + u + '")';
@@ -1045,13 +1057,6 @@ function render(next, force = false) {
             "</p>" +
             action("clearSite", "Очистить данные сайта");
       });
-    }
-    if ($("wall")) {
-      let el = $("wall");
-      if (sp.wall?.startsWith("wall-"))
-        cmd("wallData").then(
-          (url) => (el.style.backgroundImage = 'url("' + url + '")'),
-        );
     }
     if ($("weather")) weatherNow();
     if ($("gradCanvas") && typeof initGradientEditor === "function") initGradientEditor();
