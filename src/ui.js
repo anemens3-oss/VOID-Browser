@@ -1914,6 +1914,8 @@ document.onclick = async (e) => {
   if (a === "metrics") return updateMetrics();
   if (a === "aiToggleDrawer") { if (typeof toggleAiDrawer === "function") toggleAiDrawer(); return; }
   if (a === "aiOpenSettings") { if (typeof toggleAiDrawer === "function") toggleAiDrawer(false); cmd("panel", "ai"); return; }
+  if (a === "aiVoiceSettings") { if (typeof showAiVoiceSettings === "function") showAiVoiceSettings(); return; }
+  if (a === "aiVoiceStop") { window.voidVoice?.stop(); return; }
   if (a === "aiCloseDrawer") { if (typeof toggleAiDrawer === "function") toggleAiDrawer(false); return; }
   if (a === "aiQuick") { if (typeof sendAiPrompt === "function") sendAiPrompt(v); return; }
   if (a === "aiTaskQuick") {

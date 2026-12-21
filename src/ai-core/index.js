@@ -32,6 +32,21 @@ const TOOL_SPECS = [
     parameters: { type: "object", properties: {} },
   },
   {
+    name: "new_tab",
+    description: "Create and select a blank browser tab.",
+    parameters: { type: "object", properties: {} },
+  },
+  {
+    name: "go_back",
+    description: "Navigate the active tab back one page.",
+    parameters: { type: "object", properties: {} },
+  },
+  {
+    name: "go_forward",
+    description: "Navigate the active tab forward one page.",
+    parameters: { type: "object", properties: {} },
+  },
+  {
     name: "open_tab",
     description: "Open a new browser tab with an http/https URL.",
     parameters: {
@@ -741,6 +756,20 @@ class VoidAICore {
           this._logAction(name, args, `${list.length} tabs`);
           return { ok: true, tabs: list };
         }
+        case "new_tab": {
+          if (p.aiAllowNav === false) return { ok: false, error: "Управление вкладками отключено" };
+          const tab = this.handlers.newTab?.();
+          this._logAction(name, {}, tab ? `Создана вкладка #${tab.id}` : "Не удалось создать вкладку", !!tab);
+          return tab ? { ok: true, ...tab } : { ok: false, error: "Не удалось создать вкладку" };
+        }
+        case "go_back":
+        case "go_forward": {
+          if (p.aiAllowNav === false) return { ok: false, error: "Навигация ИИ отключена" };
+          const direction = name === "go_back" ? "Назад" : "Вперёд";
+          const ok = name === "go_back" ? this.handlers.goBack?.() : this.handlers.goForward?.();
+          this._logAction(name, {}, ok ? direction : "Нет страницы для перехода", !!ok);
+          return ok ? { ok: true } : { ok: false, error: "Нет страницы для перехода" };
+        }
         case "open_tab": {
           if (p.aiAllowNav === false) return { ok: false, error: "Навигация ИИ отключена в настройках" };
           const url = validateProviderUrl(args.url, false);
@@ -851,6 +880,28 @@ class VoidAICore {
     return { handled: false };
   }
 
+  async _tryBrowserCommand(prompt, signal) {
+    const text = prompt.trim().replace(/^(?:void|воид|войда?),?\s*/i, "").replace(/[.!?]+$/, "").trim();
+    let tool;
+    let args = {};
+    if (/^(?:открой|создай)\s+новую?\s+вкладку$|^(?:open|create)\s+(?:a\s+)?new\s+tab$/i.test(text)) tool = "new_tab";
+    else if (/^(?:закрой|удали)\s+(?:текущую\s+)?вкладку$|^close\s+(?:the\s+)?(?:current\s+)?tab$/i.test(text)) {
+      const current = (this.handlers.listTabs?.() || []).find(tab => tab.active);
+      if (!current) return { handled: true, reply: "Активная вкладка не найдена." };
+      tool = "close_tab";
+      args = { id: current.id };
+    } else if (/^(?:назад|вернись назад|верни предыдущую страницу|go back|back)$/i.test(text)) tool = "go_back";
+    else if (/^(?:вперёд|перейди вперёд|go forward|forward)$/i.test(text)) tool = "go_forward";
+    else {
+      const site = text.match(/^(?:открой|перейди на|open)\s+(youtube|ютуб|google|гугл|github|гитхаб|wikipedia|википедия)$/i)?.[1]?.toLowerCase();
+      const known = { youtube: "https://www.youtube.com/", "ютуб": "https://www.youtube.com/", google: "https://www.google.com/", "гугл": "https://www.google.com/", github: "https://github.com/", "гитхаб": "https://github.com/", wikipedia: "https://www.wikipedia.org/", "википедия": "https://www.wikipedia.org/" };
+      if (site) { tool = "open_tab"; args = { url: known[site] }; }
+    }
+    if (!tool) return { handled: false };
+    const result = await this.executeTool(tool, args, signal);
+    return { handled: true, reply: result.ok ? ({ new_tab: "Открыл новую вкладку.", close_tab: "Закрыл вкладку.", go_back: "Вернулся на предыдущую страницу.", go_forward: "Перешёл на следующую страницу.", open_tab: `Открыл ${args.url}` })[tool] : result.error };
+  }
+
   async _callRouted({ task, messages, tools, signal, onDelta, hasSideEffects = false }) {
     const allModels = this.models.listAll(this.config.providers, this.config.manualModels);
     const candidates = this.router.resolve({
@@ -947,6 +998,17 @@ class VoidAICore {
         }
       }
 
+      // Explicit browser commands remain available without a model or network request.
+      if (task === "assistant") {
+        const command = await this._tryBrowserCommand(cleanPrompt, signal);
+        if (command.handled) {
+          const replyMsg = { role: "assistant", content: command.reply, actions, usedProviderName: "VOID Local Command", usedModel: "built-in", ts: Date.now() };
+          this.messages.push(replyMsg);
+          this._saveHistory();
+          return { ok: true, message: replyMsg, status: this.getStatus() };
+        }
+      }
+
       // Check if any usable provider exists; if not, fall back to deterministic local intents
       const usable = this.router.resolve({
         task,
@@ -1015,7 +1077,7 @@ class VoidAICore {
         }
         conv.push(res.rawToolCalls ? { role: "assistant", content: res.text || "", rawToolCalls: res.rawToolCalls } : { role: "assistant", content: res.text || "[tool]" });
         for (const call of res.calls) {
-          if (["open_tab", "navigate", "close_tab", "open_youtube_video", "search_web"].includes(call.name)) sideEffectsRan = true;
+          if (["new_tab", "open_tab", "navigate", "go_back", "go_forward", "close_tab", "open_youtube_video", "search_web"].includes(call.name)) sideEffectsRan = true;
           const toolRes = await this.executeTool(call.name, call.args, signal);
           if (call.name === "search_youtube" && Array.isArray(toolRes.videos)) videos = toolRes.videos;
           conv.push({

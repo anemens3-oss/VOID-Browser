@@ -2384,6 +2384,23 @@ else
     ai = new VoidAI(app.getPath("userData"), {
       getPrefs: () => data.prefs,
       listTabs: () => tabs.map((x) => ({ id: x.id, title: x.title || x.url || "Новая вкладка", url: x.url, active: x === active })),
+      newTab: () => {
+        const nt = add("", active?.private || false, { space: data.space });
+        select(nt);
+        return { id: nt.id };
+      },
+      goBack: () => {
+        const history = web(active)?.navigationHistory;
+        if (!history?.canGoBack()) return false;
+        history.goBack();
+        return true;
+      },
+      goForward: () => {
+        const history = web(active)?.navigationHistory;
+        if (!history?.canGoForward()) return false;
+        history.goForward();
+        return true;
+      },
       openTab: (url, makeActive = true) => {
         const nt = add(url, active?.private || false, { space: data.space });
         if (makeActive) select(nt);

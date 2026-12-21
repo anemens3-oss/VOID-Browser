@@ -30,6 +30,8 @@ let aiModelFilter = "all";
 let aiLocalScanResults = null;
 let aiLocalScanning = false;
 let aiStreamText = "";
+let aiRecognition = null;
+let aiVoiceState = '';
 let aiLastTestMsg = {}; // providerId -> { ok, text }
 let dlSearchQuery = "";
 
@@ -156,6 +158,7 @@ function renderAiMessagesHtml() {
         acts +
         '<div class="aiMsgBody">' + aiFmtText(m.content) + "</div>" +
         vids + meta + '<div class="msgTools"><button data-chat="copy" data-index="'+index+'">Копировать</button>'+
+        (!isUser && !m.error ? '<button data-chat="speak" data-index="'+index+'">Озвучить</button>' : '') +
         (!isUser && !aiState.running && msgs[index-1]?.role==="user" && !m.actions?.length?
           '<button data-chat="retry" data-index="'+(index-1)+'">Повторить</button>':"")+"</div>"+
         "</div>";
@@ -185,6 +188,8 @@ function renderAiDrawer() {
   el.innerHTML =
     '<div class="aiHead"><strong>VOID AI</strong>'+(aiState.localOnly?'<small>На устройстве</small>':'')+
     '<div class="aiHeadBtns">' +
+    btn("aiVoiceSettings", "audio-lines", "Настройки озвучки") +
+    '<button type="button" data-act="aiVoiceStop" title="Остановить озвучку" aria-label="Остановить озвучку">■</button>' +
     btn("aiOpenSettings", "settings", "AI HUB") +
     btn("aiClearHist", "trash-2", "Очистить историю") +
     btn("aiCloseDrawer", "x", "Закрыть") +
@@ -198,10 +203,11 @@ function renderAiDrawer() {
     '<form class="aiComposer" id="aiForm">' +
     '<input type="file" id="chatFile" accept=".txt,.md,.csv,.json" hidden><button type="button" data-chat="file" title="Вставить текст файла" aria-label="Вставить текст файла">'+icons.plus+'</button>'+
     '<textarea id="aiInput" rows="2" maxlength="8000" aria-label="Сообщение" placeholder="Напиши сообщение…" '+(aiState.running?"disabled":"")+'>'+esc(previous)+'</textarea>'+
+    '<button type="button" data-chat="'+(aiRecognition?'voiceStop':'voiceInput')+'" aria-label="'+(aiRecognition?'Остановить запись':'Голосовой ввод')+'">'+(aiRecognition?'Стоп записи':'Говорить')+'</button>'+
     (aiState.running
       ? '<button type="button" class="btn aiStopBtn" data-act="aiStopRun">Стоп</button>'
       : '<button type="submit" class="primary">Отправить</button>') +
-    "</form>";
+    "</form>" + '<div class="aiVoiceState" role="status">'+esc(aiVoiceState)+'</div>';
   const body = $("aiMessages");
   if (body) body.scrollTop = body.scrollHeight;
   if (!aiState.running) $("aiInput")?.focus();
@@ -223,6 +229,7 @@ function handleAiStreamChunk(payload) {
 
 async function toggleAiDrawer(force) {
   aiDrawerOpen = typeof force === "boolean" ? force : !aiDrawerOpen;
+  if (!aiDrawerOpen) stopAiVoiceInput();
   cmd("aiDrawerOpen", aiDrawerOpen);
   if (aiDrawerOpen) await refreshAiStatus();
   renderAiDrawer();
@@ -232,26 +239,50 @@ async function startAiVoiceInput() {
   await toggleAiDrawer(true);
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) {
-    aiState.messages = [...(aiState.messages || []), { role: "assistant", error: true, content: "Голосовой ввод недоступен в текущей сборке Electron (Web Speech API не активен). Используйте текстовое поле или настройте провайдера." }];
+    aiVoiceState = 'Голосовой ввод недоступен в этой сборке.';
     renderAiDrawer();
     return;
   }
+  if (localStorage.getItem('void-ai-stt-consent') !== 'yes') {
+    const agreed = confirm('Включить голосовой ввод? Распознавание Chromium может использовать сетевой сервис. Запись начнётся только после нажатия кнопки и остановится по завершении фразы.');
+    if (!agreed) return;
+    localStorage.setItem('void-ai-stt-consent', 'yes');
+  }
   try {
     const rec = new SR();
+    aiRecognition = rec;
     rec.lang = (p?.language === "en") ? "en-US" : "ru-RU";
-    rec.interimResults = false;
+    rec.interimResults = true;
+    rec.continuous = false;
     rec.maxAlternatives = 1;
-    const inp = $("aiInput");
-    if (inp) inp.placeholder = "Слушаю… говорите";
+    const before = $("aiInput")?.value || '';
+    aiVoiceState = 'Слушаю…';
+    renderAiDrawer();
     rec.onresult = (ev) => {
-      const txt = ev.results?.[0]?.[0]?.transcript || "";
-      if (txt) sendAiPrompt(txt);
+      const txt = Array.from(ev.results || []).map(result => result[0]?.transcript || '').join(' ').trim();
+      const inp = $("aiInput");
+      if (inp) inp.value = (before ? before + ' ' : '') + txt;
+      aiVoiceState = ev.results?.[ev.results.length-1]?.isFinal ? 'Текст готов к проверке и отправке.' : 'Распознаю…';
+      const status = document.querySelector('#aiDrawer .aiVoiceState');
+      if (status) status.textContent = aiVoiceState;
     };
-    rec.onerror = () => {
-      if (inp) inp.placeholder = "Не удалось распознать речь";
+    rec.onerror = (ev) => {
+      aiVoiceState = ev.error === 'not-allowed' ? 'Нет доступа к микрофону.' : 'Не удалось распознать речь. Попробуйте ещё раз.';
+      const status = document.querySelector('#aiDrawer .aiVoiceState');
+      if (status) status.textContent = aiVoiceState;
     };
+    rec.onend = () => { aiRecognition = null; renderAiDrawer(); };
     rec.start();
-  } catch {}
+  } catch { aiRecognition = null; aiVoiceState = 'Не удалось запустить микрофон.'; renderAiDrawer(); }
+}
+
+function stopAiVoiceInput() {
+  if (!aiRecognition) return;
+  const rec = aiRecognition;
+  aiRecognition = null;
+  rec.stop();
+  aiVoiceState = 'Запись остановлена. Проверьте текст перед отправкой.';
+  renderAiDrawer();
 }
 
 async function sendAiPrompt(text, opts = {}) {
@@ -271,8 +302,44 @@ async function sendAiPrompt(text, opts = {}) {
   else if (res?.coreStatus && typeof res.coreStatus === "object") aiState = res.coreStatus;
   aiState.running = false;
   renderAiDrawer();
+  if (window.voidVoice?.settings.autoSpeak) {
+    const reply = (aiState.messages || []).at(-1);
+    if (reply?.role === 'assistant' && !reply.error) window.voidVoice.speak(reply.content);
+  }
   if ($("aiSettingsLog") || s.panel === "ai") render(s, true);
 }
+
+function showAiVoiceSettings() {
+  const voice = window.voidVoice;
+  if (!voice) return;
+  document.getElementById('aiVoiceDialog')?.remove();
+  const dialog = document.createElement('dialog');
+  dialog.id = 'aiVoiceDialog';
+  const current = voice.settings;
+  const options = voice.voices().map(v => '<option value="'+esc(v.voiceURI)+'" data-lang="'+esc(v.lang)+'" '+
+    (v.voiceURI === current.voiceURI && v.lang === current.lang ? 'selected' : '')+'>'+esc(v.name+' · '+v.lang+(v.localService?' · локальный':''))+'</option>').join('');
+  dialog.innerHTML = '<div class="aiVoiceHead"><strong>Голос VOID</strong><button type="button" data-voice="close" aria-label="Закрыть">×</button></div>'+
+    '<p>Выберите голос и прослушайте образец. Озвучка работает на этом компьютере; качество зависит от установленного голоса.</p>'+
+    '<label>Голос<select id="aiVoiceChoice"><option value="">Не выбран</option>'+options+'</select></label>'+
+    '<label>Скорость <output id="aiVoiceRateValue">'+esc(current.rate.toFixed(1))+'</output><input id="aiVoiceRate" type="range" min="0.7" max="1.3" step="0.1" value="'+esc(current.rate)+'"></label>'+
+    '<label>Громкость <output id="aiVoiceVolumeValue">'+Math.round(current.volume*100)+'%</output><input id="aiVoiceVolume" type="range" min="0" max="1" step="0.1" value="'+esc(current.volume)+'"></label>'+
+    '<label class="aiVoiceCheck"><input id="aiVoiceAuto" type="checkbox" '+(current.autoSpeak?'checked':'')+'> Автоматически озвучивать ответы</label>'+
+    '<div class="aiVoiceActions"><button type="button" data-voice="preview">Прослушать образец</button><button type="button" data-voice="stop">Стоп</button></div><p id="aiVoiceStatus" role="status"></p>';
+  document.body.append(dialog);
+  dialog.showModal();
+  refreshAiVoiceChoices();
+}
+
+function refreshAiVoiceChoices() {
+  const choice = document.querySelector('#aiVoiceDialog #aiVoiceChoice');
+  if (!choice || !window.voidVoice) return;
+  const selected = choice.value || window.voidVoice.settings.voiceURI;
+  choice.innerHTML = '<option value="">Не выбран</option>' + window.voidVoice.voices().map(v =>
+    '<option value="'+esc(v.voiceURI)+'" data-lang="'+esc(v.lang)+'">'+esc(v.name+' · '+v.lang+(v.localService?' · локальный':''))+'</option>'
+  ).join('');
+  if ([...choice.options].some(option => option.value === selected)) choice.value = selected;
+}
+window.speechSynthesis?.addEventListener('voiceschanged', refreshAiVoiceChoices);
 
 // --- AI Settings 5-Tab Views ---
 function renderAiProvidersTab() {
@@ -796,6 +863,19 @@ document.addEventListener("keydown",event=>{
 });
 document.addEventListener("change",async event=>{
   const field=event.target;
+  if (field.closest('#aiVoiceDialog')) {
+    const dialog = field.closest('#aiVoiceDialog');
+    const choice = dialog.querySelector('#aiVoiceChoice');
+    const selected = choice.selectedOptions[0];
+    window.voidVoice?.save({
+      voiceURI: choice.value,
+      lang: selected?.dataset.lang || '',
+      rate: dialog.querySelector('#aiVoiceRate').value,
+      volume: dialog.querySelector('#aiVoiceVolume').value,
+      autoSpeak: dialog.querySelector('#aiVoiceAuto').checked,
+    });
+    return;
+  }
   if(field.id==="chatProvider"&&await cmd("aiUseForChat",{id:field.selectedOptions[0].dataset.provider,model:field.value})){
     await refreshAiStatus();renderAiDrawer();
   }
@@ -810,10 +890,30 @@ document.addEventListener("change",async event=>{
   }
 });
 document.addEventListener("click",async event=>{
+  const voiceAction = event.target.closest('[data-voice]');
+  if (voiceAction) {
+    const dialog = voiceAction.closest('#aiVoiceDialog');
+    const op = voiceAction.dataset.voice;
+    if (op === 'close') { window.voidVoice?.stop(); dialog.close(); dialog.remove(); return; }
+    if (op === 'stop') { window.voidVoice?.stop(); dialog.querySelector('#aiVoiceStatus').textContent = 'Озвучка остановлена.'; return; }
+    if (op === 'preview') {
+      const sample = window.voidVoice?.settings.lang.startsWith('en') ? 'Hello. I am VOID, your browser assistant.' : 'Здравствуйте. Я VOID, ваш помощник в браузере.';
+      const result = window.voidVoice?.speak(sample);
+      dialog.querySelector('#aiVoiceStatus').textContent = result?.ok ? 'Воспроизводится образец.' : result?.error || 'Озвучка недоступна.';
+      return;
+    }
+  }
   const b=event.target.closest("[data-chat]");
   if(!b)return;
   const op=b.dataset.chat, msg=aiState.messages?.[Number(b.dataset.index)];
   if(op==="file")return $("chatFile").click();
+  if(op==="voiceInput")return startAiVoiceInput();
+  if(op==="voiceStop")return stopAiVoiceInput();
+  if(op==="speak"&&msg){
+    const result = window.voidVoice?.speak(msg.content);
+    if (!result?.ok) showAiVoiceSettings();
+    return;
+  }
   if(op==="retry"&&msg&&!aiState.running)return sendAiPrompt(msg.content,{task:msg.task});
   const text=op==="code"?b.parentElement.querySelector("code").textContent:msg?.content;
   if(!text)return;

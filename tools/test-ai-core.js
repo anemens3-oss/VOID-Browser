@@ -6,6 +6,31 @@ const http = require("node:http");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const crypto = require("node:crypto");
+const Module = require("node:module");
+
+// Node test runner has no Electron safeStorage. Supply an encrypted, process-local
+// test backend; production continues to require the OS-backed Electron backend.
+const testKey = crypto.randomBytes(32);
+const originalLoad = Module._load;
+Module._load = function(request, parent, isMain) {
+  if (request === 'electron') return { safeStorage: {
+    isEncryptionAvailable: () => true,
+    getSelectedStorageBackend: () => 'test-only',
+    encryptString(value) {
+      const iv = crypto.randomBytes(12);
+      const cipher = crypto.createCipheriv('aes-256-gcm', testKey, iv);
+      const body = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
+      return Buffer.concat([iv, cipher.getAuthTag(), body]);
+    },
+    decryptString(payload) {
+      const decipher = crypto.createDecipheriv('aes-256-gcm', testKey, payload.subarray(0, 12));
+      decipher.setAuthTag(payload.subarray(12, 28));
+      return Buffer.concat([decipher.update(payload.subarray(28)), decipher.final()]).toString('utf8');
+    },
+  } };
+  return originalLoad.call(this, request, parent, isMain);
+};
 
 const { VoidAICore, PROVIDER_CATALOG, API_FORMATS, AI_TASKS, STATUS } = require("../src/ai-core");
 const { redactSecrets } = require("../src/ai-core/error-handler");

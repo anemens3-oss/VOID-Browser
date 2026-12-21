@@ -41,4 +41,17 @@ body:not(.dark) #aiDrawer {--paper:#fff;--copy:#151515;--rule:#ddd;--quiet:#5353
 #aiDrawer .aiComposer button {width:auto;justify-self:start}
 #aiInput {grid-row:1;grid-column:1/-1;width:100%;background:transparent;color:inherit;font:14px/1.5 "Segoe UI",sans-serif;resize:vertical;min-height:44px;max-height:22vh;padding:2px;border:none;outline:none}
 #aiDrawer .aiStopBtn {color:inherit;border:1px solid var(--rule);background:none}
+#aiDrawer .aiVoiceState {min-height:18px;padding:0 15px 7px;color:var(--quiet);font-size:11px}
+#aiVoiceDialog {width:min(420px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;padding:20px;background:#171717;color:#f6f6f6;border:1px solid #444;border-radius:12px;box-shadow:0 20px 60px #0008;font:13px/1.5 "Segoe UI",sans-serif}
+#aiVoiceDialog::backdrop {background:#0009}
+#aiVoiceDialog .aiVoiceHead {display:flex;align-items:center;justify-content:space-between;gap:12px}
+#aiVoiceDialog .aiVoiceHead strong {font-size:17px}
+#aiVoiceDialog p {color:#bdbdbd;margin:8px 0 16px}
+#aiVoiceDialog label {display:grid;gap:6px;margin:12px 0}
+#aiVoiceDialog select,#aiVoiceDialog button {background:#292929;color:#f6f6f6;border:1px solid #555;border-radius:7px;padding:8px}
+#aiVoiceDialog input[type=range] {width:100%;accent-color:#e6e6e6}
+#aiVoiceDialog .aiVoiceCheck {display:flex;align-items:center}
+#aiVoiceDialog .aiVoiceActions {display:flex;gap:8px;margin-top:16px}
+#aiVoiceDialog button {cursor:pointer}
+#aiVoiceDialog :focus-visible {outline:2px solid #fff;outline-offset:2px}
 @media(prefers-reduced-motion:reduce){#aiDrawer *{transition:none!important;animation:none!important}}
