@@ -465,3 +465,15 @@ body.profile-chrome #root[data-kind=menu] .chromeAccount svg:first-child{width:2
 body.profile-vivaldi.dark #root[data-kind=menu]{--p-hover:#363636}
 body.profile-chrome #root[data-kind=menu] .chromeAccount button{background:var(--p-hover);border-radius:14px;padding-inline:12px;height:40px}
 .chromeAccount .p-key{padding:5px 10px;background:#004968;color:white;border-radius:20px}
+
+#root :is(button,input):focus-visible{outline:2px solid currentColor;outline-offset:-3px}
+#root .p-item:has(svg:only-child){justify-content:center}
+body.profile-edge #root[data-kind=menu]{--p-row-h:30px;--p-radius:7px;--p-item-radius:4px;padding:6px}
+body.profile-firefox #root[data-kind=menu]{--p-item-radius:5px;--p-row-h:30px}
+body.profile-brave #root[data-kind=menu]{--p-item-radius:4px;padding:8px 4px}
+body.profile-opera #root[data-kind=menu] .p-item>svg{display:none}
+body.profile-opera #root[data-kind=menu] .p-item{padding-inline:16px}
+body.profile-opera-gx #root[data-kind=menu]{border:0;scrollbar-color:#843045 #111014}
+body.profile-zen #root[data-kind=menu] .p-head-badge{display:none}
+body.profile-void.dark #root{--p-bg:#171717;--p-ink:#fafafa;--p-muted:#bebebe;--p-hover:#2c2c2c;--p-accent:#eee}
+@media(prefers-reduced-motion:reduce){#root *{transition:none!important}}

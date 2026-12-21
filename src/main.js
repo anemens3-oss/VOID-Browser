@@ -763,6 +763,7 @@ function configure(s, priv) {
     if (d.resourceType === "mainFrame" || !reqUrl.startsWith("http")) {
       return cb({ cancel: false });
     }
+    if (!priv && store.blockByExtension(d)) return cb({cancel:true});
     let cancel = false;
     if (adblocker && adblocker.shouldBlock(d)) {
       cancel = true;
@@ -1890,8 +1891,10 @@ async function command(c, v) {
       return ai ? ai.setYtKey(v?.key) : { ok: false };
     case "aiClear":
       return ai ? ai.clearHistory() : { ok: false };
+    case "checkUpdates":
+      return require("./update-check").check();
     case "aiUseForChat":
-      return ai?.useForChat(v);
+      return typeof v==="string"?ai?.useForChat(v):ai?.useForChat(v?.id,v?.model);
     case "aiConnectHub":
       return ai ? ai.connectHub(v) : {ok:false};
     case "aiSaveProvider":
@@ -2669,6 +2672,11 @@ else
         case "edit":
           if (["undo","copy","paste"].includes(value)) w?.[value]();
           break;
+        case "checkUpdates": {
+          const result=await require("./update-check").check();
+          if(!result.ok)await message(result.error);
+          break;
+        }
         case "newWindow": newBrowserWindow(); break;
         case "detachTab": await command("detachTab", Number(value)); break;
         case "tabGroup": { const tgt = tabs.find((x) => x.id === Number(value)); if (tgt) { select(tgt); show("group"); } break; }

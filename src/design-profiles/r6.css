@@ -1,0 +1,54 @@
+/* Geometry from the supplied Main Window and New Tab captures. Custom backgrounds win. */
+body #strip .tabs .tab button:first-child {gap:8px;align-items:center;padding-inline:5px;line-height:1.3}
+body #strip .tabs .tab button .cut {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body #strip .tabs .tab:not([data-pin=true]) [data-act=close] {flex-basis:22px}
+body #strip .tabs .tab button:focus-visible,body #rail .tabs .tab button:focus-visible {outline-offset:-2px;outline:2px solid currentColor}
+body #surface .home button:focus-visible {outline:2px solid currentColor;outline-offset:2px}
+body #surface .home .search:focus-within {outline:2px solid var(--ink);outline-offset:3px}
+body #surface .home :is(.chromeTiles,.ffTiles,.edgeTiles,.operaDial,.gxDial,.vivDial,.arcFavs,.braveTiles,.safariGrid) button {min-width:0;max-width:100%}
+body.profile-chrome #strip .tabs .tab {--tab-width:245px;border-radius:11px 11px 0 0!important;height:33px}
+body.profile-chrome #strip .tabs .tab.active {background:var(--bar);box-shadow:0 2px var(--bar)}
+body.profile-chrome #surface #wall[data-default=true]{background:#393939!important}
+body.profile-chrome #surface .chromeSearch {background:#fff!important;color:#333;border:0!important;height:48px;box-shadow:0 1px 5px #0002}
+body.profile-chrome #surface .chromeSearch :is(input,button,svg){color:#242424!important;background:transparent}
+body.profile-chrome #surface .chromeSearch input::placeholder{color:#626262}
+body.profile-chrome #surface .chromeTiles {grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:8px}
+body.profile-firefox #surface #wall[data-default=true]{background:#131217!important}
+body.profile-firefox #surface .start-firefox {max-width:1120px;padding-top:32px}
+body.profile-firefox #surface .ffTopRow {justify-content:flex-start;margin-bottom:32px}
+body.profile-firefox .ffBrand {gap:10px;font:600 24px "Segoe UI";color:white}
+body.profile-firefox .ffBrand img{width:38px;height:38px}
+body.profile-firefox #surface .ffSearch {max-width:680px;border-radius:22px!important}
+body.profile-firefox #strip .tabs .tab.active {outline:1px solid var(--border);outline-offset:-1px}
+body.profile-edge #strip .tabs .tab {height:34px;border-radius:6px 6px 0 0!important}
+body.profile-edge #surface .edgeTiles button {background:transparent;gap:8px;box-shadow:none;border:0}
+body.profile-edge #surface .edgeSearch {border-radius:24px!important;max-width:740px}
+body.profile-safari #strip .tabs .tab.active {background:color-mix(in srgb,var(--ink) 15%,transparent);box-shadow:0 1px 3px #0002}
+body.profile-safari #surface .safariStartWrap {width:min(88%,860px);margin-inline:auto}
+body.profile-safari #surface .safariGrid{gap:16px;grid-template-columns:repeat(auto-fit,minmax(80px,1fr))}
+body.profile-opera #strip .tabs .tab.active {border:0;box-shadow:0 1px 4px #0002;border-radius:9px!important}
+body.profile-opera #surface .operaDial {gap:14px;grid-template-columns:repeat(auto-fit,minmax(114px,1fr))}
+body.profile-opera #surface .operaCard {border-radius:15px;box-shadow:0 3px 8px #0002}
+body.profile-opera-gx #strip .tabs .tab.active {background:#89142c!important;color:white;border:0!important}
+body.profile-opera-gx #surface .gxDial {gap:10px;grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+body.profile-opera-gx #surface .gxCard {clip-path:none;border-radius:5px;border:1px solid #ffffff24;background:#1a1820}
+body.profile-brave #strip .tabs .tab {border-radius:8px 8px 0 0!important;height:32px}
+body.profile-brave #surface .braveStats {justify-content:flex-start;align-self:start;gap:22px;background:#151515ba;border-radius:10px;padding:14px 18px;flex-wrap:wrap}
+body.profile-brave #surface .braveSearch {max-width:510px;border-radius:10px!important}
+body.profile-vivaldi #strip .tabs .tab.active {background:#e8e8ea!important;color:#161616!important;border-radius:4px!important}
+body.profile-vivaldi #strip .tabs .tab.active button {color:inherit!important}
+body.profile-vivaldi #surface .vivFolders button {border-radius:4px;box-shadow:none}
+body.profile-vivaldi #surface .vivFolders button.on {background:var(--bar);border-bottom:2px solid currentColor}
+body.profile-arc #rail .tabs .tab.active:not([data-pin=true]) {background:#ffffff30;box-shadow:none;border-radius:9px}
+body.profile-arc #rail .tabs .tab.active button {color:var(--ink)!important}
+body.profile-arc #rail .tabs .tab[data-pin=true] {border-radius:10px!important;background:#ffffff20}
+body.profile-arc #surface .arcCanvas {max-width:580px;margin:auto}
+body.profile-zen #surface #wall[data-default=true] {background:#1c1b21!important}
+body.profile-zen #surface #wall[data-default=true]+.start-zen .zenCenterBrand {display:none}
+body.profile-zen #surface .zenSearch {max-width:520px;opacity:.85}
+body.profile-zen #rail .tabs .tab {border-radius:6px;height:33px}
+body.profile-zen #rail .tabs .tab.active {border:0;background:#ffffff20}
+body.profile-void #surface .voidHero {gap:13px}
+body.profile-void #surface .voidSearch {border-radius:14px!important;box-shadow:0 3px 10px #0002}
+body.profile-void #rail .tabs .tab.active {border:0;box-shadow:inset 2px 0 currentColor;border-radius:6px;background:#ffffff1a}
+@media (prefers-reduced-motion:reduce){body :is(#strip,#rail,#surface) *{animation-duration:.01ms!important;transition-duration:.01ms!important}}

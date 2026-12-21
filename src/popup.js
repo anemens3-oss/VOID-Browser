@@ -69,13 +69,15 @@ function buildMainMenu(d) {
         row("qr", "", "qr-code", "Поделиться QR-кодом", "", {disabled:!hasUrl}) +
         row("sub","tools","layers","Другие инструменты","",{chev:true}) +
         sep() + row("panel","keys","info","Справка","",{chev:true}) +
+        row("checkUpdates","","download","Проверить обновления") +
         row("panel","settings","settings","Настройки") +
         row("quit","","log-out","Выход")
       );
 
     case "firefox":
       return (
-        `<div class="p-head"><img class="p-brand" src="assets/brands/firefox_logo.svg" alt=""><strong>Firefox</strong><span class="p-head-badge">VOID</span></div>` +
+        row("panel","profile","user-round","Профиль","",{chev:true}) + sep() +
+        row("newWindow","","external-link","Новое окно","Ctrl+N") +
         row("new", "", "plus", "Новая вкладка", "Ctrl+T") +
         row("private", "", "glasses", "Новое приватное окно", "Ctrl+Shift+N") +
         sep() +
@@ -98,7 +100,7 @@ function buildMainMenu(d) {
 
     case "edge":
       return (
-        `<div class="p-head"><img class="p-brand" src="assets/brands/edge_logo.svg" alt=""><strong>Microsoft Edge</strong></div>` +
+        row("newWindow","","external-link","Новое окно","Ctrl+N") +
         row("new", "", "plus", "Новая вкладка", "Ctrl+T") +
         row("private", "", "glasses", "Новое окно InPrivate", "Ctrl+Shift+N") +
         sep() +
@@ -188,7 +190,7 @@ function buildMainMenu(d) {
 
     case "brave":
       return (
-        `<div class="p-head"><img class="p-brand" src="assets/brands/brave_simple_icon.svg" alt=""><strong>Brave</strong><span class="p-head-badge">${d.adblock?.blockedTotal || 0} blocked</span></div>` +
+        row("newWindow","","external-link","Новое окно","Ctrl+N") +
         row("new", "", "plus", "Новая вкладка", "Ctrl+T") +
         row("private", "", "glasses", "Новое приватное окно", "Ctrl+Shift+N") +
         sep() +
@@ -266,7 +268,7 @@ function buildMainMenu(d) {
 
     default: // void
       return (
-        `<div class="p-head"><img class="p-brand" src="void-mark.png" alt=""><strong>VOID Original</strong><span class="p-head-badge">All-in-One</span></div>` +
+        `<div class="p-head"><strong>VOID</strong></div>` +
         `<div class="p-chip-grid">` +
         `<button type="button" class="p-chip" data-op="new">${ic("plus")}<span>Вкладка</span></button>` +
         `<button type="button" class="p-chip" data-op="private">${ic("glasses")}<span>Stealth</span></button>` +

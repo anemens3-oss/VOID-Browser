@@ -1,5 +1,5 @@
 const {_electron}=require("playwright-core"),fs=require("fs"),path=require("path"),assert=require("node:assert/strict");
-const out=path.resolve("release/Build-Logs/hub"),tmp=fs.mkdtempSync(path.resolve(".tools/hub-"));
+const out=path.resolve(process.env.VOID_QA_DIR ? path.join(process.env.VOID_QA_DIR,"hub-check") : "release/Build-Logs/hub"),tmp=fs.mkdtempSync(path.resolve(".tools/hub-"));
 fs.mkdirSync(out,{recursive:true});
 (async()=>{
  const server=require("node:http").createServer((req,res)=>{

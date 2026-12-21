@@ -249,8 +249,9 @@ function tabList() {
           (x.loading ? " loading" : "") +
           '">' +
           btn("select", "", x.url || "Новая вкладка", x.title || x.url || "Новая вкладка", x.id)
+            .replace("<button",'<button aria-pressed="'+(x.id===t.id)+'"')
             .replace('<span class="cut">', tabIcon + '<span class="cut">') +
-          btn("close", "x", "Закрыть", "", x.id) +
+          btn("close", "x", "Закрыть", "", x.id).replace("<button",'<button aria-label="Закрыть вкладку '+esc(x.title||"Новая вкладка")+'"') +
           "</div>"
         );
       })
@@ -2658,6 +2659,7 @@ document.onsubmit = (e) => {
   e.preventDefault();
   let i = e.target.querySelector("input");
   if (e.target.id === "aiForm") {
+    i = $("aiInput");
     const q = i?.value || "";
     if (i) i.value = "";
     if (typeof sendAiPrompt === "function") sendAiPrompt(q);

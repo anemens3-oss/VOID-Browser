@@ -468,16 +468,18 @@ class VoidAICore {
     return { ok: true, status: this.getStatus() };
   }
 
-  useForChat(id) {
+  useForChat(id,model) {
     const entry=this.getProvider(id);
     if (!entry?.enabled || (this.config.localOnly && !this.local.isLocalProvider(entry))) return false;
+    if(model && !this.models.listAll(this.config.providers,this.config.manualModels).some(m=>m.providerId===id && m.id===model))return false;
     this.chatProvider=id;
+    this.chatModel=model||entry.defaultModel;
     return true;
   }
 
   chatRoute() {
     const selected=this.getProvider(this.chatProvider);
-    return selected?.enabled ? {mode:"manual",primaryProviderId:selected.id,primaryModel:selected.defaultModel} : this.config.router;
+    return selected?.enabled ? {mode:"manual",primaryProviderId:selected.id,primaryModel:this.chatModel||selected.defaultModel} : this.config.router;
   }
 
   updateSettings(patch = {}) {
@@ -596,6 +598,7 @@ class VoidAICore {
     return {
       enabled: prefs.aiEnabled !== false,
       chatProvider: this.chatRoute().primaryProviderId,
+      chatModel: this.chatRoute().primaryModel,
       running: this.running,
       encrypted: this.keys.canEncrypt(),
       localOnly: this.config.localOnly,
@@ -965,7 +968,7 @@ class VoidAICore {
           this._saveHistory();
           return { ok: true, message: replyMsg, status: this.getStatus() };
         }
-        throw new AiCoreError(STATUS.AUTH_FAILED, "Добавьте провайдер и API-ключ в настройках VOID AI (или подключите локальный Ollama/LM Studio).");
+        throw new AiCoreError(STATUS.AUTH_FAILED, "Подключи модель в AI HUB. Для локальной модели запусти Ollama или LM Studio.");
       }
 
       const sysPrompt =

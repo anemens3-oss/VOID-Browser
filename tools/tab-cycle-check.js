@@ -1,5 +1,5 @@
 const {_electron}=require("playwright-core"),fs=require("fs"),path=require("path"),assert=require("node:assert/strict");
-const out=path.resolve("release/Build-Logs/tab-cycle"),tmp=fs.mkdtempSync(path.resolve(".tools/tabs-"));
+const out=path.resolve(process.env.VOID_QA_DIR ? path.join(process.env.VOID_QA_DIR,"tab-cycle-check") : "release/Build-Logs/tab-cycle"),tmp=fs.mkdtempSync(path.resolve(".tools/tabs-"));
 fs.mkdirSync(out,{recursive:true});
 (async()=>{
  const app=await _electron.launch({executablePath:path.resolve(process.argv[2]||".tools/electron/electron.exe"),args:process.argv[2]?[]:["."],env:{...process.env,PORTABLE_EXECUTABLE_DIR:tmp}});

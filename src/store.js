@@ -4,6 +4,12 @@ const { app, dialog, BrowserWindow, net, screen } = require("electron"),
   crypto = require("crypto");
 const catalog = require("./addons.json");
 const crx = require("./crx");
+const domains = require("./extension-domains");
+function syncRules(key) {
+  const ext = loaded.get(key);
+  if(key!=="cws-"+domains.ubol || !ext)return;
+  return domains.refresh(ext,session);
+}
 const getFile = () => path.join(app.getPath("userData"), "addons.json");
 const getCrxRoot = () => path.join(app.getPath("userData"), "crx-extensions");
 let saved = {},
@@ -56,6 +62,7 @@ async function loadCustom(x) {
   if (!fs.existsSync(mfPath)) throw Error("Папка расширения больше недоступна");
   const ext = await session.extensions.loadExtension(x.dir, { allowFileAccess: false });
   loaded.set(x.id, ext);
+  await syncRules(x.id);
   return ext;
 }
 function save() { fs.writeFileSync(getFile(), JSON.stringify({ ...saved, custom })); }
@@ -186,6 +193,7 @@ exports.updateCws = async (win, id) => {
   const prevExt = loaded.get(id);
   const unpacked = await crx.downloadAndUnpackCrx(user.extId, getCrxRoot(), (u, opts) => net.fetch(u, opts));
   if (prevExt) {
+    if(user.extId===domains.ubol)domains.clear();
     session.extensions.removeExtension(prevExt.id);
     loaded.delete(id);
   }
@@ -290,6 +298,7 @@ exports.openExtensionWindow = async (win, id, kind = "popup", anchor = null) => 
       },
     });
     ow.removeMenu();
+    ow.on("closed",()=>{if(!win.isDestroyed())syncRules(id)});
     ow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     await ow.loadURL(url).catch(() => {});
     return true;
@@ -349,6 +358,7 @@ exports.openExtensionWindow = async (win, id, kind = "popup", anchor = null) => 
   });
   w.on("closed", () => {
     if (activeExtPopup === w) activeExtPopup = null;
+    if(!win.isDestroyed())setTimeout(()=>{if(!win.isDestroyed())syncRules(id)},250);
   });
 
   const autoSize = async () => {
@@ -437,6 +447,7 @@ exports.manage = async (win, { id, op, input, anchor }) => {
   if (user) {
     if (op === "disable" || op === "remove") {
       const ext = loaded.get(id);
+      if (user.extId===domains.ubol)domains.clear();
       if (ext) session.extensions.removeExtension(ext.id);
       loaded.delete(id);
       user.enabled = false;
@@ -480,4 +491,11 @@ exports.manage = async (win, { id, op, input, anchor }) => {
     else saved[id] = { enabled: false, version: x.version };
   }
   save();
+};
+
+exports.blockByExtension = details => {
+  if(!details.webContents && !details.webContentsId)return false;
+  const page=details.webContents || require("electron").webContents.fromId(details.webContentsId);
+  if(!page || page.isDestroyed())return false;
+  return domains.shouldBlock(details,page.getURL());
 };

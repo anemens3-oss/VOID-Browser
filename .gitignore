@@ -83,6 +83,7 @@ backups/
 .env.*
 !.env.example
 *.pem
+!src/update-public-key.pem
 *.key
 *.p12
 *.pfx

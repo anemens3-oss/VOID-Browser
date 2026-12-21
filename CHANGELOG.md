@@ -26,3 +26,16 @@
 - Диагностика YouTube, повторное разрешение адреса и поддержка полного экрана HTTPS.
 - Android 0.2.0 пересобран из текущего Kotlin-проекта. Новый интерфейс Windows и Store на Android не перенесены.
 
+
+## 0.8.0-alpha.2
+
+- Integrate updated Android architecture from main while preserving R6 desktop work
+- Preserve R6 extension filtering, profile polish, Android TV and iOS preparation
+- docs: redesign README with platform download guides
+- Build new VOID mobile version
+- Fix Android startup crash (DecorView WindowInsetsController NPE) and harden GeckoRuntime lifecycle
+- Add interactive 8-lesson first-launch tutorial with real GIFs (Windows + Android)
+- Build full VOID Browser Android (GeckoView, AI, Classic/Zen, branding, hotkeys)
+- Improve tab designs, YouTube speed, Alt+Click Save As, and custom hotkeys
+- Add 4 VOID logos, 4 startup animations, centered nav bar, extensions in menu, 11-category hotkeys
+- Build AI Hub onboarding, guard AI routes and refine profile menus, tabs and extension windows

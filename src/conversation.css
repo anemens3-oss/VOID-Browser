@@ -1,0 +1,44 @@
+/* The drawer occupies the same inset reserved for it by layout() in main. */
+#aiDrawer {
+  width:min(390px,calc(45vw - 14px));right:8px;top:44px;bottom:8px;
+  --paper:#141414;--rule:#353535;--copy:#f6f6f6;--quiet:#b9b9b9;--raised:#222;
+  background:var(--paper);color:var(--copy);border:1px solid var(--rule);border-radius:12px;
+  box-shadow:0 6px 20px #0002;container-type:inline-size;
+}
+body:not(.dark) #aiDrawer {--paper:#fff;--copy:#151515;--rule:#ddd;--quiet:#535353;--raised:#f3f3f3}
+#aiDrawer .aiHead {border-color:var(--rule);padding:10px 14px}
+#aiDrawer .aiHead strong {font-size:15px;font-weight:600;flex:1}
+#aiDrawer button {cursor:pointer;color:inherit;transition:background .12s}
+#aiDrawer button:hover {background:var(--rule)}
+#aiDrawer .aiHeadBtns button {width:32px;height:32px;display:grid;place-items:center}
+#aiDrawer :focus-visible {outline:2px solid currentColor;outline-offset:-2px}
+#chatProvider {margin:10px 14px 0;max-width:calc(100% - 28px);background:var(--raised);border:0;color:inherit;font-size:13px;border-radius:8px;padding:8px}
+#aiDrawer .aiQuickRow {display:flex;flex-wrap:wrap;gap:4px;padding:8px 12px;border-color:var(--rule)}
+#aiDrawer .aiQuickRow button,#aiDrawer .msgTools button,#aiDrawer .snippet button {
+  background:none;color:var(--quiet);font-size:12px;border:none;padding:5px;border-radius:5px;height:auto
+}
+#aiDrawer .aiQuickRow button:hover,#aiDrawer .msgTools button:hover,#aiDrawer .snippet button:hover{color:var(--copy);background:var(--raised)}
+#aiDrawer .aiEmpty {text-align:left;align-items:flex-start;color:var(--quiet);padding:clamp(20px,12vh,96px) 6px 12px;gap:12px}
+#aiDrawer .aiEmpty strong {font-size:22px;letter-spacing:-.6px;color:var(--copy);font-weight:550}
+#aiDrawer .aiEmpty p {font-size:14px;line-height:1.55;margin:0}
+#aiDrawer .aiEmpty button,#aiDrawer .aiComposer button[type=submit] {background:var(--copy);color:var(--paper);padding:8px 12px;border-radius:8px;font-weight:550}
+#aiMessages {padding:8px 16px 18px;gap:0;min-height:0;overflow:auto;scrollbar-width:thin}
+#aiDrawer .aiMsg {user-select:text;font:14px/1.55 "Segoe UI",sans-serif;flex:none;border:none;border-radius:0;background:none;color:inherit;width:100%;max-width:100%;padding:16px 0;overflow-wrap:anywhere}
+#aiDrawer .aiMsg+.aiMsg {border-top:1px solid var(--rule)}
+#aiDrawer .aiMsg.user {font-weight:600}
+#aiDrawer .aiMsg.err {border-left:2px solid var(--quiet);padding-left:12px}
+#aiDrawer .aiMsg code {white-space:pre-wrap;background:var(--raised);font:13px/1.5 Consolas,monospace;color:inherit}
+#aiDrawer .snippet {padding:8px 12px;margin:10px 0;background:var(--raised);border-radius:8px}
+#aiDrawer .snippet pre {overflow:auto;margin:6px 0;user-select:text}
+#aiDrawer .snippet pre code {white-space:pre}
+#aiDrawer .msgTools {display:flex;gap:8px;margin:6px 0 -6px -5px}
+#aiDrawer .aiUsedMeta {color:var(--quiet);font-size:12px}
+#aiDrawer .chatLink {display:inline;text-decoration:underline;white-space:normal;overflow-wrap:anywhere}
+#aiDrawer .aiComposer {background:var(--raised);border:1px solid var(--rule);border-radius:14px;display:grid;grid-template-columns:1fr auto;margin:8px 12px 12px;padding:10px;gap:5px}
+#aiDrawer .aiComposer:focus-within {border-color:var(--copy)}
+#aiDrawer #aiInput:focus-visible {outline:none;box-shadow:none}
+#aiDrawer #aiInput::placeholder {color:var(--quiet)}
+#aiDrawer .aiComposer button {width:auto;justify-self:start}
+#aiInput {grid-row:1;grid-column:1/-1;width:100%;background:transparent;color:inherit;font:14px/1.5 "Segoe UI",sans-serif;resize:vertical;min-height:44px;max-height:22vh;padding:2px;border:none;outline:none}
+#aiDrawer .aiStopBtn {color:inherit;border:1px solid var(--rule);background:none}
+@media(prefers-reduced-motion:reduce){#aiDrawer *{transition:none!important;animation:none!important}}
