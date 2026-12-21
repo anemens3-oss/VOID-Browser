@@ -191,20 +191,31 @@ exports.updateCws = async (win, id) => {
   const user = custom.find((x) => x.id === id && x.source === "cws" && x.extId);
   if (!user) return { ok: false, error: "Обновление доступно только для расширений из Chrome Web Store." };
   const prevExt = loaded.get(id);
-  const unpacked = await crx.downloadAndUnpackCrx(user.extId, getCrxRoot(), (u, opts) => net.fetch(u, opts));
-  if (prevExt) {
-    if(user.extId===domains.ubol)domains.clear();
-    session.extensions.removeExtension(prevExt.id);
+  const previous = { ...user };
+  const unpacked = await crx.downloadAndUnpackCrx(user.extId, getCrxRoot(), (u, opts) => net.fetch(u, opts), { keepPrevious: true });
+  try {
+    if (prevExt) {
+      session.extensions.removeExtension(prevExt.id);
+      loaded.delete(id);
+    }
+    Object.assign(user, { version: unpacked.version, name: unpacked.name, desc: unpacked.desc, dir: unpacked.dir, enabled: true });
+    await loadCustom(user);
+    if (user.extId === domains.ubol) domains.clear();
+    await syncRules(id);
+    save();
+    if (previous.dir !== user.dir && previous.dir.startsWith(getCrxRoot() + path.sep)) {
+      try { fs.rmSync(previous.dir, { recursive: true, force: true }); } catch {}
+    }
+    return { ok: true, name: user.name, version: user.version };
+  } catch (error) {
+    const failed = loaded.get(id);
+    if (failed) session.extensions.removeExtension(failed.id);
     loaded.delete(id);
+    Object.assign(user, previous);
+    if (prevExt) await loadCustom(user);
+    try { fs.rmSync(unpacked.dir, { recursive: true, force: true }); } catch {}
+    throw error;
   }
-  user.version = unpacked.version;
-  user.name = unpacked.name;
-  user.desc = unpacked.desc;
-  user.dir = unpacked.dir;
-  user.enabled = true;
-  await loadCustom(user);
-  save();
-  return { ok: true, name: user.name, version: user.version };
 };
 
 let activeExtPopup = null;

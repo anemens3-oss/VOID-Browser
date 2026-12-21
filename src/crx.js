@@ -5,6 +5,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const zlib = require("node:zlib");
+const crypto = require("node:crypto");
 
 const MAX_CRX_BYTES = 64 * 1024 * 1024;
 
@@ -135,7 +136,7 @@ function adaptOptionalCommands(dir, extId, manifest) {
   if (patched !== source) fs.writeFileSync(file,patched,"utf8");
 }
 
-async function downloadAndUnpackCrx(input, destRoot, fetchFn) {
+async function downloadAndUnpackCrx(input, destRoot, fetchFn, { keepPrevious = false } = {}) {
   const extId = extractExtId(input);
   if (!extId) throw new Error("Укажите корректную ссылку Chrome Web Store или 32-символьный ID расширения.");
   const url = crxDownloadUrl(extId);
@@ -150,7 +151,7 @@ async function downloadAndUnpackCrx(input, destRoot, fetchFn) {
     throw new Error("Неверный размер файла CRX (пустой или > 64 МБ)");
   }
   const zipStart = findZipOffset(arr);
-  const dir = path.join(destRoot, extId);
+  const dir = path.join(destRoot, keepPrevious ? `${extId}-${crypto.randomBytes(6).toString("hex")}` : extId);
   const tmpDir = dir + ".tmp-" + Date.now();
   try {
     unzipBuffer(arr.subarray(zipStart), tmpDir);
