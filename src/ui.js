@@ -842,7 +842,9 @@ function render(next, force = false) {
   }
   updateMiniPlayer(side, mini, bar);
   let n = $("nav");
-  let mode = side && !mini ? "side" : "top";
+  // A collapsed vertical rail still needs the side-toolbar layout. Switching to
+  // the horizontal toolbar spreads controls across the page during collapse.
+  let mode = side ? "side" : "top";
   const langKey = p.language || "ru";
   if (n.dataset.mode !== mode + ":" + p.designProfile + ":" + langKey) {
     n.dataset.mode = mode + ":" + p.designProfile + ":" + langKey;
