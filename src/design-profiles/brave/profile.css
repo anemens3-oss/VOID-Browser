@@ -22,7 +22,7 @@ body.profile-brave #strip {
 }
 body.profile-brave #strip button, body.profile-brave #strip .tab { -webkit-app-region: no-drag; }
 body.profile-brave #strip .tab { height: 31px; border-radius: 8px 8px 0 0 !important; margin-right: 2px; }
-body.profile-brave #strip .tab.active { background: #30313a; border-top: 2px solid #fb542b; color: #fff; }
+body.profile-brave #strip .tab.active { background: #30313a; border: 1px solid rgba(255,255,255,0.12); color: #fff; }
 body.profile-brave #nav { height: 44px; background: #30313a !important; padding: 5px 10px; border-bottom: 1px solid rgba(255,255,255,0.06); }
 body.profile-brave #nav form { height: 32px; background: #17181c; border-radius: 99px; border: 1px solid rgba(255,255,255,0.10); }
 body.profile-brave #nav [data-act="shield"] { color: #fb542b; }

@@ -33,14 +33,18 @@ body.profile-safari #strip {
   padding: 0 10px 3px;
   gap: 4px;
 }
-body.profile-safari #strip .tab {
+body.profile-safari #strip .tabs { flex: 1 1 auto; width: 100%; min-width: 0; }
+body.profile-safari #strip .tabs .tab {
   height: 24px;
   border-radius: 7px !important;
   border: 1px solid transparent;
   background: transparent;
   justify-content: center;
   font-size: 12px;
+  min-width: 0;
   max-width: none;
+  flex: 1 1 0;
+  width: auto;
   padding: 0 2px;
 }
 body.profile-safari #strip .tab.active {

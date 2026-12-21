@@ -279,18 +279,18 @@ function renderProfileStartPage(design, s, p, t, catalog) {
     case "opera-gx":
       return (
         `${wallDiv}<div class="home start-opera-gx start-gx ${bg ? "illustrated" : ""}">` +
-        `<form class="search box gxSearch">${icons.search}<input aria-label="Поиск" autocomplete="off" placeholder="GX SEARCH // ${esc(p.engine.toUpperCase())}"><button aria-label="Найти">${icons["arrow-right"]}</button></form>` +
+        `<form class="search box gxSearch">${icons.search}<input aria-label="Поиск" autocomplete="off" placeholder="ПОИСК // ${esc(p.engine.toUpperCase())}"><button aria-label="Найти">${icons["arrow-right"]}</button></form>` +
         `<div class="gxDial">` +
         shortcuts.map((x) =>
           `<button type="button" class="gxCard" data-act="go" data-val="${esc(x.url)}">${renderSiteLogo(x, "gxCardMark")}<span class="cut">${esc(x.title)}</span></button>`
         ).join("") +
-        `<button type="button" class="gxCard gxAdd" data-act="panel" data-val="bookmarks">${icons.plus}<span>ADD</span></button>` +
+        `<button type="button" class="gxCard gxAdd" data-act="panel" data-val="bookmarks">${icons.plus}<span>ДОБАВИТЬ</span></button>` +
         `</div>` +
         `<div class="gxCornerStrip">` +
         `<button type="button" data-act="panel" data-val="perf">${icons.cpu}<span>GX CONTROL</span></button>` +
-        `<button type="button" data-act="panel" data-val="adblock">${icons["shield-check"]}<span>ADBLOCK: ${ab.blockedTotal || 0}</span></button>` +
+        `<button type="button" data-act="panel" data-val="adblock">${icons["shield-check"]}<span>БЛОКИРОВКА: ${ab.blockedTotal || 0}</span></button>` +
         `<button type="button" data-act="panel" data-val="studio">${icons.sparkles}<span>GX MODS</span></button>` +
-        `<button type="button" data-act="panel" data-val="media">${icons["audio-lines"]}<span>GX PLAYER</span></button>` +
+        `<button type="button" data-act="panel" data-val="media">${icons["audio-lines"]}<span>GX ПЛЕЕР</span></button>` +
         `</div>` +
         `</div>${customBtn}`
       );
@@ -336,9 +336,9 @@ function renderProfileStartPage(design, s, p, t, catalog) {
       return (
         `${wallDiv}<div class="home start-arc">` +
         `<div class="arcCanvas">` +
-        `<div class="arcSpaceBadge">${esc(sp.name || "Space")}</div>` +
+        `<div class="arcSpaceBadge">${esc(sp.name || "Пространство")}</div>` +
         `<img class="arcMark" src="assets/brands/arc_logo.svg" alt="">` +
-        `<form class="search box arcSearch">${icons.search}<input aria-label="Поиск" autocomplete="off" placeholder="Search or Enter URL…"><button aria-label="Найти">${icons["arrow-right"]}</button></form>` +
+        `<form class="search box arcSearch">${icons.search}<input aria-label="Поиск" autocomplete="off" placeholder="Поиск или адрес…"><button aria-label="Найти">${icons["arrow-right"]}</button></form>` +
         `<div class="arcFavs">` +
         shortcuts.slice(0, 4).map((x) =>
           `<button type="button" data-act="go" data-val="${esc(x.url)}">${renderSiteLogo(x, "arcFavIco")}<small class="cut">${esc(x.title)}</small></button>`

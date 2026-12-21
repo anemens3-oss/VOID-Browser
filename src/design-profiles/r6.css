@@ -41,6 +41,7 @@ body.profile-opera-gx #strip .tabs .tab.active {background:#89142c!important;col
 body.profile-opera-gx #surface .gxDial {gap:10px;grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
 body.profile-opera-gx #surface .gxCard {clip-path:none;border-radius:5px;border:1px solid #ffffff24;background:#1a1820}
 body.profile-brave #strip .tabs .tab {border-radius:8px 8px 0 0!important;height:32px}
+body.profile-brave #strip .tabs .tab.active {background:#30313a!important;border:1px solid #474852!important;box-shadow:none!important}
 body.profile-brave #surface .braveStats {justify-content:flex-start;align-self:start;gap:22px;background:#151515ba;border-radius:10px;padding:14px 18px;flex-wrap:wrap}
 body.profile-brave #surface .braveSearch {max-width:510px;border-radius:10px!important}
 body.profile-vivaldi #strip .tabs .tab.active {background:#e8e8ea!important;color:#161616!important;border-radius:4px!important}
