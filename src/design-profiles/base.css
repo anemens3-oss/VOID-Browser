@@ -1930,7 +1930,7 @@ body.vertical:not(.profile-zen) #nav {
   min-height: 44px !important;
   padding: 0 144px 0 10px !important;
   display: grid !important;
-  grid-template-columns: minmax(40px, 1fr) minmax(220px, 560px) minmax(180px, 1fr) !important;
+  grid-template-columns: minmax(40px, 1fr) minmax(180px, 560px) max-content !important;
   align-items: center !important;
   gap: 8px !important;
   -webkit-app-region: drag;

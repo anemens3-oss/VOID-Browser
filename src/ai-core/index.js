@@ -164,6 +164,7 @@ class VoidAICore {
       },
       localOnly: false,
       streaming: true,
+      chatSelection: null,
     };
     this.statusMap = new Map(); // providerId -> { status, error, latencyMs, checkedAt }
     this.messages = [];
@@ -187,6 +188,9 @@ class VoidAICore {
         }
         if (typeof raw.localOnly === "boolean") this.config.localOnly = raw.localOnly;
         if (typeof raw.streaming === "boolean") this.config.streaming = raw.streaming;
+        if (typeof raw.chatSelection?.providerId === "string" && typeof raw.chatSelection?.model === "string") {
+          this.config.chatSelection = { providerId: raw.chatSelection.providerId, model: raw.chatSelection.model };
+        }
       }
     } catch {}
   }
@@ -419,6 +423,7 @@ class VoidAICore {
     this.models.removeProvider(id);
     this.statusMap.delete(id);
     this.keys.deleteProviderSecrets(id);
+    if (this.config.chatSelection?.providerId === id) this.config.chatSelection = null;
     if (this.config.router.primaryProviderId === id) {
       const next = this.config.providers[0];
       this.config.router.primaryProviderId = next?.id || "";
@@ -487,19 +492,22 @@ class VoidAICore {
     const entry=this.getProvider(id);
     if (!entry?.enabled || (this.config.localOnly && !this.local.isLocalProvider(entry))) return false;
     if(model && !this.models.listAll(this.config.providers,this.config.manualModels).some(m=>m.providerId===id && m.id===model))return false;
-    this.chatProvider=id;
-    this.chatModel=model||entry.defaultModel;
+    this.config.chatSelection = { providerId: id, model: model || entry.defaultModel };
+    this._saveConfig();
     return true;
   }
 
   chatRoute() {
-    const selected=this.getProvider(this.chatProvider);
-    return selected?.enabled ? {mode:"manual",primaryProviderId:selected.id,primaryModel:this.chatModel||selected.defaultModel} : this.config.router;
+    const selection = this.config.chatSelection;
+    const selected = this.getProvider(selection?.providerId);
+    return selected?.enabled && (!this.config.localOnly || this.local.isLocalProvider(selected))
+      ? { mode: "manual", primaryProviderId: selected.id, primaryModel: selection.model || selected.defaultModel }
+      : this.config.router;
   }
 
   updateSettings(patch = {}) {
     if (patch.localOnly && !this.config.localOnly) this.stop();
-    if (patch.router || typeof patch.localOnly === "boolean") this.chatProvider="";
+    if (patch.router) this.config.chatSelection = null;
     if (typeof patch.localOnly === "boolean") this.config.localOnly = patch.localOnly;
     if (typeof patch.streaming === "boolean") this.config.streaming = patch.streaming;
     if (patch.router && typeof patch.router === "object") {

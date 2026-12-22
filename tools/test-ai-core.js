@@ -436,6 +436,7 @@ async function run() {
       if (req.url.startsWith("/e404model")) { res.statusCode = 404; res.end(JSON.stringify({ error: "The model foo does not exist" })); return; }
       if (req.url.startsWith("/e404ep")) { res.statusCode = 404; res.end("Not found"); return; }
       if (req.url.startsWith("/e429")) { res.statusCode = 429; res.end("rate limit"); return; }
+      if (req.url.startsWith("/e503")) { res.statusCode = 503; res.end("temporarily unavailable"); return; }
       if (req.url.startsWith("/ebadjson")) { res.setHeader("Content-Type", "text/html"); res.end("<html>nope</html>"); return; }
       res.statusCode = 500;
       res.end("boom");
@@ -451,6 +452,7 @@ async function run() {
         ["c-404m", `${errSrv.base}/e404model`, STATUS.MODEL_UNAVAILABLE],
         ["c-404e", `${errSrv.base}/e404ep`, STATUS.INVALID_ENDPOINT],
         ["c-429", `${errSrv.base}/e429`, STATUS.RATE_LIMITED],
+        ["c-503", `${errSrv.base}/e503`, STATUS.SERVER_OFFLINE],
         ["c-badj", `${errSrv.base}/ebadjson`, STATUS.UNSUPPORTED_FORMAT],
         ["c-off", `http://127.0.0.1:${closedPort}/v1`, STATUS.SERVER_OFFLINE],
       ];
@@ -558,6 +560,7 @@ async function run() {
       assert.equal(core1.keys.getKey("groq"), "gsk_legacy_1234567890");
       assert.equal(core1.keys.getYtKey(), "AIzaLegacyYT1234567890");
       core1.addManualModel({ providerId: "groq", id: "llama-custom-99", name: "Llama 99", contextWindow: 65536, supportsVision: false, supportsTools: true });
+      assert.equal(core1.useForChat("custom-legacy"), true);
       core1.updateSettings({ localOnly: true });
 
       // Simulate restart
@@ -565,6 +568,8 @@ async function run() {
       assert.equal(core2.config.localOnly, true);
       assert.equal(core2.keys.getKey("groq"), "gsk_legacy_1234567890");
       assert.ok(core2.config.manualModels.some((m) => m.id === "llama-custom-99"));
+      assert.equal(core2.config.chatSelection.providerId, "custom-legacy");
+      assert.equal(core2.chatRoute().primaryProviderId, "custom-legacy");
       assert.equal(core2.keys.getMaskedKey("groq").includes("legacy"), false);
       assert.ok(core2.keys.getMaskedKey("groq").includes("7890"));
     });
