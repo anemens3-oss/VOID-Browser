@@ -30,11 +30,12 @@ try {
     const png=PNG.sync.read(screenshot);
     const pixel=(x,y)=>[...png.data.subarray((Math.round(y)*png.width+Math.round(x))*4,(Math.round(y)*png.width+Math.round(x))*4+3)];
     const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
-    const surface=pixel(r.tab.left+30,r.nav.top+2);
+    const surface=pixel(r.tab.left+30,r.tab.bottom-2);
     const outside=pixel(r.tab.left-24,r.tab.bottom-2);
     for(const x of [r.tab.left-2,r.tab.left+r.tab.width+2]){
-      assert(distance(pixel(x,r.tab.bottom-2),surface)<distance(outside,surface),
-        id+" lower curve must be visible in the rendered screenshot");
+      const curve=pixel(x,r.tab.bottom-2);
+      assert(distance(curve,surface)<18,
+        id+" lower curve must match the tab surface: "+JSON.stringify({curve,surface,outside}));
     }
     console.log(id,JSON.stringify(r));
   }
