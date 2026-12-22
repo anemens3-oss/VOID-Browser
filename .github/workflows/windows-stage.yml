@@ -1,5 +1,8 @@
 name: Windows stage artifacts
 on:
+  push:
+    branches: [codex/product-development]
+    paths: [.github/workflows/windows-stage.yml]
   workflow_dispatch:
     inputs:
       stage:
@@ -29,7 +32,7 @@ jobs:
         id: artifact
         shell: pwsh
         env:
-          STAGE: ${{ inputs.stage }}
+          STAGE: ${{ inputs.stage || '1' }}
         run: |
           if ($env:STAGE -notmatch '^[0-9]+$') { throw 'Invalid stage' }
           $version = node -p "require('./package.json').version"
