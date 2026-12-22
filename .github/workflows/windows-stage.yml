@@ -1,0 +1,52 @@
+name: Windows stage artifacts
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: Stage number
+        required: true
+        default: '1'
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: node tools/test-ai-core.js
+      - run: node -e "console.log('Version',require('./package.json').version)"
+        id: version
+      - name: Build Windows installer and portable
+        run: npx electron-builder --win nsis portable --x64 --config.directories.output=stage-assets
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Verify executables and name artifact
+        id: artifact
+        shell: pwsh
+        env:
+          STAGE: ${{ inputs.stage }}
+        run: |
+          if ($env:STAGE -notmatch '^[0-9]+$') { throw 'Invalid stage' }
+          $version = node -p "require('./package.json').version"
+          foreach ($name in 'VOID-Browser-Setup.exe','VOID-Browser-Portable.exe') {
+            $file = Get-Item -LiteralPath "stage-assets/$name"
+            if ($file.Length -lt 1000000) { throw "Invalid executable: $name" }
+            $stream = [System.IO.File]::OpenRead($file.FullName)
+            try { if ($stream.ReadByte() -ne 77 -or $stream.ReadByte() -ne 90) { throw 'Invalid PE header' } } finally { $stream.Dispose() }
+            Get-FileHash -Algorithm SHA256 $file.FullName
+            Write-Output "$name $($file.Length) bytes"
+          }
+          "name=VOID-Stage-$env:STAGE-$version" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.artifact.outputs.name }}
+          path: |
+            stage-assets/VOID-Browser-Setup.exe
+            stage-assets/VOID-Browser-Portable.exe
+          if-no-files-found: error
+          retention-days: 30
