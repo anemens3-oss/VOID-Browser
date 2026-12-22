@@ -41,6 +41,12 @@ try{
     await new Promise(r=>setTimeout(r,200));
   }
   assert(state.tabs.some(t=>t.url===url && t.title.includes("VOID Stage 9")),"Local page did not load");
+  await command("panel","qr");
+  await page.waitForFunction(()=>{
+    const img=document.querySelector("#pageQrImage");
+    return img && !img.hidden && img.complete && img.naturalWidth>0;
+  },null,{timeout:20000});
+  await command("panel","qr");
   const count=state.tabs.length;
   await command("new");
   assert.equal((await command("state")).tabs.length,count+1);

@@ -346,6 +346,18 @@ h3 {
 .wrap img {
   max-width: 100%;
 }
+.pageQr {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+.pageQr img {
+  width: min(320px, 100%);
+  height: auto;
+  background: white;
+  image-rendering: pixelated;
+}
+.pageQr img[hidden] { display: none; }
 .wrap .row select {
   max-width: 45%;
 }

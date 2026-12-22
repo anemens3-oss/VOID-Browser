@@ -134,9 +134,30 @@ let s,
   drag,
   wall = "",
   article,
-  qr,
+  qr = "",
   zenPeeking = false,
   zenHideTimer = null;
+let qrUrl = "", qrRequest = 0;
+function loadPageQr() {
+  const image = $("pageQrImage"), status = $("pageQrStatus");
+  if (!image || !status) return;
+  const url = t?.url || "";
+  const request = ++qrRequest;
+  if (!url) { status.textContent = "Сначала откройте страницу."; return; }
+  const display = (data) => {
+    if (request !== qrRequest || $("pageQrImage") !== image || t?.url !== url) return;
+    if (typeof data !== "string" || !data.startsWith("data:image/png;base64,")) {
+      status.textContent = "Не удалось создать QR-код.";
+      return;
+    }
+    qr = data; qrUrl = url;
+    image.src = data; image.hidden = false; status.textContent = "";
+  };
+  if (qrUrl === url && qr) { display(qr); return; }
+  cmd("qr").then(display).catch(() => {
+    if (request === qrRequest) status.textContent = "Не удалось создать QR-код.";
+  });
+}
 const lessons = [
   [
     "tabs",
@@ -1034,6 +1055,7 @@ function render(next, force = false) {
         : t.url
           ? ""
           : renderProfileStartPage(design, s, p, t, catalog) + (typeof tutorialUpdateNoticeHtml === "function" ? tutorialUpdateNoticeHtml(s) : "");
+    if (s.panel === "qr") loadPageQr();
     filterTiles();
     if ($("wall") && wallBg.startsWith("wall-")) {
       wallpaperData(wallBg).then((u) => {
@@ -1981,7 +2003,7 @@ function panels() {
         'px"><p id="reader"></p></div>';
       break;
     case "qr":
-      body = '<img src="' + esc(qr) + '">';
+      body = '<div class="pageQr"><img id="pageQrImage" alt="QR-код страницы" hidden><p id="pageQrStatus" role="status">Создание QR-кода…</p></div>';
       break;
   }
   if (sections.some((x) => x[0] === s.panel) || ["amo", "adblock", "security", "keys", "search", "startup", "language", "accessibility", "mediaPrefs", "settings", "import"].includes(s.panel))
@@ -2613,7 +2635,6 @@ document.onclick = async (e) => {
     return cmd("panel", "reader");
   }
   if (a === "qr") {
-    qr = await cmd("qr");
     return cmd("panel", "qr");
   }
   if (a === "dl") {

@@ -22,6 +22,7 @@ jobs:
       - run: node tools/test-stage6-speech.js
       - run: node tools/test-stage7-registry.js
       - run: node tools/test-stage8.js
+      - run: node --check src/ui.js
       - run: node --check src/media-page.js
       - name: Prepare verified local speech runtime
         shell: pwsh
@@ -33,13 +34,13 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - name: Test Windows installation and upgrade
-        if: inputs.stage == '8' || inputs.stage == '9'
+        if: inputs.stage == '8' || inputs.stage == '9' || inputs.stage == '10'
         shell: pwsh
         env:
-          TEST_PACKAGED_UI: ${{ inputs.stage == '9' && 'true' || 'false' }}
+          TEST_PACKAGED_UI: ${{ (inputs.stage == '9' || inputs.stage == '10') && 'true' || 'false' }}
         run: ./tools/test-windows-install.ps1
       - uses: actions/upload-artifact@v4
-        if: inputs.stage == '8' || inputs.stage == '9'
+        if: inputs.stage == '8' || inputs.stage == '9' || inputs.stage == '10'
         with:
           name: VOID-Stage-${{ inputs.stage }}-Windows-Evidence
           path: stage8-evidence/
