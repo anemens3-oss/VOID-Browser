@@ -20,7 +20,8 @@ body.profile-chrome #surface #wall[data-default=true]{background:#393939!importa
 body.profile-chrome #surface .chromeSearch {background:#fff!important;color:#333;border:0!important;height:48px;box-shadow:0 1px 5px #0002}
 body.profile-chrome #surface .chromeSearch :is(input,button,svg){color:#242424!important;background:transparent}
 body.profile-chrome #surface .chromeSearch input::placeholder{color:#626262}
-body.profile-chrome #surface .chromeTiles {grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:8px}
+body.profile-chrome #surface .chromeTiles {grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;max-width:640px}
+@media(max-width:850px){body.profile-chrome #surface .chromeTiles {grid-template-columns:repeat(auto-fit,minmax(70px,1fr))}}
 body.profile-firefox #surface #wall[data-default=true]{background:#131217!important}
 body.profile-firefox #surface .start-firefox {max-width:1120px;padding-top:32px}
 body.profile-firefox #surface .ffTopRow {justify-content:flex-start;margin-bottom:32px}
@@ -68,6 +69,13 @@ body.profile-zen #rail .tabs .tab.active {border:0;background:#ffffff20}
 body.profile-void #surface .voidHero {gap:13px}
 body.profile-void #surface .voidSearch {border-radius:14px!important;box-shadow:0 3px 10px #0002}
 body.profile-void #rail .tabs .tab.active {border:0;box-shadow:inset 2px 0 currentColor;border-radius:6px;background:#ffffff1a}
+body.profile-chrome #surface .googleWordmark {font-family:"Segoe UI",sans-serif;font-weight:500;letter-spacing:-.07em}
+body.profile-chrome #surface .googleWordmark span:nth-child(1),
+body.profile-chrome #surface .googleWordmark span:nth-child(4) {color:#4285f4}
+body.profile-chrome #surface .googleWordmark span:nth-child(2),
+body.profile-chrome #surface .googleWordmark span:nth-child(6) {color:#ea4335}
+body.profile-chrome #surface .googleWordmark span:nth-child(3) {color:#fbbc05}
+body.profile-chrome #surface .googleWordmark span:nth-child(5) {color:#34a853}
 /* Chrome is connected to its toolbar; Brave is a detached pill; Opera uses a compact tab island. */
 body.profile-chrome #strip .tabs {gap:0;--tab-width:220px}
 body.profile-chrome #strip .tabs .tab {height:33px;padding-inline:8px;max-width:220px;border-radius:11px 11px 0 0!important}

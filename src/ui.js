@@ -235,7 +235,9 @@ function tabList() {
     '<div class="tabs">' +
     a
       .map((x) => {
+        const voidHome = p.designProfile === "void" && !x.url && !x.private;
         const tabIcon = x.loading ? icons["rotate-cw"]
+          : voidHome ? '<span class="newTabGlyph">' + icons.house + '</span>'
           : !x.url ? '<span class="newTabGlyph">' + (icons.compass || icons.globe) + '</span>'
           : x.favicon ? '<img class="favicon" alt="" src="' + esc(x.favicon) + '">'
           : x.private ? icons.glasses : icons.globe;
@@ -256,7 +258,7 @@ function tabList() {
           (x.id === t.id ? "active" : "") +
           (x.loading ? " loading" : "") +
           '">' +
-          btn("select", "", x.url || "Новая вкладка", x.title || x.url || "Новая вкладка", x.id)
+          btn("select", "", x.url || (voidHome ? "Главная" : "Новая вкладка"), voidHome ? "Главная" : x.title || x.url || "Новая вкладка", x.id)
             .replace("<button",'<button aria-pressed="'+(x.id===t.id)+'"')
             .replace('<span class="cut">', tabIcon + '<span class="cut">') +
           btn("close", "x", "Закрыть", "", x.id).replace("<button",'<button aria-label="Закрыть вкладку '+esc(x.title||"Новая вкладка")+'"') +
@@ -678,6 +680,7 @@ function render(next, force = false) {
     isLightStyle ? "" : "dark",
     side ? "vertical" : unifiedDesignProfile(p) ? "unified" : "horizontal",
     "profile-" + p.designProfile,
+    p.designProfile === "void" && (!wallBg || wallBg === "art-0") ? "voidDefaultWall" : "",
     "scheme-" + (p.colorScheme || "default"),
     sp.style,
     isGlass ? "Glass" : "",
@@ -717,7 +720,17 @@ function render(next, force = false) {
     "--custom-ink": p.customInk,
     "--custom-line": p.customLine,
     "--custom-accent": p.customAccent,
+    "--void-scale": String(p.voidHomeScale / 100),
+    "--void-density": String(p.voidHomeDensity / 100),
+    "--void-outline-width": p.voidOutlineWidth + "px",
+    "--void-outline-bright": p.voidOutlineBright + "%",
+    "--void-outline-angle": p.voidOutlineAngle + "deg",
+    "--void-outline-speed": p.voidOutlineSpeed + "s",
+    "--void-outline-direction": p.voidOutlineDirection === "reverse" ? "reverse" : "normal",
+    "--void-font": p.voidHomeFont === "serif" ? "Georgia, serif" : p.voidHomeFont === "mono" ? "Consolas, monospace" : '"Segoe UI Variable", "Segoe UI", sans-serif',
+    "--void-home-radius": p.voidHomeShape === "round" ? "999px" : p.voidHomeShape === "soft" ? "12px" : "2px",
   };
+  document.body.classList.toggle("voidOutlineMotion", !!(p.voidOutlineMotion && p.motion && !p.reducedMotion));
   for (let k in css) document.body.style.setProperty(k, css[k]);
   $("welcome").hidden = s.welcomed;
   if (!s.welcomed) {
@@ -1096,6 +1109,11 @@ async function weatherNow() {
   if (!result || result.error) { el.textContent = result?.error || "Погода недоступна. Проверьте соединение."; return; }
   const unit = p.weatherUnit === "F" ? "°F" : "°C";
   const icon = result.code === 0 ? "sun" : result.code <= 3 ? "cloud-sun" : result.code <= 48 ? "cloud-fog" : result.code <= 82 ? "cloud-rain" : result.code <= 86 ? "cloud-snow" : "cloud-lightning";
+  if (p.designProfile === "void") {
+    el.innerHTML = '<div class="voidWeatherMain"><strong>' + esc(result.temperature) + unit + '</strong>' + (icons[icon] || icons["cloud-sun"] || "") + '</div><span>' + esc(result.description) + '</span><small>Ощущается ' + esc(result.feels) + unit + (result.stale ? ' · сохранённые данные' : '') + '</small><button type="button" class="voidCity" data-act="weatherSetup">' + esc(result.city) + ' · Изменить</button>' +
+      (result.forecast?.length ? '<div class="voidForecast" aria-label="Ближайшие часы">' + result.forecast.map(n => '<span>' + (icons["cloud"] || "") + esc(n) + unit + '</span>').join("") + '</div>' : "");
+    return;
+  }
   el.innerHTML = '<strong>' + icons[icon] + esc(result.city) + ' · ' + esc(result.temperature) + unit + '</strong><span>' + esc(result.description) + (result.stale ? ' · сохранённые данные' : '') + '</span><small>Ощущается ' + esc(result.feels) + unit + ' · Влажность ' + esc(result.humidity) + '% · Ветер ' + esc(result.wind) + ' км/ч</small>' + (p.widgetSize === "expanded" ? '<small>Ближайшие часы: ' + result.forecast.map(x => esc(x) + unit).join(' · ') + '</small>' : '');
 }
 setInterval(() => {
@@ -1636,6 +1654,18 @@ function panels() {
         "</div>" +
         field("fit", "Масштаб", ["cover", "contain", "auto"]) +
         "<h3>Стартовая страница</h3>" +
+        field("voidHomeFont", "Шрифт VOID Original", ["system", "serif", "mono"]) +
+        field("voidHomeShape", "Форма поиска и быстрых кнопок VOID", ["round", "soft", "square"]) +
+        field("voidHomeScale", "Размер элементов VOID, %", [70, 130]) +
+        field("voidHomeDensity", "Плотность фона VOID, %", [50, 150]) +
+        field("voidHomeLogo", "Название VOID на стартовой странице") +
+        field("voidWeatherVisible", "Показывать погоду в VOID Original") +
+        field("voidOutlineWidth", "Толщина контура VOID, px", [0, 4]) +
+        field("voidOutlineBright", "Яркость контура VOID, %", [0, 100]) +
+        field("voidOutlineAngle", "Угол контура VOID", [0, 360]) +
+        field("voidOutlineMotion", "Анимация контура VOID") +
+        field("voidOutlineSpeed", "Период анимации VOID, с", [2, 20]) +
+        field("voidOutlineDirection", "Направление анимации VOID", ["forward", "reverse"]) +
         field("clock", "Время и дата") +
         field("clock24", "24-часовой формат") +
         field("date", "Показывать дату") +
@@ -1922,6 +1952,23 @@ document.onclick = async (e) => {
   let b = e.target.closest("[data-act]");
   if (!b) return;
   let { act: a, val: v } = b.dataset;
+  if (a === "focus") { $("surface").querySelector(".home .search input")?.focus(); return; }
+  if (a === "weatherSetup") {
+    const dialog = document.createElement("dialog");
+    dialog.className = "quickBmDlg";
+    dialog.innerHTML = '<h3>Погода</h3><form><label for="voidWeatherCity">Город</label><input id="voidWeatherCity" required minlength="2" maxlength="60" placeholder="Например, Берлин" value="' + esc(p.weatherCity || "") + '"><p>Для прогноза название города передаётся Open-Meteo.</p><div class="flex"><button type="button" class="btn">Отмена</button><button type="submit" class="btn">Сохранить</button></div></form>';
+    dialog.querySelector('button[type="button"]').onclick = () => dialog.close();
+    dialog.querySelector("form").onsubmit = async (event) => {
+      event.preventDefault();
+      const city = dialog.querySelector("input").value.trim();
+      if (!/^[\p{L}\p{M} .'-]{2,60}$/u.test(city)) { dialog.querySelector("input").setCustomValidity("Введите название города"); dialog.querySelector("input").reportValidity(); return; }
+      await cmd("prefs", { weather: true, weatherCity: city });
+      dialog.close();
+    };
+    dialog.querySelector("input").oninput = (event) => event.target.setCustomValidity("");
+    dialog.onclose = () => dialog.remove();
+    document.body.append(dialog); dialog.showModal(); return;
+  }
   if (a === "metrics") return updateMetrics();
   if (a === "aiToggleDrawer") { if (typeof toggleAiDrawer === "function") toggleAiDrawer(); return; }
   if (a === "aiOpenSettings") { if (typeof toggleAiDrawer === "function") toggleAiDrawer(false); cmd("panel", "ai"); return; }
