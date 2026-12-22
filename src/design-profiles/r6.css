@@ -2,6 +2,13 @@
 body #strip .tabs .tab button:first-child {gap:8px;align-items:center;padding-inline:5px;line-height:1.3}
 body #strip .tabs .tab button .cut {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body #strip .tabs .tab,body #strip .tabs .tab * {-webkit-app-region:no-drag}
+body #strip .tabs .group {border-left:3px solid var(--group-color,var(--accent));padding-left:6px;color:var(--group-color,var(--ink))}
+body .groupPalette {display:flex;gap:8px;margin:12px 0}
+body .groupPalette label {display:grid;place-items:center;width:34px;height:34px;cursor:pointer}
+body .groupPalette input {position:absolute;width:1px;height:1px;opacity:0}
+body .groupPalette span {width:20px;height:20px;border-radius:50%;border:2px solid #fff4}
+body .groupPalette input:checked+span {outline:2px solid var(--ink);outline-offset:3px}
+body .groupPalette input:focus-visible+span {outline:2px solid var(--accent);outline-offset:4px}
 body #strip .tabs .tab:not([data-pin=true]) [data-act=close] {flex-basis:22px}
 body #strip .tabs .tab button:focus-visible,body #rail .tabs .tab button:focus-visible {outline-offset:-2px;outline:2px solid currentColor}
 body #surface .home button:focus-visible {outline:2px solid currentColor;outline-offset:2px}

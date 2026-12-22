@@ -1432,7 +1432,16 @@ async function command(c, v) {
       break;
     case "group": {
       let x = tabs.find((x) => x.id === v.id);
-      if (x) x.group = String(v.name).slice(0, 30);
+      if (x) {
+        const name = String(v.name || "").trim().slice(0, 30);
+        const colors = new Set(["#8ab4f8", "#e57373", "#ffb74d", "#81c784", "#ba91e8", "#80cbc4"]);
+        const color = colors.has(v.color) ? v.color : (colors.has(x.groupColor) ? x.groupColor : "#8ab4f8");
+        const members = x.group ? tabs.filter((tab) => tab.space === x.space && tab.group === x.group) : [x];
+        for (const member of members) {
+          member.group = name;
+          member.groupColor = name ? color : "";
+        }
+      }
       break;
     }
     case "move": {

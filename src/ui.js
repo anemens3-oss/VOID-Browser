@@ -242,7 +242,7 @@ function tabList() {
         let g =
           x.group && x.group !== group
             ? '<button type="button" class="group" data-act="toggleGroup" data-val="' + esc(x.group) +
-              '" aria-expanded="' + !collapsedGroups.has(x.group) + '" title="Свернуть или развернуть группу">' +
+              '" style="--group-color:' + (["#8ab4f8", "#e57373", "#ffb74d", "#81c784", "#ba91e8", "#80cbc4"].includes(x.groupColor) ? x.groupColor : "#8ab4f8") + '" aria-expanded="' + !collapsedGroups.has(x.group) + '" title="Свернуть или развернуть группу">' +
               (collapsedGroups.has(x.group) ? icons["chevron-right"] : icons["chevron-down"]) +
               '<span class="cut">' + esc(x.group) + '</span></button>'
             : "";
@@ -1759,7 +1759,11 @@ function panels() {
       body =
         '<input id="name" placeholder="Название группы" value="' +
         esc(t.group) +
-        '">' +
+        '"><div class="groupPalette" role="radiogroup" aria-label="Цвет группы">' +
+        ["#8ab4f8", "#e57373", "#ffb74d", "#81c784", "#ba91e8", "#80cbc4"].map((color, index) =>
+          '<label title="Цвет ' + (index + 1) + '"><input type="radio" name="groupColor" value="' + color + '"' +
+          (color === (t.groupColor || "#8ab4f8") ? ' checked' : '') +
+          '><span style="background:' + color + '"></span></label>').join("") + '</div>' +
         action("group", "Применить");
       break;
     case "tabs":
@@ -2513,7 +2517,7 @@ document.onclick = async (e) => {
     return cmd("download", { id: +id, op });
   }
   if (a === "group") {
-    await cmd("group", { id: t.id, name: $("name").value });
+    await cmd("group", { id: t.id, name: $("name").value, color: document.querySelector('input[name="groupColor"]:checked')?.value });
     return cmd("panel", "");
   }
   if (["rename", "create"].includes(a)) {

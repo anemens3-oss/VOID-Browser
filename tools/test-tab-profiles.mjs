@@ -70,16 +70,23 @@ try {
   await page.evaluate(id => window.void.command('pin', id), moveIds[0]);
   const pinned = await page.evaluate(() => window.void.command('state'));
   assert.ok(pinned.tabs.find(tab => tab.id === moveIds[0]).pin, 'pin did not update tab state');
-  await page.evaluate(id => window.void.command('group', { id, name: 'Research' }), moveIds[1]);
-  assert.equal((await page.evaluate(() => window.void.command('state'))).tabs.find(tab => tab.id === moveIds[1]).group, 'Research', 'tab group was not set');
-  await page.evaluate(id => window.void.command('group', { id, name: 'Reading' }), moveIds[1]);
-  assert.equal((await page.evaluate(() => window.void.command('state'))).tabs.find(tab => tab.id === moveIds[1]).group, 'Reading', 'tab group rename failed');
+  const groupedIds = [moveIds[1], restored.tabs[2].id];
+  for (const id of groupedIds) await page.evaluate(tabId => window.void.command('group', { id: tabId, name: 'Research' }), id);
+  await page.evaluate(id => window.void.command('group', { id, name: 'Reading', color: '#81c784' }), groupedIds[0]);
+  const grouped = await page.evaluate(() => window.void.command('state'));
+  assert.ok(groupedIds.every(id => grouped.tabs.find(tab => tab.id === id)?.group === 'Reading'), 'group rename did not update all members');
+  assert.ok(groupedIds.every(id => grouped.tabs.find(tab => tab.id === id)?.groupColor === '#81c784'), 'group color did not update all members');
+  await page.evaluate(async id => { await window.void.command('select', id); await window.void.command('panel', 'group'); }, groupedIds[0]);
+  await page.waitForFunction(() => !!document.querySelector('.groupPalette'));
+  await page.locator('input[name="groupColor"][value="#ffb74d"]').check();
+  await page.locator('[data-act="group"]').click();
+  await page.waitForFunction(async id => (await window.void.command('state')).tabs.find(tab => tab.id === id)?.groupColor === '#ffb74d', groupedIds[0]);
   const blank = await page.evaluate(async () => { await window.void.command('new'); return (await window.void.command('state')).activeId; });
   await page.evaluate(id => window.void.command('close', id), blank);
   await page.evaluate(() => window.void.command('undo'));
   const blankRestored = await page.evaluate(() => window.void.command('state'));
   assert.ok(blankRestored.tabs.some(tab => tab.active && !tab.url), 'blank tab did not restore');
-  console.log('Interaction checks: double-click close, restore page and blank tab, drag reorder, pin and group rename passed');
+  console.log('Interaction checks: double-click close, restore page and blank tab, drag reorder, pin, group rename and color passed');
   await page.setViewportSize({ width: 790, height: 520 });
   const countNow = (await page.evaluate(() => window.void.command('state'))).tabs.length;
   for (let count = countNow; count < 20; count++) await page.evaluate(() => window.void.command('new'));
@@ -107,6 +114,19 @@ try {
   await page.locator(`#strip .tab[data-tab="${activeNew}"] [data-act=close]`).click();
   await page.waitForFunction(async () => (await window.void.command('state')).tabs.length === 20);
   console.log('New-tab and close buttons passed at narrow width');
+  const sourceId = (await page.evaluate(() => window.void.command('state'))).tabs.find(tab => tab.url)?.id;
+  assert.ok(sourceId, 'tab context source missing');
+  await page.locator(`#strip .tab[data-tab="${sourceId}"]`).click({ button: 'right' });
+  let popup;
+  for (let attempt = 0; attempt < 20 && !popup; attempt++) {
+    popup = browser.contexts().flatMap(context => context.pages()).find(item => item.url().endsWith('/src/popup.html'));
+    if (!popup) await page.waitForTimeout(100);
+  }
+  assert.ok(popup, 'tab context menu did not open');
+  await popup.waitForFunction(() => document.getElementById('root')?.dataset.kind === 'context');
+  await popup.locator('[data-op="tabDup"]').click();
+  await page.waitForFunction(async () => (await window.void.command('state')).tabs.length === 21);
+  console.log('Tab context menu duplicate action passed');
   console.log(JSON.stringify(results.map(({ profile, count, widths, stripHeight, overflow }) => ({ profile, count, minWidth: Math.min(...widths), maxWidth: Math.max(...widths), stripHeight, overflow }))));
 } finally {
   await browser.close();
