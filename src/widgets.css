@@ -86,3 +86,25 @@ body.profile-void .wItem { border-color: #b69b7559; }
   .wSettingsButton { position: sticky; display: block; bottom: 4px; margin: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .wMotion .wItem { animation: none; } }
+
+/* Reserve space for widgets and personalization controls in the landing grid. */
+#surface.landing:has(> .wDock) {
+  grid-template-rows: minmax(min-content, 1fr) auto auto !important;
+}
+#surface.landing:has(> .wDock) > .wDock {
+  grid-area: 2 / 1;
+  position: relative; inset: auto; margin: 12px 18px;
+  width: min(680px, calc(100% - 36px)); max-height: min(42vh, 420px);
+  justify-self: end; display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  align-items: start; overflow: auto; z-index: 1;
+}
+#surface.landing:has(> .wDock) > .wDock[data-position="left"] { justify-self: start; }
+#surface.landing:has(> .wDock) > .wDock[data-position="bottom"] { width: calc(100% - 36px); }
+#surface.landing:has(> .wDock) > .wSettingsButton,
+body[class*="profile-"] #surface.landing:has(> .wDock) > .customize {
+  grid-area: 3 / 1; position: relative; inset: auto; align-self: center;
+  margin: 8px 18px 14px; z-index: 5;
+}
+#surface.landing:has(> .wDock) > .wSettingsButton { justify-self: start; }
+body[class*="profile-"] #surface.landing:has(> .wDock) > .customize { justify-self: end; }

@@ -39,6 +39,16 @@ try{
   const first=await image();
   assert(first.startsWith("data:image/png;base64,"));
   await fs.writeFile(".tools/stage10-qr.png",Buffer.from(first.split(",")[1],"base64"));
+  await page.locator('[data-act="qrZoom"]').click();
+  await page.locator("#pageQrDialog[open]").waitFor();
+  await page.locator('[data-act="qrClose"]').click();
+  await page.locator('[data-act="qrCopy"]').click();
+  assert.equal(await app.evaluate(({clipboard})=>clipboard.readText()),base+"/first");
+  const saved=path.resolve(".tools/stage10-qr-save.png");
+  await app.evaluate(({dialog},f)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:f});},saved);
+  await page.locator('[data-act="qrSave"]').click();
+  await page.waitForFunction(()=>document.querySelector("#pageQrStatus")?.textContent.includes("сохранён"));
+  assert.deepEqual(await fs.readFile(saved),Buffer.from(first.split(",")[1],"base64"));
   await command("panel","qr");
   await navigate(base+"/second");
   await command("panel","qr");

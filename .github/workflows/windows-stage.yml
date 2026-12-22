@@ -24,6 +24,17 @@ jobs:
       - run: node tools/test-stage8.js
       - run: node --check src/ui.js
       - run: node --check src/media-page.js
+      - name: Test Stage 10 browser imports
+        if: inputs.stage == '10'
+        run: node tools/test-stage10-browser-import.js
+      - name: Test Stage 10 QR and interface
+        if: inputs.stage == '10'
+        env:
+          VOID_ELECTRON: node_modules/electron/dist/electron.exe
+        run: |
+          node -e "require('fs').mkdirSync('.tools',{recursive:true})"
+          node tools/test-stage10-qr.mjs
+          node tools/test-stage10-features.mjs
       - name: Prepare verified local speech runtime
         shell: pwsh
         run: ./tools/prepare-windows-speech.ps1

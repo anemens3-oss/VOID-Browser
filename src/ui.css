@@ -358,6 +358,9 @@ h3 {
   image-rendering: pixelated;
 }
 .pageQr img[hidden] { display: none; }
+.pageQrUrl { max-width: 100%; overflow-wrap: anywhere; color: var(--muted); }
+.pageQrDialog { max-width: 90vw; max-height: 90vh; background: var(--bar); color: var(--ink); border: 1px solid var(--border); border-radius: 12px; }
+.pageQrDialog img { display: block; width: min(65vh, 70vw); height: auto; margin: 8px; }
 .wrap .row select {
   max-width: 45%;
 }

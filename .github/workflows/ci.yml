@@ -46,6 +46,15 @@ jobs:
         run: |
           test -s linux-review/*.AppImage
           test -s linux-review/*.deb
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux' && inputs.cross_platform
+        with:
+          name: VOID-Stage-10-Linux-Review
+          path: |
+            linux-review/*.AppImage
+            linux-review/*.deb
+          if-no-files-found: error
+          retention-days: 30
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -68,6 +77,24 @@ jobs:
         with:
           gradle-version: 9.4.1
       - run: gradle -p android :app:assembleMobileDebug :app:assembleTvDebug
+      - name: Verify review APK signatures
+        if: inputs.cross_platform
+        shell: bash
+        run: |
+          signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          for apk in android/app/build/outputs/apk/{mobile,tv}/debug/*.apk; do
+            test -s "$apk"
+            "$signer" verify "$apk"
+          done
+      - uses: actions/upload-artifact@v4
+        if: inputs.cross_platform
+        with:
+          name: VOID-Stage-10-Android-Debug-Review
+          path: |
+            android/app/build/outputs/apk/mobile/debug/*.apk
+            android/app/build/outputs/apk/tv/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
   ios:
     runs-on: macos-latest
     timeout-minutes: 20

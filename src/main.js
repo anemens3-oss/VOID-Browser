@@ -2421,8 +2421,27 @@ async function command(c, v) {
         show("");
       }
       return;
-    case "qr":
-      return t.url ? require("qrcode").toDataURL(t.url) : "";
+    case "qr": {
+      const url = safe(t.url || "");
+      return url ? require("qrcode").toDataURL(url, {width:768, margin:4, errorCorrectionLevel:"M"}) : "";
+    }
+    case "qrCopy": {
+      const url = safe(t.url || "");
+      if (!url) return {ok:false};
+      clipboard.writeText(url);
+      return {ok:true};
+    }
+    case "qrSave": {
+      try {
+        const url = safe(t.url || "");
+        if (!url) return {ok:false,error:"Адрес страницы не поддерживается"};
+        const png = await require("qrcode").toDataURL(url, {width:768, margin:4, errorCorrectionLevel:"M"});
+        const result = await dialog.showSaveDialog(win, {defaultPath:"void-page-qr.png",filters:[{name:"PNG",extensions:["png"]}]});
+        if (result.canceled || !result.filePath) return {ok:false,canceled:true};
+        await fs.promises.writeFile(result.filePath, Buffer.from(png.split(",")[1],"base64"));
+        return {ok:true};
+      } catch { return {ok:false,error:"Не удалось сохранить QR-код"}; }
+    }
     case "read":
       if (w)
         return w.executeJavaScriptInIsolatedWorld(1001, [
@@ -2503,9 +2522,23 @@ async function command(c, v) {
       break;
     }
     case "import": {
-      let f = await pick(["html", "htm"]);
+      let f = await pick(["html", "htm", "json"]);
       if (f) return fs.readFileSync(f, "utf8");
       return "";
+    }
+    case "importBookmarks": {
+      const input = Array.isArray(v?.entries) ? v.entries : [];
+      const cleanEntries = items(input);
+      const seen = new Set(data.bookmarks.map(b => b.url));
+      const added = [];
+      for (const b of cleanEntries) if (!seen.has(b.url)) { seen.add(b.url); added.push(b); }
+      const room = Math.max(0, 10000 - data.bookmarks.length);
+      const accepted = added.slice(0, room);
+      data.bookmarks = [...data.bookmarks, ...accepted];
+      lastBookmarks = null;
+      emit(true);
+      return {ok:true, added:accepted.length, skipped:cleanEntries.length-added.length,
+        failed:Math.max(0, Number(v?.invalid)||0) + input.length-cleanEntries.length + added.length-accepted.length};
     }
     case "merge": {
       let urls = new Set(data.bookmarks.map((b) => b.url));

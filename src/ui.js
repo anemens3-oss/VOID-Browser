@@ -143,7 +143,7 @@ function loadPageQr() {
   if (!image || !status) return;
   const url = t?.url || "";
   const request = ++qrRequest;
-  if (!url) { status.textContent = "Сначала откройте страницу."; return; }
+  if (!/^https?:\/\//i.test(url)) { status.textContent = "QR доступен для страниц HTTP и HTTPS."; return; }
   const display = (data) => {
     if (request !== qrRequest || $("pageQrImage") !== image || t?.url !== url) return;
     if (typeof data !== "string" || !data.startsWith("data:image/png;base64,")) {
@@ -2003,7 +2003,10 @@ function panels() {
         'px"><p id="reader"></p></div>';
       break;
     case "qr":
-      body = '<div class="pageQr"><img id="pageQrImage" alt="QR-код страницы" hidden><p id="pageQrStatus" role="status">Создание QR-кода…</p></div>';
+      body = '<div class="pageQr"><img id="pageQrImage" alt="QR-код страницы" hidden><p id="pageQrStatus" role="status">Создание QR-кода…</p>' +
+        '<p class="pageQrUrl">' + esc(t?.url || "") + '</p><div class="actionRow">' +
+        action("qrZoom","Увеличить") + action("qrSave","Сохранить PNG") + action("qrCopy","Копировать ссылку") +
+        '</div><dialog id="pageQrDialog" class="pageQrDialog"><img alt="Увеличенный QR-код"><button type="button" class="btn" data-act="qrClose">Закрыть</button></dialog></div>';
       break;
   }
   if (sections.some((x) => x[0] === s.panel) || ["amo", "adblock", "security", "keys", "search", "startup", "language", "accessibility", "mediaPrefs", "settings", "import"].includes(s.panel))
@@ -2616,13 +2619,19 @@ document.onclick = async (e) => {
   if (a === "backupTabs") return cmd("backup", true);
   if (a === "backup") return cmd("backup", false);
   if (a === "import") {
-    let raw = await cmd("import");
-    if (!raw) return;
-    let doc = new DOMParser().parseFromString(raw, "text/html");
-    let links = [...doc.querySelectorAll("a[href]")]
-      .filter((a) => /^https?:\/\//i.test(a.getAttribute("href")))
-      .map((a) => ({ url: a.href, title: a.textContent }));
-    await cmd("merge", links);
+    try {
+      const raw = await cmd("import");
+      if (!raw) return;
+      const parsed = parseBookmarkExport(raw);
+      const result = await cmd("importBookmarks", parsed);
+      lastImportMsg = {ok:true,text:"Добавлено: " + result.added + ". Пропущено: " + result.skipped + ". Ошибок: " + result.failed + "."};
+    } catch (e) {
+      lastImportMsg = {ok:false,text:"Не удалось импортировать файл: " + (e.message || "неверный формат")};
+    }
+    render(await cmd("state"), true);
+    const status = document.querySelector(".importStatus");
+    if (status) status.textContent = lastImportMsg.text;
+    else alert(lastImportMsg.text);
     return;
   }
   if (a === "pip") {
@@ -2636,6 +2645,18 @@ document.onclick = async (e) => {
   }
   if (a === "qr") {
     return cmd("panel", "qr");
+  }
+  if (a === "qrZoom") {
+    const image = $("pageQrImage"), dlg = $("pageQrDialog");
+    if (image?.src && !image.hidden && dlg) { dlg.querySelector("img").src = image.src; dlg.showModal(); }
+    return;
+  }
+  if (a === "qrClose") { $("pageQrDialog")?.close(); return; }
+  if (a === "qrSave" || a === "qrCopy") {
+    const result = await cmd(a);
+    if (!result?.canceled && $("pageQrStatus")) $("pageQrStatus").textContent =
+      result?.ok ? (a === "qrCopy" ? "Ссылка скопирована." : "QR-код сохранён.") : result?.error || "Действие недоступно.";
+    return;
   }
   if (a === "dl") {
     let [id, op] = v.split(" ");
