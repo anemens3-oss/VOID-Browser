@@ -1,6 +1,7 @@
 import { _electron } from "playwright-core";
 import assert from "node:assert/strict";
 import path from "node:path";
+import { PNG } from "pngjs";
 let app;
 try {
   app=await _electron.launch({executablePath:path.resolve(process.env.VOID_ELECTRON || ".tools/electron/electron.exe"),
@@ -16,7 +17,7 @@ try {
     await page.waitForTimeout(300);
     const r=await page.evaluate(()=>{
       const tab=document.querySelector("#strip .tab.active"),nav=document.querySelector("#nav");
-      const rect=e=>{const r=e.getBoundingClientRect();return {bottom:r.bottom,top:r.top,width:r.width};};
+      const rect=e=>{const r=e.getBoundingClientRect();return {left:r.left,bottom:r.bottom,top:r.top,width:r.width};};
       const curves=["::before","::after"].map(p=>getComputedStyle(tab,p).clipPath);
       const pseudo=getComputedStyle(tab,"::before");
       const details=[pseudo.display,pseudo.position,pseudo.left,pseudo.bottom,pseudo.width,pseudo.height,pseudo.backgroundColor];
@@ -25,7 +26,16 @@ try {
     assert(Math.abs(r.tab.bottom-r.nav.top)<=1,id+" tab joins toolbar");
     assert(r.curves.every(c=>c.startsWith("path(")),id+" has curved joins");
     if(id==="void")assert(r.search<=660,id+" search maximum width");
-    await page.screenshot({path:".tools/curves-"+id+".png"});
+    const screenshot=await page.screenshot({path:".tools/curves-"+id+".png"});
+    const png=PNG.sync.read(screenshot);
+    const pixel=(x,y)=>[...png.data.subarray((Math.round(y)*png.width+Math.round(x))*4,(Math.round(y)*png.width+Math.round(x))*4+3)];
+    const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+    const surface=pixel(r.tab.left+30,r.nav.top+2);
+    const outside=pixel(r.tab.left-24,r.tab.bottom-2);
+    for(const x of [r.tab.left-2,r.tab.left+r.tab.width+2]){
+      assert(distance(pixel(x,r.tab.bottom-2),surface)<distance(outside,surface),
+        id+" lower curve must be visible in the rendered screenshot");
+    }
     console.log(id,JSON.stringify(r));
   }
 }finally{if(app){const p=app.process();await Promise.race([app.close().catch(()=>{}),new Promise(r=>setTimeout(r,4000))]);if(p.exitCode===null)p.kill();}}

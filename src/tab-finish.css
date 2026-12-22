@@ -7,6 +7,7 @@ body:is(.profile-chrome,.profile-edge,.profile-void) #nav {
   background: var(--joined-tab-surface) !important;
   border-top: 0 !important;
   border-bottom: 0 !important;
+  box-shadow: none !important;
 }
 body.Glass:not(.zeroGlass):not(.stealth):not(.acrylic):is(.profile-chrome,.profile-edge,.profile-void).horizontal #nav {
   background-color: var(--joined-tab-surface) !important;
@@ -17,12 +18,13 @@ body.acrylic:is(.profile-chrome,.profile-edge,.profile-void).horizontal #nav {
   background: var(--joined-tab-surface) !important;
 }
 body:is(.profile-chrome,.profile-edge,.profile-void) #strip {
-  border-bottom: 0 !important;
+  border: 0 !important;
+  box-shadow: none !important;
 }
 body:is(.profile-chrome,.profile-edge,.profile-void) #strip .tabs {
   align-items: flex-end !important;
-  gap: 18px !important;
-  padding-inline: 16px;
+  gap: 26px !important;
+  padding-inline: 24px;
   height: 100% !important;
   box-sizing: border-box;
   padding-bottom: 0 !important;
@@ -51,8 +53,8 @@ body:is(.profile-chrome,.profile-edge,.profile-void) #strip .tabs .tab.active::a
   position: absolute;
   top: auto !important;
   bottom: 0 !important;
-  width: 14px !important;
-  height: 14px !important;
+  width: 20px !important;
+  height: 20px !important;
   pointer-events: none;
   z-index: 1;
   border: 0 !important;
@@ -60,16 +62,16 @@ body:is(.profile-chrome,.profile-edge,.profile-void) #strip .tabs .tab.active::a
   box-shadow: none !important;
 }
 body:is(.profile-chrome,.profile-edge,.profile-void) #strip .tabs .tab.active::before {
-  left: -14px !important;
+  left: -20px !important;
   right: auto !important;
   background: var(--joined-tab-surface) !important;
-  clip-path: path("M 0 14 Q 14 14 14 0 L 14 14 Z");
+  clip-path: path("M 0 20 A 20 20 0 0 0 20 0 L 20 20 Z");
 }
 body:is(.profile-chrome,.profile-edge,.profile-void) #strip .tabs .tab.active::after {
-  right: -14px !important;
+  right: -20px !important;
   left: auto !important;
   background: var(--joined-tab-surface) !important;
-  clip-path: path("M 14 14 Q 0 14 0 0 L 0 14 Z");
+  clip-path: path("M 20 20 A 20 20 0 0 1 0 0 L 0 20 Z");
 }
 /* VOID's tab controls override the joined defaults only in this profile. */
 body.profile-void.horizontal #strip .tabs .tab,
