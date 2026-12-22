@@ -14,7 +14,7 @@ let app;
 try{
   app=await _electron.launch({
     executablePath:path.resolve(process.env.VOID_ELECTRON || ".tools/electron/electron.exe"),
-    args:[".","--user-data-dir="+path.resolve(".tools/stage10-profile-"+Date.now())]
+    args:[...(process.env.VOID_PACKAGED ? [] : ["."]),"--user-data-dir="+path.resolve(".tools/stage10-profile-"+Date.now())]
   });
   await app.firstWindow();
   let page;

@@ -16,7 +16,7 @@ await fs.writeFile(fixture,`<!DOCTYPE NETSCAPE-Bookmark-file-1>
 let app;
 async function launch() {
   app=await _electron.launch({executablePath:path.resolve(process.env.VOID_ELECTRON || ".tools/electron/electron.exe"),
-    args:[".","--user-data-dir="+path.join(root,"profile")]});
+    args:[...(process.env.VOID_PACKAGED ? [] : ["."]),"--user-data-dir="+path.join(root,"profile")]});
   await app.firstWindow();
   let page;
   for(let i=0;i<100&&!page;i++){
