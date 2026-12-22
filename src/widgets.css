@@ -1,0 +1,88 @@
+#surface.landing { position: relative; }
+.wDock {
+  position: absolute; z-index: 3; bottom: 18px; right: 18px;
+  width: min(230px, 30%); max-height: 46%; overflow: auto;
+  display: flex; flex-direction: column; gap: 7px;
+  font-size: calc(13px * var(--w-scale, 1));
+  scrollbar-width: thin; color: var(--ink);
+}
+.wDock[data-position="left"] { left: 18px; right: auto; bottom: 42px; }
+.wDock[data-position="bottom"] {
+  left: 18px; right: 18px; width: auto; flex-direction: row; align-items: flex-end;
+  overflow-x: auto; max-height: 38%;
+}
+.wItem {
+  padding: .8em; min-width: 0; border: 1px solid var(--border);
+  border-radius: var(--radius, 10px);
+  background: color-mix(in srgb, var(--w-bg) calc(var(--w-opacity) * 100%), transparent);
+  backdrop-filter: blur(8px);
+}
+.wNoFill .wItem { background: transparent; backdrop-filter: none; }
+.wDock[data-position="bottom"] .wItem { flex: 0 0 min(220px, 75vw); }
+.wItem h3 { margin: 0 0 .55em; font-size: .9em; font-weight: 600; color: var(--muted); }
+.wRow, .wActions { display: flex; align-items: center; gap: 5px; }
+.wRow { justify-content: space-between; margin-block: 4px; }
+.wActions { flex-wrap: wrap; margin-block: 5px; }
+.wValue { font-size: 1.8em; font-variant-numeric: tabular-nums; }
+.wItem button, .wDialog button, .wSettingsButton {
+  font: inherit; color: inherit; border: 1px solid var(--border);
+  background: var(--card); border-radius: 6px; padding: 5px 8px; cursor: pointer;
+}
+.wItem button:hover, .wDialog button:hover, .wSettingsButton:hover { border-color: var(--muted); }
+.wItem input[type="number"] { width: 4.5em; }
+.wItem textarea {
+  box-sizing: border-box; width: 100%; min-height: 74px; resize: vertical;
+  color: inherit; background: transparent; border: 1px solid var(--border); border-radius: 5px;
+  font: inherit; padding: 6px;
+}
+.wSettingsButton {
+  position: absolute; z-index: 4; left: 12px; bottom: 8px;
+  font-size: 11px; opacity: .8;
+}
+.wMotion .wItem { animation: wReveal .18s ease-out; }
+@keyframes wReveal { from { opacity: .5; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+.wDialog {
+  color: var(--ink); background: var(--bar, #242629);
+  border: 1px solid var(--border); border-radius: 12px; padding: 18px;
+  width: min(480px, 85vw); max-height: 78vh; overflow: auto;
+}
+.wDialog::backdrop { background: #0007; }
+.wDialog header, .wDialog label { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.wDialog header h2 { font-size: 19px; margin: 0; }
+.wDialog label, .wDialog .wRow { padding-block: 5px; }
+.wDialog h3 { margin: 14px 0 5px; font-size: 14px; }
+.wDialog input:not([type="checkbox"]):not([type="range"]):not([type="color"]), .wDialog select {
+  max-width: 55%; color: inherit; background: var(--card); border: 1px solid var(--border); border-radius: 5px; padding: 5px;
+}
+.clockWidget[data-w-style] time { color: var(--w-clock-color) !important; }
+body.profile-void #surface .voidHero .clockWidget[data-w-style] time { color: var(--w-clock-color) !important; }
+.clockWidget[data-w-style="compact"] time { font-size: clamp(24px, 4vw, 56px) !important; }
+.clockWidget.wHorizontal { display: flex; align-items: baseline; justify-content: center; gap: 10px; }
+.wAnalog { width: clamp(70px, 10vw, 130px); aspect-ratio: 1; border: 1px solid var(--w-clock-color); border-radius: 50%; position: relative; }
+.wAnalog i, .wAnalog b { position: absolute; bottom: 50%; left: calc(50% - 1px); width: 2px; background: var(--w-clock-color); transform-origin: bottom; border-radius: 2px; }
+.wAnalog i { height: 34%; transform: rotate(var(--hour, 0deg)); }
+.wAnalog b { height: 43%; transform: rotate(var(--minute, 0deg)); }
+.wClockFace { display: flex; flex-direction: column; color: var(--w-clock-color); }
+.wClockFace.wHorizontal { flex-direction: row; align-items: baseline; gap: 7px; flex-wrap: wrap; }
+.wClockFace time { font-size: 1.8em; font-variant-numeric: tabular-nums; }
+.wClockFace[data-style="compact"] time { font-size: 1.2em; }
+.wClockFace span { font-size: .85em; }
+.wDockNative .clockWidget, .wDockNative .edgeClock, .wDockNative .voidWeather { display: none !important; }
+.landing:not(.wDockNative) .clockWidget, .landing:not(.wDockNative) .voidWeather {
+  zoom: var(--w-scale, 1); opacity: var(--w-opacity, 1);
+}
+.wClearFill .voidWeather .weatherWidget { background: transparent !important; backdrop-filter: none !important; }
+.wCustomFill .voidWeather .weatherWidget { background: var(--w-bg) !important; }
+.edgeClock .wAnalog { width: 22px; }
+body.profile-safari .wItem, body.profile-zen .wItem { border-radius: 10px; }
+body.profile-chrome .wItem, body.profile-edge .wItem { border-radius: 8px; }
+body.profile-void .wItem { border-color: #b69b7559; }
+@media (max-width: 760px) {
+  .wDock, .wDock[data-position="left"], .wDock[data-position="right"] {
+    position: relative; inset: auto; margin: 8px auto 28px;
+    width: min(90%, 420px); max-height: 32vh;
+  }
+  .wDock[data-position="bottom"] { position: relative; inset: auto; margin: 8px; }
+  .wSettingsButton { position: sticky; display: block; bottom: 4px; margin: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .wMotion .wItem { animation: none; } }

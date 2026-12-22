@@ -1086,6 +1086,7 @@ function render(next, force = false) {
       $("reader").textContent = article?.text || "Текст статьи не найден";
     tick();
   }
+  VoidWidgets.mount();
   tick();
   if (previous !== t.id && !t.url && !s.panel) $("address").focus();
   previous = t.id;
@@ -1106,7 +1107,13 @@ async function weatherNow() {
   el.textContent = "Проверяем погоду…";
   const result = await cmd("weather");
   if (!el.isConnected) return;
-  if (!result || result.error) { el.textContent = result?.error || "Погода недоступна. Проверьте соединение."; return; }
+  if (!result || result.error) {
+    el.textContent = result?.error || "Погода недоступна. Проверьте соединение.";
+    const retry = document.createElement("button");
+    retry.type = "button"; retry.textContent = "Повторить";
+    retry.onclick = () => { void weatherNow(); };
+    el.append(retry); return;
+  }
   const unit = p.weatherUnit === "F" ? "°F" : "°C";
   const icon = result.code === 0 ? "sun" : result.code <= 3 ? "cloud-sun" : result.code <= 48 ? "cloud-fog" : result.code <= 82 ? "cloud-rain" : result.code <= 86 ? "cloud-snow" : "cloud-lightning";
   if (p.designProfile === "void") {
@@ -1658,6 +1665,7 @@ function panels() {
         "</div>" +
         field("fit", "Масштаб", ["cover", "contain", "auto"]) +
         "<h3>Стартовая страница</h3>" +
+        '<button type="button" class="btn" data-w-action="settings">Настроить виджеты</button>' +
         field("voidHomeFont", "Шрифт VOID Original", ["system", "serif", "mono"]) +
         field("voidHomeShape", "Форма поиска и быстрых кнопок VOID", ["round", "soft", "square"]) +
         field("voidHomeScale", "Размер элементов VOID, %", [70, 130]) +

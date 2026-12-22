@@ -1,0 +1,94 @@
+import { _electron } from "playwright-core";
+import assert from "node:assert/strict";
+import path from "node:path";
+import fs from "node:fs/promises";
+
+const profile = path.resolve(".tools/stage4-profile-" + Date.now());
+const shots = path.resolve(".tools/visual-captures/stage4");
+await fs.mkdir(shots, {recursive:true});
+let app;
+async function launch() {
+  app = await _electron.launch({ executablePath:path.resolve(".tools/electron/electron.exe"),
+    args:[".", "--user-data-dir=" + profile] });
+  const page = await app.firstWindow();
+  page.setDefaultTimeout(15000);
+  page.on("pageerror", e => console.error("Renderer:", e.message));
+  await page.waitForFunction(()=>window.void);
+  await page.evaluate(()=>window.void.command("welcome",{reason:"skipped"}));
+  await page.waitForFunction(()=>document.querySelector("#address"));
+  const cmd = (name,value) => page.evaluate(([n,v])=>window.void.command(n,v),[name,value]);
+  return {page,cmd};
+}
+try {
+  let {page,cmd} = await launch();
+  for (const id of ["chrome","firefox","edge","safari","opera","brave","vivaldi","opera-gx","arc","zen","void"]) {
+    await cmd("prefs",{designProfile:id, clock:true, launchSplash:false});
+    await page.waitForFunction(id=>document.body.classList.contains("profile-"+id),id);
+    assert.equal(await page.locator(".wSettingsButton").count(),1, id + " widget settings");
+  }
+  await cmd("prefs",{designProfile:"void",clock:true,weather:false,launchSplash:false});
+  await page.locator(".wSettingsButton").click();
+  await page.locator('[data-w-pref="clockStyle"]').selectOption("analog");
+  await page.locator(".wAnalog").waitFor();
+  await page.locator('[data-w-pref="clockStyle"]').selectOption("digital");
+  await page.locator('[data-w-pref="clockColor"]').fill("#80c0ff");
+  await page.waitForFunction(()=>{ const el=document.querySelector(".voidHero .clockWidget time"); return el && getComputedStyle(el).color === "rgb(128, 192, 255)"; });
+  await page.locator('[data-w-pref="clockColor"]').fill("#f5e4ce");
+  await page.locator('[data-w-pref="world"]').check();
+  await page.locator('[data-w-pref="timer"]').check();
+  await page.locator('[data-w-pref="stopwatch"]').check();
+  await page.locator('[data-w-pref="calendar"]').check();
+  await page.locator('[data-w-pref="notes"]').check();
+  await page.locator("#wZone").fill("Asia/Tokyo");
+  await page.locator("#wZoneName").fill("Tokyo");
+  await page.locator('[data-w-action="addZone"]').click();
+  await page.waitForFunction(()=>document.querySelector("#widgetSettings")?.textContent.includes("Tokyo"));
+  await page.locator('#widgetSettings [data-w-action="close"]').click();
+  await page.locator('[data-w-note]').fill("Заметка после перезапуска");
+  await page.locator('[data-w-minutes]').fill("2");
+  await page.locator('[data-w-action="timer25"]').click();
+  await page.locator('[data-w-action="timerReset"]').click();
+  await page.locator('[data-w-minutes]').fill("2");
+  await page.locator('[data-w-action="timerSet"]').click();
+  await page.locator('[data-w-action="timerStart"]').click();
+  await page.locator('[data-w-action="stopwatchStart"]').click();
+  await page.waitForTimeout(1200);
+  const before = await cmd("state");
+  assert.equal(before.widgets.timer.status,"running");
+  assert.ok(before.widgets.stopwatch.started);
+  await cmd("new");
+  await page.waitForTimeout(1600);
+  const after = await cmd("state");
+  assert.equal(after.widgets.timer.deadline,before.widgets.timer.deadline);
+  await cmd("select",before.activeId);
+  await page.locator('[data-w-time="Asia/Tokyo"]').waitFor();
+  assert.match(await page.locator('[data-w-time="Asia/Tokyo"]').textContent(),/^\d{2}:\d{2}$/);
+  await page.screenshot({path:path.join(shots,"void-widgets.png")});
+  await app.evaluate(({app})=>app.getAppMetrics());
+  await page.waitForTimeout(3000);
+  const cpu = await app.evaluate(({app})=>app.getAppMetrics().reduce((n,m)=>n+m.cpu.percentCPUUsage,0));
+  console.log("Electron CPU with visible running widgets, 3s sample:",cpu.toFixed(2)+"%");
+  await page.locator('[data-w-action="timerPause"]').click();
+  await page.locator('[data-w-action="stopwatchPause"]').click();
+  await page.waitForTimeout(800);
+  const paused = await cmd("state");
+  assert.equal(paused.widgets.timer.status,"paused");
+  assert.equal(paused.widgets.stopwatch.started,0);
+  await app.close(); app = null;
+  ({page,cmd} = await launch());
+  const restored = await cmd("state");
+  assert.equal(restored.widgets.notes,"Заметка после перезапуска");
+  assert.equal(restored.widgets.timer.status,"paused");
+  assert.ok(restored.widgets.zones.some(z=>z.zone==="Asia/Tokyo"));
+  await cmd("widgetAction",{action:"timerDuration",value:1000});
+  await cmd("widgetAction",{action:"timerStart"});
+  await page.waitForTimeout(1600);
+  assert.equal((await cmd("state")).widgets.timer.status,"done");
+  await cmd("prefs",{weatherCity:""});
+  assert.ok((await cmd("weather")).error, "Missing city should produce an error");
+  await cmd("prefs",{weatherCity:"Berlin"});
+  const forecast = await cmd("weather");
+  assert.ok(forecast.error || Number.isFinite(forecast.temperature));
+  console.log("Weather service:", forecast.error || forecast.city + " " + forecast.temperature + "°");
+  console.log("Widget UI, background timers, stopwatch, zones, restart and alarm passed");
+} finally { if (app) await app.close().catch(()=>{}); }

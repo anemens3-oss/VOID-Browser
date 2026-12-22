@@ -1,3 +1,4 @@
+const widgetState = require("./widget-state");
 const hotkeys = {
   // Вкладки
   new: "Ctrl+KeyT",
@@ -454,6 +455,7 @@ function profile(data = {}) {
       ? data.favorites.filter(Number.isInteger)
       : [],
     prefs: clean(data.prefs || data),
+    widgets: widgetState.clean(data.widgets),
     spaces,
     space: spaces[data.space] ? Number(data.space) : 0,
     bookmarks: items(data.bookmarks),

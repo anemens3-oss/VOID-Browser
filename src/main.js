@@ -13,6 +13,7 @@ const {
   nativeImage,
   clipboard,
   globalShortcut,
+  Notification,
 } = require("electron");
 const {
   safe,
@@ -31,6 +32,7 @@ const {
   unifiedDesignProfile,
   statusBarDesignProfile,
 } = require("./design-profiles/profiles");
+const widgetState = require("./widget-state");
 const VoidAdBlocker = require("./adblock");
 const privacyPolicy = require("./privacy-policy");
 const importer = require("./importer");
@@ -1350,12 +1352,58 @@ async function pick(ext) {
     return f;
   }
 }
+let widgetAlarm;
+function scheduleWidgetAlarm() {
+  clearTimeout(widgetAlarm);
+  const timer = data?.widgets?.timer;
+  if (!timer || timer.status !== "running") return;
+  widgetAlarm = setTimeout(() => {
+    if (data.widgets.timer.status !== "running") return;
+    if (widgetState.remaining(data.widgets.timer) > 0) return scheduleWidgetAlarm();
+    data.widgets.timer = { ...data.widgets.timer, remaining: 0, deadline: 0, status: "done" };
+    try { if (Notification.isSupported()) new Notification({ title: "VOID Browser", body: "Таймер завершён" }).show(); } catch {}
+    emit(true);
+  }, Math.min(2147483647, Math.max(0, widgetState.remaining(timer))));
+}
+function updateWidgets(patch = {}) {
+  const current = data.widgets;
+  data.widgets = widgetState.clean({ ...current, ...patch, enabled: { ...current.enabled, ...patch.enabled } });
+  scheduleWidgetAlarm();
+  emit(true);
+  return data.widgets;
+}
+function widgetAction(action, value) {
+  const now = Date.now(), t = { ...data.widgets.timer }, sw = { ...data.widgets.stopwatch };
+  switch (action) {
+    case "timerDuration": {
+      const ms = Math.max(1000, Math.min(86400000, Number(value) || 1500000));
+      return updateWidgets({ timer: { duration: ms, remaining: ms, deadline: 0, status: "idle" } });
+    }
+    case "timerStart":
+      if (t.status === "running") return data.widgets;
+      t.remaining = t.status === "paused" ? t.remaining : t.duration;
+      t.deadline = now + t.remaining; t.status = "running"; return updateWidgets({ timer: t });
+    case "timerPause":
+      if (t.status !== "running") return data.widgets;
+      t.remaining = widgetState.remaining(t, now); t.deadline = 0; t.status = "paused"; return updateWidgets({ timer: t });
+    case "timerReset": return updateWidgets({ timer: { duration: t.duration, remaining: t.duration, deadline: 0, status: "idle" } });
+    case "stopwatchStart":
+      if (!sw.started) sw.started = now;
+      return updateWidgets({ stopwatch: sw });
+    case "stopwatchPause":
+      sw.elapsed = widgetState.elapsed(sw, now); sw.started = 0; return updateWidgets({ stopwatch: sw });
+    case "stopwatchReset": return updateWidgets({ stopwatch: { elapsed: 0, started: 0 } });
+    default: return data.widgets;
+  }
+}
 async function command(c, v) {
   const t = active,
     w = web(t),
     p = data.prefs,
     target = tabs.find((x) => x.id === v) || t;
   switch (c) {
+    case "widgetUpdate": return updateWidgets(v && typeof v === "object" ? v : {});
+    case "widgetAction": return widgetAction(v?.action, v?.value);
     case "stats":
       return services.stats();
     case "weather":
@@ -2434,6 +2482,7 @@ else
       if (argScheme) data.prefs.colorScheme = argScheme;
     }
     if (!data.prefs.restore) data.tabs = data.tabs.filter((t) => t.pin);
+    scheduleWidgetAlarm();
     adblocker = new VoidAdBlocker(app.getPath("userData"), () => emit());
     normal = configure(session.fromPartition("persist:void"), false);
     loadFaviconCache();
