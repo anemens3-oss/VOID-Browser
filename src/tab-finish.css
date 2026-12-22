@@ -23,10 +23,15 @@ body:is(.profile-chrome,.profile-edge,.profile-void) #strip .tabs {
   align-items: flex-end !important;
   gap: 18px !important;
   padding-inline: 16px;
+  height: 100% !important;
+  box-sizing: border-box;
+  padding-bottom: 0 !important;
 }
 body:is(.profile-chrome,.profile-edge,.profile-void) #strip .tabs .tab {
   position: relative;
   overflow: visible !important;
+  flex-shrink: 0;
+  margin-bottom: 0 !important;
   border: 0 !important;
   border-radius: 12px 12px 0 0 !important;
 }
@@ -38,6 +43,7 @@ body:is(.profile-chrome,.profile-edge,.profile-void) #strip .tabs .tab.active {
   background: var(--joined-tab-surface) !important;
   box-shadow: none !important;
   border-bottom: 0 !important;
+  z-index: 3;
 }
 body:is(.profile-chrome,.profile-edge,.profile-void) #strip .tabs .tab.active::before,
 body:is(.profile-chrome,.profile-edge,.profile-void) #strip .tabs .tab.active::after {
@@ -45,20 +51,25 @@ body:is(.profile-chrome,.profile-edge,.profile-void) #strip .tabs .tab.active::a
   position: absolute;
   top: auto !important;
   bottom: 0 !important;
-  width: 14px;
-  height: 14px;
+  width: 14px !important;
+  height: 14px !important;
   pointer-events: none;
   z-index: 1;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
 }
 body:is(.profile-chrome,.profile-edge,.profile-void) #strip .tabs .tab.active::before {
-  left: -14px;
-  right: auto;
-  background: radial-gradient(circle at 0 0, transparent 13.6px, var(--joined-tab-surface) 14px);
+  left: -14px !important;
+  right: auto !important;
+  background: var(--joined-tab-surface) !important;
+  clip-path: path("M 0 14 Q 14 14 14 0 L 14 14 Z");
 }
 body:is(.profile-chrome,.profile-edge,.profile-void) #strip .tabs .tab.active::after {
-  right: -14px;
-  left: auto;
-  background: radial-gradient(circle at 100% 0, transparent 13.6px, var(--joined-tab-surface) 14px);
+  right: -14px !important;
+  left: auto !important;
+  background: var(--joined-tab-surface) !important;
+  clip-path: path("M 14 14 Q 0 14 0 0 L 0 14 Z");
 }
 /* VOID's tab controls override the joined defaults only in this profile. */
 body.profile-void.horizontal #strip .tabs .tab,
@@ -85,8 +96,8 @@ body.profile-void.tabStyle-square.horizontal #strip .tabs .tab.active { border-r
 body.profile-void.tabStyle-square #strip .tabs .tab.active::before,
 body.profile-void.tabStyle-square #strip .tabs .tab.active::after { content: none !important; }
 
-body.profile-void #surface .voidHero { width: 100%; max-width: none; }
-body.profile-void #surface .voidSearch { width: 100% !important; max-width: none !important; }
+body.profile-void #surface .voidHero { width: min(100%, 680px); max-width: 680px; }
+body.profile-void #surface .voidSearch { width: 100% !important; max-width: 660px !important; }
 body.profile-void:not(.voidOutlineEnabled) #surface .voidSearch {
   border: 0 !important;
   background: #292c2b !important;
