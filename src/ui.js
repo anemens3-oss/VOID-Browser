@@ -886,7 +886,7 @@ function render(next, force = false) {
   }
   const pinnedExts = (s.extensions || []).filter((x) => x.enabled && x.pinned !== false);
   const extSig = pinnedExts.map((x) => x.id + ":" + (x.iconData ? 1 : 0)).join("|");
-  const extMarkup = pinnedExts.slice(0, 6).map((x) =>
+  const extMarkup = pinnedExts.map((x) =>
     '<button type="button" class="extTbBtn" data-act="extToolbarOpen" data-val="' + esc(x.id) + '" data-ext-ctx="' + esc(x.id) + '" title="' + esc(x.name + " · ПКМ — меню") + '" aria-label="' + esc(x.name) + '">' +
     (x.iconData ? '<img src="' + esc(x.iconData) + '" alt="">' : icons.puzzle) +
     '</button>'

@@ -586,6 +586,7 @@ function updateTitlebar() {
 let lastPopupKind = "";
 let lastPopupClosedAt = 0;
 let popupAnchor = null;
+let extensionMenuAnchor = null;
 function closePopup() {
   if (popupWin && !popupWin.isDestroyed() && popupWin.isVisible()) {
     lastPopupClosedAt = Date.now();
@@ -2208,11 +2209,14 @@ async function command(c, v) {
     case "addon": {
       const r = await store.manage(win, v);
       if (v?.op === "popup" || v?.op === "options") return r;
-      break;
+      if (r?.ok === false && !r.canceled) await message(r.error || "Ошибка расширения");
+      emit(true);
+      return r;
     }
     case "extContextMenu": {
       const ex = store.list().find((x) => x.id === v?.id);
       if (!ex) return;
+      extensionMenuAnchor = { x: v.x, y: v.y, width: v.width, height: v.height };
       const items = [
         { type: "label", label: ex.name },
         ...(ex.enabled && ex.popup ? [{ op: "extOpenPopup", val: ex.id, icon: "external-link", label: "Открыть панель" }] : []),
@@ -2220,6 +2224,9 @@ async function command(c, v) {
         { op: "extManage", val: ex.id, icon: "shield-check", label: "Управление и разрешения" },
         { op: "extPin", val: ex.id, icon: "pin", label: ex.pinned !== false ? "Открепить с панели" : "Закрепить на панели" },
         ...(ex.source === "cws" ? [{ op: "extUpdateCws", val: ex.id, icon: "rotate-cw", label: "Обновить из CWS" }] : []),
+        ...(ex.rollback ? [{ op: "extRollback", val: ex.id, icon: "rotate-ccw", label: "Вернуть предыдущую версию" }] : []),
+        { op: "extMoveUp", val: ex.id, icon: "arrow-up", label: "Переместить выше" },
+        { op: "extMoveDown", val: ex.id, icon: "arrow-down", label: "Переместить ниже" },
         { type: "separator" },
         { op: "extToggle", val: ex.id, icon: ex.enabled ? "pause" : "play", label: ex.enabled ? "Отключить" : "Включить" },
         { op: "extRemove", val: ex.id, icon: "trash-2", label: "Удалить", danger: true },
@@ -2880,7 +2887,7 @@ else
           emit();
           return { state: buildPopupPayload("store") };
         case "extOpenPopup":
-          await store.manage(win, { id: value, op: "popup" });
+          await store.manage(win, { id: value, op: "popup", anchor: extensionMenuAnchor });
           break;
         case "extOptions":
           await store.manage(win, { id: value, op: "options" });
@@ -2893,6 +2900,11 @@ else
           await store.manage(win, { id: value, op: "updateCws" });
           emit();
           break;
+        case "extRollback":
+          await store.manage(win, { id: value, op: "rollbackCws" }); emit(); break;
+        case "extMoveUp":
+        case "extMoveDown":
+          await store.manage(win, { id: value, op: "move", input: op === "extMoveUp" ? "up" : "down" }); emit(); break;
         case "extRemove":
           await store.manage(win, { id: value, op: "remove" });
           emit();

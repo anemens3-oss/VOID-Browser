@@ -47,8 +47,9 @@ function extras(kind) {
         : '') +
       '<div class="actionRow">' +
       (x.installed
-        ? action("ext", x.enabled ? "Отключить" : x.update ? "Обновить" : "Включить", "", x.enabled ? "disable" : x.update ? "update" : "enable", x.enabled ? "btn" : "primary") +
+        ? action("ext", x.enabled ? "Отключить" : x.loadError && x.source === "cws" ? "Загрузить заново" : "Включить", "", x.enabled ? "disable" : x.loadError && x.source === "cws" ? "updateCws" : "enable", x.enabled ? "btn" : "primary") +
           (x.source === "cws" ? action("ext", "Обновить из CWS", "rotate-cw", "updateCws") : "") +
+          (x.rollback ? action("ext", "Вернуть предыдущую версию", "rotate-ccw", "rollbackCws") : "") +
           (x.enabled && x.popup ? action("ext", "Открыть панель", "external-link", "popup") : "") +
           (x.enabled && x.optionsPage ? action("ext", "Настройки", "settings", "options") : "") +
           action("ext", "Удалить", "trash-2", "remove")
