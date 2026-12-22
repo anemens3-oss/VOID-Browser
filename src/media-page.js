@@ -64,9 +64,6 @@ if (process.isMainFrame) {
   }
 
   let player = null;
-  let candidate = null;
-  let candidateTimer = null;
-  let candidateStarted = 0;
   let timer = null;
   let watch = null;
 
@@ -146,10 +143,10 @@ if (process.isMainFrame) {
   }
 
   function findActiveMedia() {
-    if (player?.isConnected && (player.currentSrc || player.srcObject)) return player;
+    if (player?.isConnected && !player.ended && (player.currentSrc || player.srcObject)) return player;
     const all = [...document.querySelectorAll("video,audio")];
     return all.find((x) => !x.paused && !x.ended && (x.currentSrc || x.srcObject))
-      || all.find((x) => x.readyState >= 1 && (x.currentSrc || x.srcObject))
+      || all.find((x) => !x.ended && x.readyState >= 1 && (x.currentSrc || x.srcObject))
       || null;
   }
 
@@ -168,9 +165,12 @@ if (process.isMainFrame) {
     }
   }
 
-  function send() {
+  let lastSent = 0, sendGeneration = 0;
+  async function send() {
+    const generation = ++sendGeneration;
     clearTimeout(timer);
     timer = null;
+    lastSent = Date.now();
     const active = findActiveMedia();
     if (!active || active.ended) {
       player = null;
@@ -179,6 +179,8 @@ if (process.isMainFrame) {
       return;
     }
     player = active;
+    const [prevHandler, nextHandler] = await Promise.all([hasHandler("previoustrack"), hasHandler("nexttrack")]);
+    if (generation !== sendGeneration || !player?.isConnected) return;
     const m = navigator.mediaSession?.metadata;
     const host = location.hostname.replace(/^www\./i, "");
     const title = (m?.title || (!/^https?:\/\//i.test(document.title) ? document.title : host) || host).slice(0, 160);
@@ -191,22 +193,17 @@ if (process.isMainFrame) {
       title,
       artist: (m?.artist || host).slice(0, 120),
       artwork: m?.artwork?.map((x) => { try { return new URL(x.src, location.href); } catch { return null; } }).find((x) => x && (x.protocol === "https:" || x.origin === location.origin))?.href || "",
-      prev: true,
-      next: true,
+      prev: !!findButton(PREV_SELECTORS) || prevHandler,
+      next: !!findButton(NEXT_SELECTORS) || nextHandler,
     });
   }
-
-  function canRegister(el) {
-    return el?.isConnected && !el.paused && !el.ended &&
-      !el.muted && el.volume > 0 && el.readyState >= 1 &&
-      (el.currentSrc || el.srcObject);
+  async function hasHandler(action) {
+    try { return await webFrame.executeJavaScript(`typeof window.__voidMsHandlers?.[${JSON.stringify(action)}] === "function"`); }
+    catch { return false; }
   }
-
   function register(el) {
-    if (candidate !== el || !canRegister(el)) return;
+    if (!el?.isConnected || el.ended || !(el.currentSrc || el.srcObject)) return;
     player = el;
-    candidate = null;
-    candidateTimer = null;
     if (!watch) {
       watch = new MutationObserver(() => {
         if (player && !player.isConnected) send();
@@ -220,23 +217,10 @@ if (process.isMainFrame) {
     document.addEventListener(type, (e) => {
       if (!(e.target instanceof HTMLMediaElement)) return;
       if (type === "play" || type === "playing") {
-        if (e.target !== player && e.target !== candidate) {
-          clearTimeout(candidateTimer);
-          candidate = e.target;
-          candidateStarted = performance.now();
-          candidateTimer = setTimeout(() => register(e.target), 400);
-        }
-      }
-      if (type === "timeupdate" && e.target === candidate && performance.now() - candidateStarted >= 400) {
-        register(e.target);
-      }
-      if (e.target === candidate && ["pause", "ended", "emptied"].includes(type)) {
-        clearTimeout(candidateTimer);
-        candidateTimer = null;
-        candidate = null;
+        if (e.target !== player) register(e.target);
       }
       if (e.target !== player) return;
-      if (type === "timeupdate") timer ??= setTimeout(send, 850);
+      if (type === "timeupdate") timer ??= setTimeout(send, Math.max(100, 1500 - (Date.now() - lastSent)));
       else send();
     }, true);
   }
@@ -265,6 +249,12 @@ if (process.isMainFrame) {
 
   ipcRenderer.on("media-command", async (_, op, value) => {
     const active = findActiveMedia();
+    if (op === "unmute") { if (active) active.muted = false; send(); return; }
+    if (op === "pause") {
+      if (active && !active.paused && !(await invokeMainHandler("pause"))) active.pause();
+      send();
+      return;
+    }
     if (op === "toggle") {
       if (active) {
         if (active.paused) {

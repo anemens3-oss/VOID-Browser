@@ -23,6 +23,8 @@ jobs:
       - run: npm ci
       - run: node tools/test-ai-core.js
       - run: node tools/test-stage6-speech.js
+      - run: node tools/test-stage7-registry.js
+      - run: node --check src/media-page.js
       - name: Prepare verified local speech runtime
         shell: pwsh
         run: ./tools/prepare-windows-speech.ps1

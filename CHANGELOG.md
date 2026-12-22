@@ -74,3 +74,5 @@
 - Build AI Hub onboarding, guard AI routes and refine profile menus, tabs and extension windows
 
 - Stage 6 — локальная диктовка, управление системной озвучкой и подтверждение действий AI с формами.
+
+- Stage 7 — обновлена медиапанель, управление источниками и действия со страницами.

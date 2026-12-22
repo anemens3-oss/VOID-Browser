@@ -25,6 +25,8 @@ jobs:
       - run: node tools/release-test.mjs
       - run: node tools/test-ai-core.js
       - run: node tools/test-stage6-speech.js
+      - run: node tools/test-stage7-registry.js
+      - run: node --check src/media-page.js
       - name: Prepare verified local speech runtime
         if: runner.os == 'Windows'
         shell: pwsh

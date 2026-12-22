@@ -122,6 +122,16 @@ const prefs = {
   nodeIntegration: false,
   webSecurity: true,
 };
+const blockedNotifications = new WeakMap();
+const grantedNotifications = new WeakMap();
+function notificationBlocks(s) {
+  if (!blockedNotifications.has(s)) blockedNotifications.set(s, new Set());
+  return blockedNotifications.get(s);
+}
+function notificationGrants(s) {
+  if (!grantedNotifications.has(s)) grantedNotifications.set(s, new Set());
+  return grantedNotifications.get(s);
+}
 const web = (t) => t?.view?.webContents;
 let extensionTabs;
 function incomingLink(argv) {
@@ -348,7 +358,7 @@ function snapshot() {
   return {
     ...data,
     material: services.material(),
-    media: media.list(active.private),
+    media: media.list(active.private, active.id),
     adblock: adblocker ? adblocker.info(active?.url || "") : { blockedTotal: blocked, blockedSession: blocked, enabled: data.prefs.tracking },
     zoom: Math.round((web(active)?.getZoomFactor() || 1) * 100),
     extensions: store.list(),
@@ -359,6 +369,7 @@ function snapshot() {
     folder,
     engines: Object.keys(engines),
     allowed: [...allowed.keys()],
+    blockedNotifications: [...notificationBlocks(normal)],
     dark: nativeTheme.shouldUseDarkColors,
     tabs: tabs.map(({ view, ...t }) => t),
     downloads: downloads
@@ -379,6 +390,13 @@ function emit(save = false) {
       lastHistory = data.history;
       lastBookmarks = data.bookmarks;
       win.webContents.send("state", frame);
+      if (popupWin && !popupWin.isDestroyed() && popupWin.isVisible() && lastPopupKind === "media") {
+        const signature = JSON.stringify(frame.media);
+        if (signature !== lastMediaPopupSignature) {
+          lastMediaPopupSignature = signature;
+          popupWin.webContents.send("popup-media-state", frame.media);
+        }
+      }
     }
   }, 48);
   if (save) {
@@ -593,6 +611,7 @@ function updateTitlebar() {
   win?.setTitleBarOverlay({ color, symbolColor, height });
 }
 let lastPopupKind = "";
+let lastMediaPopupSignature = "";
 let lastPopupClosedAt = 0;
 let popupAnchor = null;
 let extensionMenuAnchor = null;
@@ -652,7 +671,7 @@ function buildPopupPayload(kind, extra = {}) {
     prefs: data.prefs,
     metrics: kind === "gxcontrol" ? services.stats() : undefined,
     adblock: adblocker ? adblocker.info(active?.url || "") : { blockedTotal: blocked, blockedSession: blocked, enabled: true },
-    media: media.list(active.private),
+    media: media.list(active.private, active.id),
     extensions: store.list(),
     history: data.history.slice(0, 60),
     bookmarks: data.bookmarks.slice(0, 80),
@@ -674,6 +693,7 @@ function openPopup(kind, pos = {}, extra = {}) {
     return;
   }
   lastPopupKind = kind;
+  if (kind === "media") lastMediaPopupSignature = "";
   const bounds = win.getContentBounds();
   const menuWidth = {chrome:300,edge:420,vivaldi:206}[data.prefs.designProfile] || 310;
   const estW = kind === "context" ? 255 : kind === "menu" ? menuWidth : 330;
@@ -683,10 +703,11 @@ function openPopup(kind, pos = {}, extra = {}) {
   const rawY = hasPos ? Math.round(pos.y) : 48;
   const btnH = Number.isFinite(pos.height) ? Math.round(pos.height) : 0;
   const btnW = Number.isFinite(pos.width) ? Math.round(pos.width) : 0;
-  popupAnchor = { rawX, rawY, btnW, btnH, kind, hasPos };
+  const beside = kind === "media" && hasPos && sideDesignProfile(data.prefs) && rawX < 220 && rawX + btnW + estW + 12 < bounds.width;
+  popupAnchor = { rawX, rawY, btnW, btnH, kind, hasPos, beside };
   const openUp = rawY > bounds.height * 0.55;
-  const x = bounds.x + Math.max(6, Math.min(rawX, bounds.width - estW - 6));
-  const y = bounds.y + (openUp
+  const x = bounds.x + Math.max(6, Math.min(beside ? rawX + btnW + 6 : rawX, bounds.width - estW - 6));
+  const y = bounds.y + (beside ? Math.max(6, Math.min(rawY, bounds.height - estH - 6)) : openUp
     ? Math.max(6, rawY - estH - 8)
     : Math.max(6, Math.min(rawY + btnH + 4, bounds.height - estH - 6)));
   pw.setBounds({ x, y, width: estW, height: estH });
@@ -716,6 +737,12 @@ function showQuickPanel({ name, x, y, width, height } = {}) {
 function permissionKey(url, perm) {
   return safe(url) ? new URL(url).origin + " · " + perm : "";
 }
+function secureFullscreenUrl(url) {
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" || (u.protocol === "http:" && ["localhost","127.0.0.1","[::1]"].includes(u.hostname));
+  } catch { return false; }
+}
 function applyProxy(s) {
   if (!s) return Promise.resolve();
   const config = privacyPolicy.proxyConfig(data.prefs.proxyMode, data.prefs.proxyAddress);
@@ -731,10 +758,12 @@ function configure(s, priv) {
   void applyProxy(s);
   s.setPermissionCheckHandler(
     (wc, perm, origin) =>
+      (perm === "notifications" && notificationGrants(s).has(permissionKey(origin, perm)) &&
+        permissionKey(origin, perm) === permissionKey(wc?.getURL(), perm)) ||
       (perm === "fullscreen" &&
         wc === web(active) &&
         !!wc &&
-        wc.getURL().startsWith("https:") &&
+        secureFullscreenUrl(wc.getURL()) &&
         permissionKey(origin, perm) === permissionKey(wc.getURL(), perm)) ||
       (!priv &&
         allowed.has(permissionKey(origin, perm)) &&
@@ -747,7 +776,7 @@ function configure(s, priv) {
           !panel &&
           !split &&
           info.isMainFrame &&
-          wc.getURL().startsWith("https:"),
+          secureFullscreenUrl(wc.getURL()),
       );
     const url = wc.getURL();
     const mediaTypes = Array.isArray(info.mediaTypes) ? info.mediaTypes : [];
@@ -756,6 +785,9 @@ function configure(s, priv) {
       : perm;
     const permId = perm === "media" && mediaTypes.length === 1 ? `media:${mediaTypes[0]}` : perm;
     const key = permissionKey(url, permId);
+    if (perm === "notifications" && notificationBlocks(s).has(key)) return cb(false);
+    if (perm === "notifications" && notificationGrants(s).has(key) && info.isMainFrame &&
+        permissionKey(info.requestingUrl || url, perm) === key) return cb(true);
     if (
       !key ||
       !url.startsWith("https:") ||
@@ -1065,6 +1097,7 @@ function navigate(t, url) {
       if (params.selectionText) {
         items.push({ label: "Копировать", icon: "copy", op: "copyText", val: params.selectionText, key: "Ctrl+C" });
         items.push({ label: "Искать выделенное", icon: "search", op: "searchText", val: params.selectionText });
+        items.push({ label: "Перевести выделенное…", icon: "languages", op: "translateSelection", val: String(params.selectionText).slice(0,6000) });
         if (data.prefs.aiEnabled !== false) {
           items.push({ type: "separator" });
           items.push({ label: "Объяснить через VOID AI", icon: "sparkles", op: "aiSelection", val: JSON.stringify({ task: "selection", prompt: "Объясни этот текст простыми словами:", text: String(params.selectionText).slice(0, 6000) }) });
@@ -1083,6 +1116,8 @@ function navigate(t, url) {
       items.push({ label: "Обновить", icon: "rotate-cw", op: "reload", key: "Ctrl+R" });
       items.push({ type: "separator" });
       items.push({ label: "Печать…", icon: "printer", op: "print", key: "Ctrl+P" });
+      items.push({ label: "Сохранить страницу как…", icon: "download", op: "savePage" });
+      items.push({ label: "Уведомления сайта…", icon: "bell", op: "siteNotifications" });
       items.push({ label: "Снимок страницы", icon: "camera", op: "snapshot" });
       items.push({ label: "Инструменты разработчика", icon: "code", op: "devtools" });
       const b = t.view.getBounds();
@@ -1350,6 +1385,36 @@ const confirm = async (msg) =>
       cancelId: 0,
     })
   ).response === 1;
+async function siteNotifications(w) {
+  if (!w || w.isDestroyed() || !w.getURL().startsWith("https:")) return;
+  const url = w.getURL(), origin = new URL(url).origin;
+  const key = permissionKey(url, "notifications"), blocks = notificationBlocks(w.session);
+  const result = await dialog.showMessageBox(win, {
+    message: "Уведомления сайта", detail: origin + "\nВыберите разрешение до выхода из браузера.",
+    buttons: ["Запретить", "Разрешить", "Сбросить", "Отмена"], cancelId: 3
+  });
+  if (result.response === 3 || w.isDestroyed() || w.getURL() !== url) return;
+  if (w.session === normal) allowed.delete(key);
+  blocks.delete(key);
+  notificationGrants(w.session).delete(key);
+  if (result.response === 0) blocks.add(key);
+  if (result.response === 1) {
+    notificationGrants(w.session).add(key);
+    if (w.session === normal) allowed.set(key, true);
+  }
+  emit();
+}
+async function saveWebPage(w) {
+  if (!w || w.isDestroyed() || !safe(w.getURL())) return;
+  const url = w.getURL();
+  const result = await dialog.showSaveDialog(win, {
+    title: "Сохранить страницу", defaultPath: "page.html",
+    filters: [{name:"HTML", extensions:["html"]}]
+  });
+  if (result.canceled || !result.filePath || w.isDestroyed() || w.getURL() !== url) return;
+  try { await w.savePage(result.filePath, "HTMLComplete"); }
+  catch { await message("Не удалось сохранить страницу."); }
+}
 async function pick(ext) {
   let x = await dialog.showOpenDialog(win, {
     properties: ["openFile"],
@@ -1428,8 +1493,7 @@ async function command(c, v) {
       }
       break;
     case "mediaAction":
-      media.act(v, t.private);
-      return;
+      return await media.act(v, t.private);
     case "suggest": {
       remoteSearch?.abort();
       if (
@@ -1828,6 +1892,7 @@ async function command(c, v) {
       return;
     case "translatePage": {
       if (!t.url || !safe(t.url)) return { ok: false };
+      if (!await confirm("Передать адрес страницы в Google Translate?")) return {ok:false};
       const lang = data.prefs.language === "en" ? "en" : "ru";
       const translateUrl = `https://translate.google.com/translate?sl=auto&tl=${lang}&u=${encodeURIComponent(t.url)}`;
       select(add(translateUrl, t.private, { space: t.space }));
@@ -1862,6 +1927,10 @@ async function command(c, v) {
         await w.session.clearStorageData({ origin });
         for (const key of allowed.keys())
           if (key.startsWith(origin + " · ")) allowed.delete(key);
+        for (const key of notificationGrants(w.session))
+          if (key.startsWith(origin + " · ")) notificationGrants(w.session).delete(key);
+        for (const key of notificationBlocks(w.session))
+          if (key.startsWith(origin + " · ")) notificationBlocks(w.session).delete(key);
         show("");
       }
       break;
@@ -1880,10 +1949,16 @@ async function command(c, v) {
         await normal.clearCache();
         await normal.clearAuthCache();
         allowed.clear();
+        notificationGrants(normal).clear();
+        notificationBlocks(normal).clear();
       }
       break;
     case "revoke":
       allowed.delete(v);
+      notificationGrants(normal).delete(String(v));
+      break;
+    case "unblockNotification":
+      notificationBlocks(normal).delete(String(v));
       break;
     case "panel":
       if (v === "menu") { showCompactMenu(); return; }
@@ -2831,10 +2906,10 @@ else
       let x = b.x;
       let y = b.y;
       if (popupAnchor) {
-        const { rawX, rawY, btnH } = popupAnchor;
+        const { rawX, rawY, btnH, btnW, beside } = popupAnchor;
         const openUp = rawY > wb.height * 0.55;
-        x = wb.x + Math.max(6, Math.min(rawX, wb.width - w - 6));
-        y = wb.y + (openUp
+        x = wb.x + Math.max(6, Math.min(beside ? rawX + btnW + 6 : rawX, wb.width - w - 6));
+        y = wb.y + (beside ? Math.max(6, Math.min(rawY, wb.height - h - 6)) : openUp
           ? Math.max(6, Math.min(rawY - h - 8, wb.height - h - 6))
           : Math.max(6, Math.min(rawY + btnH + 4, wb.height - h - 6)));
       } else {
@@ -2908,6 +2983,14 @@ else
           break;
         case "fullscreen": win.setFullScreen(!win.isFullScreen()); break;
         case "print": w?.print(); break;
+        case "savePage": await saveWebPage(w); break;
+        case "siteNotifications": await siteNotifications(w); break;
+        case "translateSelection": {
+          const text = String(value || "").slice(0,6000);
+          if (text && await confirm("Передать выделенный текст в Google Translate?"))
+            select(add("https://translate.google.com/?sl=auto&tl=ru&text=" + encodeURIComponent(text) + "&op=translate", active.private));
+          break;
+        }
         case "devtools": w?.openDevTools({ mode: "detach" }); break;
         case "read": { const art = await command("read"); if (art) show("reader"); break; }
         case "qr": show("qr"); break;
@@ -2968,8 +3051,8 @@ else
         case "openFolder": shell.openPath(folder || app.getPath("downloads")); break;
         case "mediaCmd": {
           const [id, mop, mv] = String(value || "").split("|");
-          media.act({ id: Number(id), op: mop, value: Number(mv) }, active.private);
-          return { state: buildPopupPayload("media") };
+          const result = await media.act({ id: Number(id), op: mop, value: Number(mv) }, active.private);
+          return { state: buildPopupPayload("media", { mediaError: mop === "pip" && result === false ? "Картинка в картинке недоступна на этой странице." : "" }) };
         }
         case "pref": if (value && typeof value === "object") await command("prefs", value); break;
         case "quit": app.quit(); break;

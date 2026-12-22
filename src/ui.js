@@ -1773,6 +1773,8 @@ function panels() {
         (s.allowed
           .map((x) => action("revoke", "Отозвать · " + x, "", x))
           .join("") || "Нет разрешений") +
+        '<h3>Заблокированные уведомления</h3>' +
+        ((s.blockedNotifications || []).map(x => action("unblockNotification", "Сбросить · " + x, "", x)).join("") || "Нет блокировок") +
         '<h3>Локальные данные</h3><div class="flex">' +
         action("clearHistory", "Удалить историю") +
         action("clear", "Очистить данные сайтов") +
@@ -2428,7 +2430,7 @@ document.onclick = async (e) => {
   if (a === "splitToggle") return cmd("split", s.tabs.find((x) => x.space === s.space && x.id !== t.id && x.url)?.id || 0);
   if (a === "panel" && v === "media") {
     const r = b.getBoundingClientRect();
-    return cmd("mediaMenu", { x:r.x, y:r.y, height:r.height });
+    return cmd("mediaMenu", { x:r.x, y:r.y, width:r.width, height:r.height });
   }
   if (a === "panel" && b.closest("#nav,#rail,#strip,#dock") && ["history","bookmarks","downloads","tabs","studio","settings","profile","store"].includes(v)) {
     const r = b.getBoundingClientRect();
@@ -2440,7 +2442,9 @@ document.onclick = async (e) => {
   if (a === "hideMedia") { hiddenMedia.add(+v); $("rail")._key = null; render(s, true); return; }
   if (a === "player") {
     let [id, op, value] = v.split("|");
-    return cmd("mediaAction", { id: +id, op, value: +value });
+    const result = await cmd("mediaAction", { id: +id, op, value: +value });
+    if (op === "pip" && result === false) alert("Картинка в картинке недоступна на этой странице.");
+    return;
   }
   if (a === "panel") {
     colorFilter = "";
