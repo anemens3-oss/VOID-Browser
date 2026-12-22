@@ -72,3 +72,5 @@
 - Improve tab designs, YouTube speed, Alt+Click Save As, and custom hotkeys
 - Add 4 VOID logos, 4 startup animations, centered nav bar, extensions in menu, 11-category hotkeys
 - Build AI Hub onboarding, guard AI routes and refine profile menus, tabs and extension windows
+
+- Stage 6 — локальная диктовка, управление системной озвучкой и подтверждение действий AI с формами.

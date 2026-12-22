@@ -51,6 +51,12 @@ function aiRecognitionStatus() {
   const time = `${String(Math.floor(elapsed / 60)).padStart(2, '0')}:${String(elapsed % 60).padStart(2, '0')}`;
   status.textContent = session && !session.stopping ? `${aiVoiceState} · ${time}` : aiVoiceState;
 }
+window.addEventListener("void-voice-state",event=>{
+  if (!aiRecognitionSession) {
+    aiVoiceState=event.detail;
+    aiRecognitionStatus();
+  }
+});
 let aiLastTestMsg = {}; // providerId -> { ok, text }
 let dlSearchQuery = "";
 
@@ -205,7 +211,8 @@ function renderAiDrawer() {
       '<option data-provider="'+esc(x.id)+'" value="'+esc(model)+'" '+(aiState.chatProvider===x.id&&aiState.chatModel===model?"selected":"")+'>'+esc(x.name+" / "+model)+'</option>').join("")+'</optgroup>';
   }).join("")+'</select>':"";
   el.innerHTML =
-    '<div class="aiHead"><strong>VOID AI</strong><small class="aiHeadModel">'+esc(aiPrimaryMeta().name)+(aiState.localOnly?' · На устройстве':'')+'</small>'+
+    '<div class="aiHead"><strong>VOID AI</strong><small class="aiHeadModel" title="'+esc(aiPrimaryMeta().model)+'">'+
+    esc(chatConnections().length ? (aiState.chatModel || aiPrimaryMeta().model || aiPrimaryMeta().name) : "Модель не подключена")+(aiState.localOnly?' · На устройстве':'')+'</small>'+
     '<div class="aiHeadBtns">' +
     btn("aiVoiceSettings", "audio-lines", "Настройки озвучки") +
     '<button type="button" data-act="aiVoiceStop" title="Остановить озвучку" aria-label="Остановить озвучку">■</button>' +
@@ -225,7 +232,7 @@ function renderAiDrawer() {
     '<button type="button" data-chat="'+(aiRecognitionSession&&!aiRecognitionSession.stopping?'voiceStop':'voiceInput')+'" aria-label="'+(aiRecognitionSession&&!aiRecognitionSession.stopping?'Остановить запись':'Голосовой ввод')+'">'+(aiRecognitionSession&&!aiRecognitionSession.stopping?'Стоп записи':'Говорить')+'</button>'+
     (aiState.running
       ? '<button type="button" class="btn aiStopBtn" data-act="aiStopRun">Стоп</button>'
-      : '<button type="submit" class="primary">Отправить</button>') +
+      : '<button type="submit" class="primary" '+(aiRecognitionSession?'disabled':'')+'>Отправить</button>') +
     "</form>" + (aiRecognitionSession&&!aiRecognitionSession.stopping?'<div class="aiRecording" aria-label="Идёт запись"><span class="aiWave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>Микрофон включён</span></div>':'') + '<div class="aiVoiceState" role="status">'+esc(aiVoiceState)+'</div>';
   aiRecognitionStatus();
   const body = $("aiMessages");
@@ -252,115 +259,6 @@ async function toggleAiDrawer(force) {
   if (!aiDrawerOpen) stopAiVoiceInput();
   cmd("aiDrawerOpen", aiDrawerOpen);
   if (aiDrawerOpen) await refreshAiStatus();
-  renderAiDrawer();
-}
-
-async function startAiVoiceInput() {
-  if (aiRecognitionSession || aiRecognitionStarting) return;
-  aiRecognitionStarting = true;
-  try { await toggleAiDrawer(true); } finally { aiRecognitionStarting = false; }
-  if (aiRecognitionSession) return;
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) {
-    aiVoiceState = 'Голосовой ввод недоступен в этой сборке.';
-    renderAiDrawer();
-    return;
-  }
-  if (localStorage.getItem('void-ai-stt-consent') !== 'yes') {
-    const agreed = confirm('Включить голосовой ввод? Распознавание Chromium может использовать сетевой сервис. Запись начнётся только после нажатия кнопки и остановится по вашей команде или после настроенной паузы.');
-    if (!agreed) return;
-    localStorage.setItem('void-ai-stt-consent', 'yes');
-  }
-  const settings = aiRecognitionSettings();
-  const session = { base: $("aiInput")?.value.trim() || '', confirmed: '', segmentText: '', startedAt: Date.now(), lastResultAt: Date.now(), stopping: false, timer: null };
-  aiRecognitionSession = session;
-  aiVoiceState = 'Слушаю…';
-  renderAiDrawer();
-  const refresh = () => {
-    if (aiRecognitionSession !== session || session.stopping) return;
-    if (Date.now() - session.startedAt >= 10 * 60_000) {
-      aiVoiceState = 'Достигнут предел 10 минут. Проверьте текст перед отправкой.';
-      stopAiVoiceInput();
-    } else if (Date.now() - session.lastResultAt >= settings.silenceSeconds * 1000) {
-      aiVoiceState = 'Пауза в речи. Проверьте текст перед отправкой.';
-      stopAiVoiceInput();
-    } else aiRecognitionStatus();
-  };
-  session.timer = setInterval(refresh, 1000);
-  const startSegment = () => {
-    if (session.stopping || aiRecognitionSession !== session) return;
-    try {
-      const rec = new SR();
-      aiRecognition = rec;
-      rec.lang = settings.lang;
-      rec.interimResults = true;
-      rec.continuous = true;
-      rec.maxAlternatives = 1;
-      session.segmentText = '';
-      rec.onresult = ev => {
-        if (aiRecognitionSession !== session) return;
-        let final = '', interim = '';
-        for (const result of Array.from(ev.results || [])) {
-          const words = result[0]?.transcript?.trim() || '';
-          if (result.isFinal) final += (final ? ' ' : '') + words;
-          else interim += (interim ? ' ' : '') + words;
-        }
-        session.segmentText = [final, interim].filter(Boolean).join(' ').trim();
-        const inp = $("aiInput");
-        if (inp) inp.value = [session.base, session.confirmed, final, interim].filter(Boolean).join(' ').trim();
-        session.lastResultAt = Date.now();
-        aiVoiceState = interim ? 'Распознаю…' : 'Слушаю…';
-        aiRecognitionStatus();
-      };
-      rec.onerror = ev => {
-        if (aiRecognitionSession !== session) return;
-        const fatal = ['not-allowed', 'service-not-allowed', 'audio-capture', 'network'].includes(ev.error);
-        if (fatal) {
-          aiVoiceState = ev.error === 'not-allowed' ? 'Нет доступа к микрофону.' : `Распознавание прервано: ${ev.error}.`;
-          stopAiVoiceInput();
-        }
-      };
-      rec.onend = () => {
-        if (aiRecognition === rec) aiRecognition = null;
-        if (aiRecognitionSession !== session) return;
-        session.confirmed = [session.confirmed, session.segmentText].filter(Boolean).join(' ').trim();
-        session.segmentText = '';
-        if (session.stopping) {
-          clearInterval(session.timer);
-          aiRecognitionSession = null;
-          renderAiDrawer();
-        } else if (Date.now() - session.lastResultAt < settings.silenceSeconds * 1000) {
-          setTimeout(startSegment, 250);
-        } else {
-          aiVoiceState = 'Запись завершена. Проверьте текст перед отправкой.';
-          stopAiVoiceInput();
-        }
-      };
-      rec.start();
-    } catch {
-      aiVoiceState = 'Не удалось запустить микрофон.';
-      stopAiVoiceInput();
-    }
-  };
-  startSegment();
-}
-
-function stopAiVoiceInput() {
-  const session = aiRecognitionSession;
-  if (!session || session.stopping) return;
-  session.stopping = true;
-  clearInterval(session.timer);
-  if (aiVoiceState === 'Слушаю…' || aiVoiceState === 'Распознаю…') aiVoiceState = 'Запись остановлена. Проверьте текст перед отправкой.';
-  if (aiRecognition) {
-    try { aiRecognition.stop(); } catch { aiRecognitionSession = null; aiRecognition = null; }
-  } else aiRecognitionSession = null;
-  setTimeout(() => {
-    if (aiRecognitionSession === session && session.stopping) {
-      aiRecognitionSession = null;
-      aiRecognition = null;
-      renderAiDrawer();
-    }
-  }, 2000);
   renderAiDrawer();
 }
 
@@ -408,7 +306,8 @@ function showAiVoiceSettings() {
     '<label class="aiVoiceCheck"><input id="aiVoiceAuto" type="checkbox" '+(current.autoSpeak?'checked':'')+'> Автоматически озвучивать ответы</label>'+
     '<label>Язык распознавания<select id="aiRecognitionLang"><option value="ru-RU" '+(recognition.lang==='ru-RU'?'selected':'')+'>Русский</option><option value="en-US" '+(recognition.lang==='en-US'?'selected':'')+'>English</option></select></label>'+
     '<label>Остановить после паузы, секунд <output id="aiSilenceValue">'+recognition.silenceSeconds+'</output><input id="aiSilenceSeconds" type="range" min="3" max="30" step="1" value="'+recognition.silenceSeconds+'"></label>'+
-    '<p>Распознавание Chromium может использовать сетевой сервис. Запись включается только вручную и продолжается не более 10 минут.</p>'+
+    '<p>Распознавание выполняется локально через Whisper. Микрофон включается вручную максимум на 10 минут.</p>'+
+    '<div class="aiVoiceActions"><button type="button" data-voice="exe">Выбрать Whisper CLI</button><button type="button" data-voice="model">Выбрать модель</button></div>'+
     '<div class="aiVoiceActions"><button type="button" data-voice="preview">Прослушать образец</button><button type="button" data-voice="stop">Стоп</button></div><p id="aiVoiceStatus" role="status"></p>';
   document.body.append(dialog);
   dialog.showModal();
@@ -943,7 +842,7 @@ function renderBmEdgeDrawer(open = false) {
 document.addEventListener("keydown",event=>{
   if(event.target.id==="aiInput"&&event.key==="Enter"&&!event.shiftKey&&!event.isComposing){
     event.preventDefault();
-    if(!aiState.running)$("aiForm").requestSubmit();
+    if(!aiState.running && !aiRecognitionSession)$("aiForm").requestSubmit();
   }
 });
 document.addEventListener("change",async event=>{
@@ -990,6 +889,11 @@ document.addEventListener("click",async event=>{
   if (voiceAction) {
     const dialog = voiceAction.closest('#aiVoiceDialog');
     const op = voiceAction.dataset.voice;
+    if (op === 'exe' || op === 'model') {
+      const result=await cmd("speechSelect",op);
+      dialog.querySelector('#aiVoiceStatus').textContent=result?.ok?'Настройки сохранены.':result?.error||'Выбор отменён.';
+      return;
+    }
     if (op === 'close') { window.voidVoice?.stop(); dialog.close(); dialog.remove(); return; }
     if (op === 'stop') { window.voidVoice?.stop(); dialog.querySelector('#aiVoiceStatus').textContent = 'Озвучка остановлена.'; return; }
     if (op === 'preview') {

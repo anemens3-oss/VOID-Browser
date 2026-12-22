@@ -6,6 +6,8 @@
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
+    "prepare:speech": "pwsh -NoProfile -File tools/prepare-windows-speech.ps1",
+    "predist": "npm run prepare:speech",
     "pack": "electron-builder --dir",
     "dist": "electron-builder --win nsis portable --x64"
   },
@@ -35,6 +37,13 @@
       "package.json"
     ],
     "win": {
+      "extraResources": [
+        {
+          "from": ".tools/void-speech/runtime",
+          "to": "speech",
+          "filter": ["**/*"]
+        }
+      ],
       "target": [
         "nsis",
         "portable"

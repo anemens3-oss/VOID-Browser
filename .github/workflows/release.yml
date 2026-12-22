@@ -48,6 +48,11 @@ jobs:
       - run: npm ci
       - run: npm audit --omit=dev --audit-level=high
       - run: node tools/test-ai-core.js
+      - run: node tools/test-stage6-speech.js
+      - name: Prepare verified local speech runtime
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./tools/prepare-windows-speech.ps1
       - run: npx electron-builder ${{ matrix.target }} --config.directories.output=release-assets
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'

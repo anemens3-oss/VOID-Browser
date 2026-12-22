@@ -65,3 +65,19 @@ body:not(.dark) #aiDrawer {--paper:#fff;--copy:#151515;--rule:#ddd;--quiet:#5353
 #aiVoiceDialog button {cursor:pointer}
 #aiVoiceDialog :focus-visible {outline:2px solid #fff;outline-offset:2px}
 @media(prefers-reduced-motion:reduce){#aiDrawer *{transition:none!important;animation:none!important}}
+
+/* The assistant keeps its own dark reading surface in every browser theme. */
+body #aiDrawer {
+  --paper:#17191b;--rule:#34373a;--copy:#eef0f1;--quiet:#aeb3b7;--raised:#222528;
+  background:var(--paper);border-color:var(--rule);border-radius:14px;
+}
+#aiDrawer .aiHead {padding:12px 14px;gap:8px}
+#aiDrawer .aiHead strong {letter-spacing:.01em}
+#aiDrawer .aiHeadModel {max-width:120px}
+#aiDrawer .aiComposer {margin:8px 12px 12px;padding:12px;gap:8px;grid-template-columns:1fr auto auto}
+#aiDrawer .aiComposer [data-chat="voiceInput"],#aiDrawer .aiComposer [data-chat="file"] {
+  background:transparent;border:1px solid var(--rule);border-radius:8px;padding:6px 9px;
+}
+#aiDrawer .aiWave i {animation:none;height:calc(4px + var(--level,0) * 11px)}
+#aiDrawer .aiWave i:nth-child(even) {height:calc(3px + var(--level,0) * 8px)}
+#aiDrawer button:disabled {opacity:.45;cursor:default}

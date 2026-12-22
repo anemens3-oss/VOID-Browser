@@ -1,5 +1,7 @@
 const services = require("./services");
 const store = require("./store");
+const localSpeech = require("./local-speech");
+const { inspectForm } = require("./ai-form");
 const {
   app,
   BrowserWindow,
@@ -81,6 +83,13 @@ try {
 } catch {}
 const file = (n) => path.join(app.getPath("userData"), n);
 const stateFile = file("state.json");
+const speechConfigFile = file("local-speech.json");
+function readSpeechConfig() {
+  try { return JSON.parse(fs.readFileSync(speechConfigFile,"utf8")); } catch {}
+  const dir=app.isPackaged ? path.join(process.resourcesPath,"speech") : path.join(__dirname,"..",".tools","void-speech","runtime");
+  return {exe:path.join(dir,"whisper-cli.exe"),model:path.join(dir,"ggml-base.bin")};
+}
+let speechBusy = false;
 let data,
   win,
   popupWin,
@@ -2000,6 +2009,32 @@ async function command(c, v) {
     }
     case "aiStatus":
       return ai ? ai.getStatus() : { enabled: false, providers: [], catalog: [], models: [], messages: [], actionLog: [] };
+    case "speechConfig": {
+      const cfg=readSpeechConfig();
+      return {configured:!!(cfg.exe && cfg.model && fs.existsSync(cfg.exe) && fs.existsSync(cfg.model)),
+        exe:cfg.exe ? path.basename(cfg.exe) : "", model:cfg.model ? path.basename(cfg.model) : ""};
+    }
+    case "speechSelect": {
+      if (!["exe","model"].includes(v)) return {ok:false};
+      const result=await dialog.showOpenDialog(win,{title:v==="exe" ? "Выберите доверенный whisper-cli.exe" : "Выберите модель Whisper",
+        properties:["openFile"],filters:[{name:v==="exe" ? "Whisper CLI" : "Модель GGML",extensions:v==="exe" ? ["exe"] : ["bin"]}]});
+      if (result.canceled) return {ok:false};
+      const selected=result.filePaths[0];
+      if (v==="exe" && path.basename(selected).toLowerCase()!=="whisper-cli.exe") return {ok:false,error:"Выберите whisper-cli.exe"};
+      if (v==="exe" && (await dialog.showMessageBox(win,{message:"Доверять выбранной программе?",
+        detail:"VOID будет запускать этот файл для распознавания. Выбирайте только проверенную сборку whisper.cpp.",
+        buttons:["Отмена","Доверять"],cancelId:0,defaultId:0})).response!==1) return {ok:false};
+      const cfg=readSpeechConfig(); cfg[v]=selected;
+      fs.writeFileSync(speechConfigFile,JSON.stringify(cfg));
+      return {ok:true};
+    }
+    case "speechTranscribe": {
+      if (speechBusy || typeof v?.wav!=="string" || v.wav.length>1300000) return {ok:false,error:"Очередь распознавания занята или запись слишком длинная"};
+      speechBusy=true;
+      try { return {ok:true,text:await localSpeech.transcribe(readSpeechConfig(),Buffer.from(v.wav,"base64"),v.lang)}; }
+      catch { return {ok:false,error:"Локальный Whisper не смог обработать запись. Проверьте программу и модель."}; }
+      finally { speechBusy=false; }
+    }
     case "aiSend":
       if (!ai) return { ok: false, error: "VOID AI не инициализирован" };
       if (v && typeof v === "object") return await ai.send(v.prompt, { task: v.task, selectedText: v.selectedText });
@@ -2560,6 +2595,20 @@ else
         if (url) select(add(url, active?.private || false, { space: data.space }));
         return url;
       },
+      getFormFields: async () => {
+        const w=web(active);
+        if(!w || w.isDestroyed() || !/^https?:/.test(w.getURL()))return null;
+        const result=await w.executeJavaScriptInIsolatedWorld(1001,[{code:"("+inspectForm.toString()+")()"}]);
+        return result;
+      },
+      fillForm: async (url,fields) => {
+        const w=web(active);
+        if(!w || w.isDestroyed() || w.getURL()!==url)return 0;
+        const result=await w.executeJavaScriptInIsolatedWorld(1001,[{
+          code:"("+inspectForm.toString()+")("+JSON.stringify({url,fields})+")"
+        }]);
+        return result?.count || 0;
+      },
       getPageText: async () => {
         const w = web(active);
         if (!w || !active?.url) return null;
@@ -2955,6 +3004,13 @@ else
       win.focus();
     });
     init();
+    session.defaultSession.setPermissionRequestHandler((wc,permission,callback,details)=>{
+      const types=details.mediaTypes || [];
+      callback(wc===win.webContents && wc.getURL().startsWith("file:") &&
+        permission==="media" && types.length>0 && types.every(t=>t==="audio"));
+    });
+    session.defaultSession.setPermissionCheckHandler((wc,permission,_origin,details)=>
+      wc===win.webContents && wc.getURL().startsWith("file:") && permission==="media" && details.mediaType==="audio");
     win.loadFile(path.join(__dirname, "ui.html"));
   });
 app.on("window-all-closed", () => app.quit());

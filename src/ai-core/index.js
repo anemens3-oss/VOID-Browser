@@ -27,6 +27,17 @@ const { FallbackManager } = require("./fallback-manager");
 
 const TOOL_SPECS = [
   {
+    name: "get_form_fields",
+    description: "Read labels of editable fields on the current page. Does not read their values.",
+    parameters: { type:"object", properties:{} },
+  },
+  {
+    name: "fill_form",
+    description: "Propose text for visible form fields by index. Requires user confirmation. Never submits.",
+    parameters: {type:"object",properties:{fields:{type:"array",items:{type:"object",
+      properties:{index:{type:"number"},value:{type:"string"}},required:["index","value"]}}},required:["fields"]},
+  },
+  {
     name: "list_tabs",
     description: "List currently open browser tabs (id, title, url, active).",
     parameters: { type: "object", properties: {} },
@@ -759,6 +770,27 @@ class VoidAICore {
     const p = this.handlers.getPrefs?.() || {};
     try {
       switch (name) {
+        case "get_form_fields": {
+          if (p.aiAllowPageRead === false) return {ok:false,error:"Чтение страниц отключено"};
+          if (!this.config.localOnly && !(await this.handlers.confirm?.("Разрешить передать названия полей текущей страницы AI-провайдеру?")))
+            return {ok:false,error:"Отклонено пользователем"};
+          const form=await this.handlers.getFormFields?.();
+          return form ? {ok:true,fields:form.fields} : {ok:false,error:"Форма недоступна"};
+        }
+        case "fill_form": {
+          if (p.aiAllowPageRead === false || !this.handlers.confirm) return {ok:false,error:"Заполнение недоступно"};
+          const form=await this.handlers.getFormFields?.();
+          if (!form || !Array.isArray(args.fields) || args.fields.length>20) return {ok:false,error:"Некорректная форма"};
+          const fields=args.fields.filter(f=>Number.isInteger(f.index) && typeof f.value==="string" &&
+            f.value.length<=1000 && form.fields.some(x=>x.index===f.index))
+            .map(f=>({index:f.index,value:f.value,label:form.fields.find(x=>x.index===f.index).label}));
+          if (!fields.length) return {ok:false,error:"Нет допустимых полей"};
+          const preview=fields.map(f=>form.fields.find(x=>x.index===f.index).label+": "+f.value).join("\n");
+          if (!(await this.handlers.confirm("Заполнить поля на "+form.url+"?\n"+preview)))
+            return {ok:false,error:"Отклонено пользователем"};
+          const count=await this.handlers.fillForm?.(form.url,fields);
+          return {ok:typeof count==="number",count:count||0};
+        }
         case "list_tabs": {
           const list = this.handlers.listTabs?.() || [];
           this._logAction(name, args, `${list.length} tabs`);
@@ -802,7 +834,8 @@ class VoidAICore {
         }
         case "close_tab": {
           if (p.aiAllowNav === false) return { ok: false, error: "Управление вкладками отключено" };
-          if (p.aiConfirmRisky !== false && this.handlers.confirm) {
+          if (!this.handlers.confirm) return { ok:false, error:"Подтверждение недоступно" };
+          if (this.handlers.confirm) {
             const ok = await this.handlers.confirm(`VOID AI хочет закрыть вкладку #${args.id}. Разрешить?`);
             if (!ok) { this._logAction(name, args, "Отклонено пользователем", false); return { ok: false, error: "Отклонено пользователем" }; }
           }
@@ -833,7 +866,8 @@ class VoidAICore {
         }
         case "get_page_text": {
           if (p.aiAllowPageRead === false) return { ok: false, error: "Чтение страниц для ИИ отключено в настройках" };
-          if (p.aiConfirmRisky !== false && this.handlers.confirm && !this.config.localOnly) {
+          if (!this.config.localOnly && !this.handlers.confirm) return { ok:false, error:"Подтверждение недоступно" };
+          if (!this.config.localOnly && this.handlers.confirm) {
             const cur = (this.handlers.listTabs?.() || []).find((x) => x.active);
             const ok = await this.handlers.confirm(`Отправить текст страницы «${cur?.title || cur?.url || "страница"}» выбранному AI-провайдеру?`);
             if (!ok) { this._logAction(name, {}, "Чтение отклонено пользователем", false); return { ok: false, error: "Отклонено пользователем" }; }
@@ -926,14 +960,13 @@ class VoidAICore {
       localOnly: this.config.localOnly,
       allowAutoFallback: this.config.router.allowAutoFallback !== false,
       hasSideEffects,
-      confirmFallback: this.config.router.confirmCrossProviderFallback && this.handlers.confirm
-        ? ({ fromProvider, toProvider, toModel, reason }) => {
+      confirmFallback: ({ fromProvider, toProvider, toModel, reason }) => {
             if (toProvider.type === "local") return Promise.resolve(true); // Local fallback never leaks externally
+            if (!this.handlers.confirm) return Promise.resolve(false);
             return this.handlers.confirm(
               `Провайдер ${fromProvider.name} недоступен (${reason}). Переключить запрос на ${toProvider.name} (${toModel})? Данные будут отправлены другому провайдеру.`
             );
-          }
-        : null,
+          },
       runOne: async ({ provider, model }) => {
         const adapter = getAdapter(provider.apiFormat || "openai");
         if (!adapter) throw new AiCoreError(STATUS.UNSUPPORTED_FORMAT, `Формат «${provider.apiFormat}» не поддерживается.`, { providerId: provider.id });

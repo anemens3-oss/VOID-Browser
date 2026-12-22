@@ -598,6 +598,22 @@ async function run() {
     });
 
     // 13. YouTube Data API v3 uses X-Goog-Api-Key header (not URL)
+    await test("Form filling requires consent and only accepts listed fields", async () => {
+      let accepted=false, writes=0;
+      const core=new VoidAICore(trackDir(makeTempDir()),{
+        getPrefs:()=>({aiAllowPageRead:true,aiConfirmRisky:false}),
+        confirm:async()=>accepted,
+        getFormFields:async()=>({url:"https://example.com/",fields:[{index:2,label:"Имя"}]}),
+        fillForm:async(url,fields)=>{writes++;assert.equal(url,"https://example.com/");assert.equal(fields[0].label,"Имя");return fields.length;}
+      });
+      assert.equal((await core.executeTool("get_form_fields")).ok,false);
+      assert.equal((await core.executeTool("fill_form",{fields:[{index:2,value:"Анна"}]})).ok,false);
+      assert.equal(writes,0); accepted=true;
+      assert.equal((await core.executeTool("get_form_fields")).ok,true);
+      assert.equal((await core.executeTool("fill_form",{fields:[{index:2,value:"Анна"},{index:3,value:"x"}]})).count,1);
+      assert.equal(writes,1);
+    });
+
     await test("YouTube Data API v3 sends X-Goog-Api-Key header and NO key= in URL", async () => {
       const dir = trackDir(makeTempDir());
       let seenUrl = "";

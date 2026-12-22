@@ -2741,6 +2741,7 @@ document.onsubmit = (e) => {
   e.preventDefault();
   let i = e.target.querySelector("input");
   if (e.target.id === "aiForm") {
+    if (typeof aiRecognitionSession !== "undefined" && aiRecognitionSession) return;
     i = $("aiInput");
     const q = i?.value || "";
     if (i) i.value = "";

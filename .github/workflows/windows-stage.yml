@@ -22,6 +22,10 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: node tools/test-ai-core.js
+      - run: node tools/test-stage6-speech.js
+      - name: Prepare verified local speech runtime
+        shell: pwsh
+        run: ./tools/prepare-windows-speech.ps1
       - run: node -e "console.log('Version',require('./package.json').version)"
         id: version
       - name: Build Windows installer and portable
