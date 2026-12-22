@@ -10,6 +10,10 @@ body:is(.profile-chrome,.profile-edge,.profile-void) #nav {
 body.Glass:not(.zeroGlass):not(.stealth):not(.acrylic):is(.profile-chrome,.profile-edge,.profile-void).horizontal #nav {
   background-color: var(--joined-tab-surface) !important;
 }
+body.Glass.acrylic:is(.profile-chrome,.profile-edge,.profile-void).horizontal #nav,
+body.acrylic:is(.profile-chrome,.profile-edge,.profile-void).horizontal #nav {
+  background: var(--joined-tab-surface) !important;
+}
 body:is(.profile-chrome,.profile-edge,.profile-void) #strip {
   border-bottom: 0 !important;
 }
