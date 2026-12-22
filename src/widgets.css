@@ -87,41 +87,18 @@ body.profile-void .wItem { border-color: #b69b7559; }
 }
 @media (prefers-reduced-motion: reduce) { .wMotion .wItem { animation: none; } }
 
-/* Reserve space for widgets and personalization controls in the landing grid. */
-#surface.landing:has(> .wDock) {
-  grid-template-rows: minmax(min-content, 1fr) auto auto !important;
-}
+/* Widgets float above the start page without participating in its layout. */
 #surface.landing:has(> .wDock) > .wDock {
-  grid-area: 2 / 1;
-  position: relative; inset: auto; margin: 12px 18px;
-  width: min(680px, calc(100% - 36px)); max-height: min(42vh, 420px);
-  justify-self: end; display: grid;
+  position: absolute; inset: 12px 18px auto auto; margin: 0;
+  width: min(680px, calc(100% - 36px)); max-height: min(28vh, 260px);
+  display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
-  align-items: start; overflow: auto; z-index: 1;
+  align-items: start; overflow: auto; z-index: 3;
+  background: none; border: 0; box-shadow: none; backdrop-filter: none;
 }
-#surface.landing:has(> .wDock) > .wDock[data-position="left"] { justify-self: start; }
-#surface.landing:has(> .wDock) > .wDock[data-position="bottom"] { width: calc(100% - 36px); }
-#surface.landing:has(> .wDock) > .wSettingsButton,
-body[class*="profile-"] #surface.landing:has(> .wDock) > .customize {
-  grid-area: 3 / 1; position: relative; inset: auto; align-self: center;
-  margin: 8px 18px 14px; z-index: 5;
+#surface.landing:has(> .wDock) > .wDock[data-position="left"] { left: 18px; right: auto; }
+#surface.landing:has(> .wDock) > .wDock[data-position="bottom"] {
+  inset: auto 18px 42px; width: auto; max-height: 28%;
 }
-#surface.landing:has(> .wDock) > .wSettingsButton { justify-self: start; }
-body[class*="profile-"] #surface.landing:has(> .wDock) > .customize { justify-self: end; }
-
-/* Keep the widget shelf above the start page, with its own space. */
-#surface.landing:has(> .wDock) {
-  grid-template-rows: max-content minmax(0, 1fr) auto auto !important;
-}
-#surface.landing:has(> .wDock) > .wall,
-#surface.landing:has(> .wDock) > #wall { grid-area: 1 / 1 / -1 / -1; }
-#surface.landing:has(> .wDock) > .home {
-  grid-area: 2 / 1;
-  min-height: 0 !important;
-}
-#surface.landing:has(> .wDock) > .wDock:not([data-position="bottom"]) {
-  grid-area: 1 / 1;
-}
-#surface.landing:has(> .wDock) > .wDock[data-position="bottom"] { grid-area: 3 / 1; }
-#surface.landing:has(> .wDock) > .wSettingsButton,
-body[class*="profile-"] #surface.landing:has(> .wDock) > .customize { grid-area: 4 / 1; }
+#surface.landing > .wDock .wItem { border: 0; box-shadow: none; }
+#surface.landing > .wSettingsButton { position: absolute; left: 12px; bottom: 8px; z-index: 5; }

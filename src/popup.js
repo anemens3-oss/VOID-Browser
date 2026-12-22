@@ -40,6 +40,14 @@ const zoomRow = (zoom, fullBtn = true) =>
   `</div>`;
 
 function buildMainMenu(d) {
+  const menu = buildProfileMainMenu(d);
+  if (menu.includes('data-op="qr"')) return menu;
+  return menu + sep() + row("qr", "", "qr-code", "QR-код страницы", "", {
+    disabled: !/^https?:\/\//i.test(d.activeUrl || "")
+  });
+}
+
+function buildProfileMainMenu(d) {
   const p = d.profile;
   const z = d.zoom || 100;
   const hasUrl = !!d.activeUrl;

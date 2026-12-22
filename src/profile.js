@@ -156,6 +156,7 @@ const defaults = {
   voidHomeScale: 100,
   voidHomeDensity: 100,
   voidOutlineWidth: 1,
+  voidOutlineEnabled: false,
   voidOutlineBright: 70,
   voidOutlineAngle: 110,
   voidOutlineMotion: false,

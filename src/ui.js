@@ -760,6 +760,7 @@ function render(next, force = false) {
     "--void-home-radius": p.voidHomeShape === "round" ? "999px" : p.voidHomeShape === "soft" ? "12px" : "2px",
   };
   document.body.classList.toggle("voidOutlineMotion", !!(p.voidOutlineMotion && p.motion && !p.reducedMotion));
+  document.body.classList.toggle("voidOutlineEnabled", !!p.voidOutlineEnabled);
   for (let k in css) document.body.style.setProperty(k, css[k]);
   $("welcome").hidden = s.welcomed;
   if (!s.welcomed) {
@@ -1730,6 +1731,7 @@ function panels() {
         field("voidHomeDensity", "Плотность фона VOID, %", [50, 150]) +
         field("voidHomeLogo", "Название VOID на стартовой странице") +
         field("voidWeatherVisible", "Показывать погоду в VOID Original") +
+        field("voidOutlineEnabled", "Контур поиска VOID") +
         field("voidOutlineWidth", "Толщина контура VOID, px", [0, 4]) +
         field("voidOutlineBright", "Яркость контура VOID, %", [0, 100]) +
         field("voidOutlineAngle", "Угол контура VOID", [0, 360]) +
