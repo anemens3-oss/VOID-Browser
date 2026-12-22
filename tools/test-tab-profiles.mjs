@@ -70,12 +70,16 @@ try {
   await page.evaluate(id => window.void.command('pin', id), moveIds[0]);
   const pinned = await page.evaluate(() => window.void.command('state'));
   assert.ok(pinned.tabs.find(tab => tab.id === moveIds[0]).pin, 'pin did not update tab state');
+  await page.evaluate(id => window.void.command('group', { id, name: 'Research' }), moveIds[1]);
+  assert.equal((await page.evaluate(() => window.void.command('state'))).tabs.find(tab => tab.id === moveIds[1]).group, 'Research', 'tab group was not set');
+  await page.evaluate(id => window.void.command('group', { id, name: 'Reading' }), moveIds[1]);
+  assert.equal((await page.evaluate(() => window.void.command('state'))).tabs.find(tab => tab.id === moveIds[1]).group, 'Reading', 'tab group rename failed');
   const blank = await page.evaluate(async () => { await window.void.command('new'); return (await window.void.command('state')).activeId; });
   await page.evaluate(id => window.void.command('close', id), blank);
   await page.evaluate(() => window.void.command('undo'));
   const blankRestored = await page.evaluate(() => window.void.command('state'));
   assert.ok(blankRestored.tabs.some(tab => tab.active && !tab.url), 'blank tab did not restore');
-  console.log('Interaction checks: double-click close, restore page and blank tab, drag reorder, pin passed');
+  console.log('Interaction checks: double-click close, restore page and blank tab, drag reorder, pin and group rename passed');
   await page.setViewportSize({ width: 790, height: 520 });
   const countNow = (await page.evaluate(() => window.void.command('state'))).tabs.length;
   for (let count = countNow; count < 20; count++) await page.evaluate(() => window.void.command('new'));
@@ -103,7 +107,7 @@ try {
   await page.locator(`#strip .tab[data-tab="${activeNew}"] [data-act=close]`).click();
   await page.waitForFunction(async () => (await window.void.command('state')).tabs.length === 20);
   console.log('New-tab and close buttons passed at narrow width');
-  console.log(JSON.stringify(results, null, 2));
+  console.log(JSON.stringify(results.map(({ profile, count, widths, stripHeight, overflow }) => ({ profile, count, minWidth: Math.min(...widths), maxWidth: Math.max(...widths), stripHeight, overflow }))));
 } finally {
   await browser.close();
 }
