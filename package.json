@@ -48,10 +48,15 @@
         "nsis",
         "portable"
       ],
-      "icon": "src/void.ico"
+      "icon": "src/branding/void-logo-1.ico"
     },
     "nsis": {
       "include": "tools/browser-registration.nsh",
+      "installerIcon": "src/branding/void-logo-1.ico",
+      "uninstallerIcon": "src/branding/void-logo-1.ico",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "deleteAppDataOnUninstall": false,
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "artifactName": "VOID-Browser-Setup.exe"

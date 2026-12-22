@@ -39,4 +39,5 @@ hdr.writeUInt32LE(data.length, 14);
 hdr.writeUInt32LE(22, 18);
 fs.mkdirSync("android/app/src/main/res/drawable-nodpi", { recursive: true });
 fs.writeFileSync("android/app/src/main/res/drawable-nodpi/void_icon.png", data);
-fs.writeFileSync("src/void.ico", Buffer.concat([hdr, data]));
+// Windows uses the approved, multi-resolution logo 1.
+fs.copyFileSync("src/branding/void-logo-1.ico", "src/void.ico");

@@ -57,6 +57,7 @@ if (process.env.PORTABLE_EXECUTABLE_DIR) {
   fs.mkdirSync(folder, { recursive: true });
   app.setPath("userData", folder);
 }
+if (process.platform === "win32") app.setAppUserModelId("space.void.browser");
 app.enableSandbox();
 app.commandLine.appendSwitch("site-per-process");
 app.commandLine.appendSwitch("enable-transparent-visuals");
@@ -229,7 +230,7 @@ function voidLogoIconPath(num) {
 }
 function applyAppLogoIcon(num) {
   try {
-    const ico = voidLogoIconPath(num);
+    const ico = voidLogoIconPath(1);
     if (win && !win.isDestroyed()) win.setIcon(ico);
     if (process.platform === "win32") app.setAppUserModelId("space.void.browser");
     return ico;
@@ -1235,11 +1236,6 @@ function newBrowserWindow() {
 }
 function shortcut(e, k) {
   if (k.type !== "keyDown") return;
-  if (k.control && k.shift && k.code === "KeyP") {
-    e.preventDefault();
-    show("commands");
-    return;
-  }
   if (k.code?.startsWith("Media") && panel === "media") {
     const m = media.list(active.private);
     let row = m.find((x) => x.playing) || m[0];
@@ -1436,7 +1432,7 @@ function scheduleWidgetAlarm() {
     if (data.widgets.timer.status !== "running") return;
     if (widgetState.remaining(data.widgets.timer) > 0) return scheduleWidgetAlarm();
     data.widgets.timer = { ...data.widgets.timer, remaining: 0, deadline: 0, status: "done" };
-    try { if (Notification.isSupported()) new Notification({ title: "VOID Browser", body: "Таймер завершён" }).show(); } catch {}
+    try { if (Notification.isSupported()) new Notification({ title: "VOID Browser", body: "Таймер завершён", icon: voidLogoIconPath(1) }).show(); } catch {}
     emit(true);
   }, Math.min(2147483647, Math.max(0, widgetState.remaining(timer))));
 }
@@ -1842,6 +1838,28 @@ async function command(c, v) {
     }
     case "detectBrowsers":
       return importer.detectBrowsers();
+    case "vaultImport": {
+      try {
+        const selected=await dialog.showOpenDialog(win,{properties:["openFile"],filters:[{name:"CSV",extensions:["csv"]}]});
+        if(selected.canceled || !selected.filePaths[0])return {ok:false,canceled:true};
+        if(!await confirm("Импортировать пароли из выбранного CSV в защищённое хранилище? Существующие записи сохранятся."))return {ok:false,canceled:true};
+        const vault=new (require("./password-vault").Vault)(app.getPath("userData"));
+        return {ok:true,...vault.importFile(selected.filePaths[0])};
+      } catch(e) { return {ok:false,error:String(e.message||"Ошибка импорта")}; }
+    }
+    case "vaultList":
+      try { return {ok:true,items:new (require("./password-vault").Vault)(app.getPath("userData")).list(v)}; }
+      catch { return {ok:false,error:"Защищённое хранилище недоступно"}; }
+    case "vaultCopy": {
+      try {
+        const password=new (require("./password-vault").Vault)(app.getPath("userData")).password(String(v));
+        if(!password)return {ok:false};
+        clipboard.writeText(password);
+        const timeout=setTimeout(()=>{if(clipboard.readText()===password)clipboard.clear();},30000);
+        timeout.unref();
+        return {ok:true};
+      } catch { return {ok:false}; }
+    }
     case "importBrowser": {
       const browserId = typeof v === "object" ? v.id : v;
       const cats = typeof v === "object" ? (v.categories || {}) : {};
@@ -2011,6 +2029,13 @@ async function command(c, v) {
       if (v.designProfile && v.designProfile !== data.prefs.designProfile) closePopup();
       {
         const next = clean({ ...p, ...v });
+        if ("keys" in v || "altKeys" in v || "customHotkeys" in v) {
+          const conflicts = require("./hotkey-conflicts").newConflicts(p, next);
+          if (conflicts.length) {
+            await message("Сочетание занято или зарезервировано: " + conflicts[0].key);
+            return {ok:false,error:"Конфликт сочетаний"};
+          }
+        }
         if (next.proxyMode === "custom" && !privacyPolicy.proxyConfig(next.proxyMode, next.proxyAddress)) {
           await message("Укажите корректный URL прокси с портом без учётных данных.");
           return { ok: false };
@@ -2037,50 +2062,10 @@ async function command(c, v) {
       }
       break;
     case "updateShortcutIcon": {
-      if (process.platform !== "win32") return { ok: false, updated: [], note: "Доступно только на Windows." };
-      const num = Math.max(1, Math.min(4, Number(v || data.prefs.voidLogo || 1)));
-      const srcIco = voidLogoIconPath(num);
-      const extDir = path.join(app.getPath("userData"), "branding");
-      fs.mkdirSync(extDir, { recursive: true });
-      const extIco = path.join(extDir, `void-logo-${num}.ico`);
-      fs.copyFileSync(srcIco, extIco);
-      applyAppLogoIcon(num);
-      const { execFile } = require("node:child_process");
-      const psScript = [
-        "$ico = $env:VOID_ICO_PATH",
-        "$ws = New-Object -ComObject WScript.Shell",
-        "$dirs = @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('StartMenu'), (Join-Path $env:APPDATA 'Microsoft\\Windows\\Start Menu\\Programs'))",
-        "$found = @()",
-        "foreach ($d in ($dirs | Select-Object -Unique)) {",
-        "  if (-not $d -or -not (Test-Path $d)) { continue }",
-        "  Get-ChildItem -Path $d -Filter 'VOID*.lnk' -Recurse -ErrorAction SilentlyContinue | ForEach-Object {",
-        "    try {",
-        "      $sc = $ws.CreateShortcut($_.FullName)",
-        "      $sc.IconLocation = $ico + ',0'",
-        "      $sc.Save()",
-        "      $found += $_.FullName",
-        "    } catch {}",
-        "  }",
-        "}",
-        "$found | ConvertTo-Json -Compress",
-      ].join("; ");
-      return await new Promise((resolve) => {
-        execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", psScript], { env: { ...process.env, VOID_ICO_PATH: extIco }, timeout: 10000 }, (err, stdout) => {
-          let updated = [];
-          try {
-            const parsed = JSON.parse(String(stdout || "[]").trim() || "[]");
-            updated = Array.isArray(parsed) ? parsed : [parsed];
-          } catch {}
-          resolve({
-            ok: !err,
-            updated,
-            iconPath: extIco,
-            note: updated.length
-              ? `Обновлено ярлыков: ${updated.length}. Если Windows Explorer кэширует старую иконку, нажмите F5 на рабочем столе.`
-              : "Иконка окна и панели задач обновлена. Ярлыки VOID*.lnk на рабочем столе / в меню Пуск не найдены (для Portable — используйте закрепление или пересоздайте ярлык).",
-          });
-        });
-      });
+      if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_DIR) return {ok:false,note:"Исправление ярлыков доступно для установленной версии."};
+      applyAppLogoIcon(1);
+      const result = await require("./windows-branding").repairShortcuts(process.execPath);
+      return {...result,note:result.ok ? "Проверено ярлыков VOID. Обновлено: " + result.count + ". При необходимости обновите рабочий стол клавишей F5." : "Не удалось проверить ярлыки Windows."};
     }
     case "aiStatus":
       return ai ? ai.getStatus() : { enabled: false, providers: [], catalog: [], models: [], messages: [], actionLog: [] };
@@ -2128,6 +2113,8 @@ async function command(c, v) {
       return ai ? ai.clearHistory() : { ok: false };
     case "checkUpdates":
       return require("./update-check").check();
+    case "rollbackUpdate":
+      return require("./update-check").rollback();
     case "aiUseForChat":
       return typeof v==="string"?ai?.useForChat(v):ai?.useForChat(v?.id,v?.model);
     case "aiConnectHub":
@@ -2725,9 +2712,17 @@ else
       backgroundMaterial: isGlassActive() && process.platform === "win32" ? "acrylic" : "none",
       titleBarStyle: "hidden",
       titleBarOverlay: { color: isGlassActive() ? "#00000000" : "#20242b", symbolColor:"#e9edf4", height: (data.prefs.designProfile === "zen" || data.prefs.designProfile === "arc" || (data.prefs.designProfile === "void" && data.prefs.zen) || (data.prefs.designProfile === "edge" && data.prefs.verticalTabs)) ? 44 : 36 },
-      icon: voidLogoIconPath(data.prefs.voidLogo),
+      icon: voidLogoIconPath(1),
       webPreferences: { ...prefs, preload: path.join(__dirname, "preload.js") },
     });
+    if (process.platform === "win32" && app.isPackaged && !process.env.PORTABLE_EXECUTABLE_DIR) {
+      const marker=path.join(app.getPath("userData"),"branding-repair-v1.json");
+      const identity=process.execPath+"|"+app.getVersion()+"|"+fs.statSync(process.execPath).mtimeMs;
+      let previous=""; try { previous=fs.readFileSync(marker,"utf8"); } catch {}
+      if(previous!==identity) require("./windows-branding").repairShortcuts(process.execPath).then(r=>{
+        if(r.ok)try{fs.writeFileSync(marker,identity);}catch{}
+      });
+    }
     services.backdrop(win, { ...data.prefs, glass: isGlassActive() });
     updateTitlebar();
     registerBossKey();
@@ -2949,6 +2944,11 @@ else
         case "checkUpdates": {
           const result=await require("./update-check").check();
           if(!result.ok)await message(result.error);
+          break;
+        }
+        case "rollbackUpdate": {
+          const result=await require("./update-check").rollback();
+          if(!result.ok) await message(result.error);
           break;
         }
         case "newWindow": newBrowserWindow(); break;

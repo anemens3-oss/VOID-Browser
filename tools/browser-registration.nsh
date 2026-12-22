@@ -21,4 +21,21 @@
   DeleteRegKey SHCTX "${VOID_CLIENT}"
   DeleteRegKey SHCTX "${VOID_URL}"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
+  ${ifNot} ${isUpdated}
+    MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Удалить профили и настройки VOID Browser для текущего пользователя? Это действие необратимо." /SD IDNO IDNO void_keep_data
+    ${if} $installMode == "all"
+      SetShellVarContext current
+    ${endIf}
+    RMDir /r "$APPDATA\${APP_FILENAME}"
+    !ifdef APP_PRODUCT_FILENAME
+      RMDir /r "$APPDATA\${APP_PRODUCT_FILENAME}"
+    !endif
+    !ifdef APP_PACKAGE_NAME
+      RMDir /r "$APPDATA\${APP_PACKAGE_NAME}"
+    !endif
+    ${if} $installMode == "all"
+      SetShellVarContext all
+    ${endIf}
+    void_keep_data:
+  ${endIf}
 !macroend

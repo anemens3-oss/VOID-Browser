@@ -543,6 +543,12 @@ function openCustomHotkeyModal(editId = "") {
       errEl.textContent = "Назначьте хотя бы одно сочетание клавиш.";
       return;
     }
+    const owners = buildHotkeyOwners(p);
+    if ((shortcut && shortcut === altShortcut) || [shortcut, altShortcut].some(k =>
+      k && (WIN_RESERVED_KEYS[k] || (owners[k] || []).some(id => !ex || ![ "custom:" + ex.id, "custom:" + ex.id + ":alt" ].includes(id))))) {
+      errEl.textContent = "Сочетание занято или зарезервировано. Выберите другое.";
+      return;
+    }
     const nextItem = {
       id: ex?.id || ("ch_" + Date.now().toString(36)),
       label: label || target || actionType,
@@ -1140,9 +1146,8 @@ async function loadBrowserImporter(box) {
     '<label><input type="checkbox" data-imp-cat="bookmarks"' + (importCats.bookmarks ? ' checked' : '') + '><span>Закладки</span></label>' +
     '<label><input type="checkbox" data-imp-cat="history"' + (importCats.history ? ' checked' : '') + '><span>История</span></label>' +
     '<label><input type="checkbox" data-imp-cat="settings"' + (importCats.settings ? ' checked' : '') + '><span>Поисковик и старт</span></label>' +
-    '<label class="impDisabled" title="Пароли зашифрованы ОС (DPAPI/App-Bound Encryption) и не копируются во временные файлы"><input type="checkbox" disabled><span>Пароли (зашифрованы ОС)</span></label>' +
     '</div>' +
-    '<small style="color:var(--muted);display:block;margin:6px 0 8px">Данные добавляются без перезаписи существующих. Пароли и зашифрованные cookie не копируются ради безопасности.</small>' +
+    '<small style="color:var(--muted);display:block;margin:6px 0 8px">Данные добавляются без перезаписи. Для паролей используйте экспорт CSV из исходного браузера.</small>' +
     '<div class="importGrid">' +
     (list || []).map((b) =>
       '<button type="button" class="importBrowserBtn" data-act="doBrowserImport" data-val="' + esc(b.id) + '"' + (b.available ? '' : ' disabled') + ' title="' + esc(b.note || '') + '">' +
@@ -1162,6 +1167,31 @@ async function loadBrowserImporter(box) {
       : '') +
     '</div>' +
     '</div>';
+}
+function openPasswordVault() {
+  document.querySelector("dialog.passwordVaultDlg")?.remove();
+  const dlg=document.createElement("dialog");dlg.className="aiDlg narrow passwordVaultDlg";
+  dlg.innerHTML='<div class="aiDlgBody"><h3>Пароли VOID</h3><input type="search" placeholder="Поиск сайта или имени"><div class="vaultRows" style="max-height:45vh;overflow:auto"></div><p role="status"></p><button type="button" class="btn">Закрыть</button></div>';
+  const search=dlg.querySelector("input"),rows=dlg.querySelector(".vaultRows"),status=dlg.querySelector("[role=status]");
+  let generation=0,timer;
+  async function refresh(){
+    const n=++generation,res=await cmd("vaultList",search.value);
+    if(n!==generation)return;
+    rows.replaceChildren();
+    if(!res.ok){status.textContent=res.error;return;}
+    status.textContent=res.items.length ? "Показано: "+res.items.length : "Записей нет";
+    for(const item of res.items){
+      const row=document.createElement("div");row.className="row";
+      const label=document.createElement("span");label.className="grow";label.textContent=item.url+" · "+item.username;
+      const copy=document.createElement("button");copy.type="button";copy.className="btn sm";copy.textContent="Копировать";
+      copy.onclick=async()=>{const r=await cmd("vaultCopy",item.id);status.textContent=r.ok?"Пароль скопирован на 30 секунд.":"Не удалось скопировать.";};
+      row.append(label,copy);rows.append(row);
+    }
+  }
+  search.oninput=()=>{clearTimeout(timer);timer=setTimeout(refresh,200);};
+  dlg.querySelector("button").onclick=()=>dlg.close();
+  dlg.onclose=()=>{clearTimeout(timer);dlg.remove();};
+  document.body.append(dlg);dlg.showModal();refresh();
 }
 function rows(a, del = false, searchable = false) {
   return (
@@ -1263,6 +1293,8 @@ function panels() {
         '<div class="actionRow" style="margin-top:10px">' +
         action("import", tr("importHtml"), "folder-open") +
         action("export", tr("exportHtml"), "share") +
+        action("vaultImport", "Импорт паролей CSV", "lock-keyhole") +
+        action("vaultView", "Пароли VOID", "lock-keyhole") +
         panel("bookmarks", "Открыть закладки", "bookmark") +
         '</div>';
       break;
@@ -1608,7 +1640,7 @@ function panels() {
       body =
         modeControl() +
         '<h3>Логотип и запуск</h3>' +
-        '<p class="muted">Выбор логотипа автоматически меняет иконку окна, панели задач, боковой панели и привязанную анимацию запуска (1↔1, 2↔2, 3↔3, 4↔4).</p>' +
+        '<p class="muted">Выбор меняет логотип интерфейса и анимацию запуска. Windows использует фирменную иконку VOID Logo 1.</p>' +
         '<div class="brandLogoGrid">' +
         logoChoices.map(([num, title, sub]) =>
           '<button type="button" class="brandLogoCard' + (curLogo === num ? ' on' : '') + '" data-act="setVoidLogo" data-val="' + num + '">' +
@@ -1915,6 +1947,8 @@ function panels() {
         action("openBrowserImport", tr("importBrowser"), "download") +
         action("import", tr("importHtml"), "folder-open") +
         action("export", tr("exportHtml"), "share") +
+        action("vaultImport", "Импорт паролей CSV", "lock-keyhole") +
+        action("vaultView", "Пароли VOID", "lock-keyhole") +
         '</div>' +
         '<div id="browserImportList"></div>' +
         '<div class="bmCards">' +
@@ -2346,6 +2380,12 @@ document.onclick = async (e) => {
     if (box) loadBrowserImporter(box);
     return;
   }
+  if (a === "vaultImport") {
+    const r=await cmd("vaultImport");
+    if(!r.canceled)alert(r.ok ? "Добавлено: "+r.added+". Пропущено: "+r.skipped+"." : r.error || "Ошибка импорта");
+    return;
+  }
+  if (a === "vaultView") { openPasswordVault(); return; }
   if (a === "doBrowserImport") {
     const prog = $("importProg");
     if (prog) { prog.hidden = false; prog.querySelector("i").style.width = "35%"; }
@@ -2675,8 +2715,9 @@ document.onkeydown = (e) => {
   const dup = (owners[key] || []).filter((x) => x !== selfTag);
   const msgs = [];
   if (WIN_RESERVED_KEYS[key]) msgs.push(`Сочетание ${fmtKeyLabel(key)} зарезервировано Windows (${WIN_RESERVED_KEYS[key]}).`);
-  if (dup.length) msgs.push(`Сочетание ${fmtKeyLabel(key)} уже назначено (${dup.length}). Сохранено с предупреждением — очистите или измените дубликат.`);
+  if (dup.length) msgs.push(`Сочетание ${fmtKeyLabel(key)} уже назначено (${dup.length}). Выберите другое.`);
   if ($("keyError")) $("keyError").textContent = msgs.length ? "⚠ " + msgs.join(" ") : "";
+  if (msgs.length) return;
   if (isAlt) {
     cmd("prefs", { altKeys: { ...(p.altKeys || {}), [id]: key } });
   } else {

@@ -562,7 +562,7 @@ root.addEventListener("click", async (e) => {
       favorites:[["panel","bookmarks","Все закладки"],["panel","import","Импорт…"]],
       tools:[["panel","commands","Быстрые команды"],["panel","store","Расширения"],["panel","downloads","Загрузки"],["panel","import","Импорт из браузера…"],["panel","studio","Темы оформления"],["panel","adblock","Блокировка рекламы"],["snapshot","","Захват страницы"],["devtools","","Для разработчиков"]],
       window:[["panel","spaces","Рабочие пространства"],["panel","tabs","Группы вкладок"],["splitToggle","","Разделить вкладки"]],
-      help:[["panel","keys","Клавиши и справка"],["checkUpdates","","Проверить обновления"]]
+      help:[["panel","keys","Клавиши и справка"],["checkUpdates","","Проверить обновления"],["rollbackUpdate","","Вернуть предыдущую версию"]]
     };
     if(!groups[val]) return;
     root.dataset.kind="submenu";
