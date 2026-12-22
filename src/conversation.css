@@ -21,7 +21,7 @@ body:not(.dark) #aiDrawer {--paper:#fff;--copy:#151515;--rule:#ddd;--quiet:#5353
 #aiDrawer .aiQuickRow button:hover,#aiDrawer .msgTools button:hover,#aiDrawer .snippet button:hover{color:var(--copy);background:var(--raised)}
 #aiDrawer .aiEmpty {text-align:left;align-items:flex-start;color:var(--quiet);padding:clamp(20px,12vh,96px) 6px 12px;gap:12px}
 #aiDrawer .aiEmpty strong {font-size:22px;letter-spacing:-.6px;color:var(--copy);font-weight:550}
-#aiDrawer .aiEmpty p {font-size:14px;line-height:1.55;margin:0}
+#aiDrawer .aiEmpty p {font-size:14px;line-height:1.55;margin:0 0 12px}
 #aiDrawer .aiEmpty button,#aiDrawer .aiComposer button[type=submit] {background:var(--copy);color:var(--paper);padding:8px 12px;border-radius:8px;font-weight:550}
 #aiMessages {padding:8px 16px 18px;gap:0;min-height:0;overflow:auto;scrollbar-width:thin}
 #aiDrawer .aiMsg {user-select:text;font:14px/1.55 "Segoe UI",sans-serif;flex:none;border:none;border-radius:0;background:none;color:inherit;width:100%;max-width:100%;padding:16px 0;overflow-wrap:anywhere}

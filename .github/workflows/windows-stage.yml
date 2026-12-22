@@ -48,14 +48,23 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node tools/test-stage10-features.mjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test joined tabs, widget shelf and AI spacing
+        if: inputs.stage == '11'
+        env:
+          VOID_ELECTRON: stage-assets/win-unpacked/VOID Browser.exe
+          VOID_PACKAGED: '1'
+        run: |
+          node -e "require('fs').mkdirSync('.tools',{recursive:true})"
+          node tools/test-tab-finish.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Test Windows installation and upgrade
-        if: inputs.stage == '8' || inputs.stage == '9' || inputs.stage == '10'
+        if: inputs.stage == '8' || inputs.stage == '9' || inputs.stage == '10' || inputs.stage == '11'
         shell: pwsh
         env:
-          TEST_PACKAGED_UI: ${{ (inputs.stage == '9' || inputs.stage == '10') && 'true' || 'false' }}
+          TEST_PACKAGED_UI: ${{ (inputs.stage == '9' || inputs.stage == '10' || inputs.stage == '11') && 'true' || 'false' }}
         run: ./tools/test-windows-install.ps1
       - uses: actions/upload-artifact@v4
-        if: inputs.stage == '8' || inputs.stage == '9' || inputs.stage == '10'
+        if: inputs.stage == '8' || inputs.stage == '9' || inputs.stage == '10' || inputs.stage == '11'
         with:
           name: VOID-Stage-${{ inputs.stage }}-Windows-Evidence
           path: stage8-evidence/

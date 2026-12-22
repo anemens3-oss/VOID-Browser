@@ -108,3 +108,20 @@ body[class*="profile-"] #surface.landing:has(> .wDock) > .customize {
 }
 #surface.landing:has(> .wDock) > .wSettingsButton { justify-self: start; }
 body[class*="profile-"] #surface.landing:has(> .wDock) > .customize { justify-self: end; }
+
+/* Keep the widget shelf above the start page, with its own space. */
+#surface.landing:has(> .wDock) {
+  grid-template-rows: max-content minmax(0, 1fr) auto auto !important;
+}
+#surface.landing:has(> .wDock) > .wall,
+#surface.landing:has(> .wDock) > #wall { grid-area: 1 / 1 / -1 / -1; }
+#surface.landing:has(> .wDock) > .home {
+  grid-area: 2 / 1;
+  min-height: 0 !important;
+}
+#surface.landing:has(> .wDock) > .wDock:not([data-position="bottom"]) {
+  grid-area: 1 / 1;
+}
+#surface.landing:has(> .wDock) > .wDock[data-position="bottom"] { grid-area: 3 / 1; }
+#surface.landing:has(> .wDock) > .wSettingsButton,
+body[class*="profile-"] #surface.landing:has(> .wDock) > .customize { grid-area: 4 / 1; }

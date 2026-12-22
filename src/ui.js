@@ -721,7 +721,7 @@ function render(next, force = false) {
     p.highContrast ? "highContrast" : "",
     String(s.material || "").startsWith("Acrylic") ? "acrylic" : "",
     t.private ? "stealth" : "",
-    p.tabStyle === "floating" ? "tabStyle-floating" : "",
+    p.tabStyle === "floating" ? "tabStyle-floating" : p.tabStyle === "square" ? "tabStyle-square" : "",
     p.tabCompact ? "tabCompact" : "",
     !side && p.tabPosition === "bottom" && p.designProfile === "void" ? "tabPosBottom" : "",
     p.hideTabSearch ? "hideTabSearch" : "",
@@ -735,6 +735,8 @@ function render(next, force = false) {
     "--density": p.density + "px",
     "--r": p.radius + "px",
     "--tab-radius": (p.tabRadius ?? 8) + "px",
+    "--void-tab-width": (p.voidTabWidth ?? 210) + "px",
+    "--void-tab-height": (p.voidTabHeight ?? 32) + "px",
     "--accent": p.accent,
     "--alpha": p.alpha + "%",
     "--grain": String(p.grain / 100),
@@ -1344,7 +1346,7 @@ function panels() {
       break;
     case "tabPrefs":
       body =
-        field("tabStyle", "Стиль вкладок", ["standard", "floating"]) +
+        field("tabStyle", "Форма вкладок", p.designProfile === "void" ? ["standard", "floating", "square"] : ["standard", "floating"]) +
         field("tabRadius", "Скругление вкладок, px", [0, 18]) +
         field("tabCompact", "Компактный режим вкладок") +
         field("tabPosition", "Положение полосы вкладок (VOID Classic)", ["top", "bottom"]) +
@@ -1721,6 +1723,8 @@ function panels() {
         "<h3>Стартовая страница</h3>" +
         '<button type="button" class="btn" data-w-action="settings">Настроить виджеты</button>' +
         field("voidHomeFont", "Шрифт VOID Original", ["system", "serif", "mono"]) +
+        field("voidTabWidth", "Ширина вкладок VOID Original, px", [110, 320]) +
+        field("voidTabHeight", "Высота вкладок VOID Original, px", [24, 36]) +
         field("voidHomeShape", "Форма поиска и быстрых кнопок VOID", ["round", "soft", "square"]) +
         field("voidHomeScale", "Размер элементов VOID, %", [70, 130]) +
         field("voidHomeDensity", "Плотность фона VOID, %", [50, 150]) +
