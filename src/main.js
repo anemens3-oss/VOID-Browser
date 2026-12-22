@@ -492,7 +492,7 @@ function clearPrivate() {
 }
 function close(t) {
   if (!t) return;
-  if (!t.private && t.url) {
+  if (!t.private) {
     closed.unshift(snapshotTab(t));
     closed.length = Math.min(25, closed.length);
   }

@@ -151,7 +151,7 @@ const defaults = {
   hideTabSeparators: false,
   tabWheelScroll: true,
   tabRmbWheelScroll: true,
-  tabDoubleClickClose: false,
+  tabDoubleClickClose: true,
   tabRightClickClose: false,
   tabHoverSwitch: false,
   tabAutoSleepMin: 0,

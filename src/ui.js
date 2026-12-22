@@ -2805,11 +2805,30 @@ document.oncontextmenu = (e) => {
     cmd("context", { id: tab(e), x: e.clientX, y: e.clientY });
   }
 };
-document.addEventListener("dblclick", (e) => {
-  if (!p?.tabDoubleClickClose) return;
+let lastTabClick = null;
+let tabPointerDown = null;
+document.addEventListener("pointerdown", (e) => {
+  tabPointerDown = e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
+}, true);
+document.addEventListener("pointerup", (e) => {
+  if (!p?.tabDoubleClickClose || e.button !== 0 || e.target.closest('[data-act="close"]')) {
+    lastTabClick = null;
+    return;
+  }
   const tid = tab(e);
-  if (tid) cmd("close", tid);
-});
+  if (!tid || !tabPointerDown || Math.abs(e.clientX - tabPointerDown.x) > 6 ||
+      Math.abs(e.clientY - tabPointerDown.y) > 6) { lastTabClick = null; return; }
+  const now = performance.now();
+  if (lastTabClick && lastTabClick.id === tid && now - lastTabClick.time < 400 &&
+      Math.abs(e.clientX - lastTabClick.x) < 6 && Math.abs(e.clientY - lastTabClick.y) < 6) {
+    lastTabClick = null;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    cmd("close", tid).then(() => cmd("state")).then(next => render(next)).catch(() => {});
+    return;
+  }
+  lastTabClick = { id: tid, time: now, x: e.clientX, y: e.clientY };
+}, true);
 let tabHoverTimer = null;
 document.addEventListener("mouseover", (e) => {
   if (!p?.tabHoverSwitch) return;
