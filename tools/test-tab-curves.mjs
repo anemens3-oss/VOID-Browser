@@ -14,6 +14,7 @@ try {
   await cmd("new");await cmd("new");
   for(const id of ["chrome","edge","void"]){
     await cmd("prefs",{designProfile:id});await page.waitForFunction(x=>document.body.classList.contains("profile-"+x),id);
+    await page.evaluate(()=>document.querySelector("#strip .tab.active").scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"}));
     await page.waitForTimeout(300);
     const r=await page.evaluate(()=>{
       const tab=document.querySelector("#strip .tab.active"),nav=document.querySelector("#nav");

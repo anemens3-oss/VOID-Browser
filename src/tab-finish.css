@@ -28,6 +28,7 @@ body:is(.profile-chrome,.profile-edge,.profile-void) #strip .tabs {
   height: 100% !important;
   box-sizing: border-box;
   padding-bottom: 0 !important;
+  scroll-padding-inline: 22px;
 }
 body:is(.profile-chrome,.profile-edge,.profile-void) #strip .tabs .tab {
   position: relative;
@@ -36,6 +37,7 @@ body:is(.profile-chrome,.profile-edge,.profile-void) #strip .tabs .tab {
   margin-bottom: 0 !important;
   border: 0 !important;
   border-radius: 12px 12px 0 0 !important;
+  scroll-margin-inline: 22px;
 }
 body:is(.profile-chrome,.profile-edge,.profile-void) #strip .tabs .tab:not(.active)::before,
 body:is(.profile-chrome,.profile-edge,.profile-void) #strip .tabs .tab:not(.active)::after {
