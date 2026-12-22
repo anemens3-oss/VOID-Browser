@@ -1,8 +1,5 @@
 name: Windows stage artifacts
 on:
-  push:
-    branches: [codex/product-development]
-    paths: [.github/workflows/windows-stage.yml]
   workflow_dispatch:
     inputs:
       stage:
@@ -36,13 +33,15 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - name: Test Windows installation and upgrade
-        if: inputs.stage == '8'
+        if: inputs.stage == '8' || inputs.stage == '9'
         shell: pwsh
+        env:
+          TEST_PACKAGED_UI: ${{ inputs.stage == '9' && 'true' || 'false' }}
         run: ./tools/test-windows-install.ps1
       - uses: actions/upload-artifact@v4
-        if: inputs.stage == '8'
+        if: inputs.stage == '8' || inputs.stage == '9'
         with:
-          name: VOID-Stage-8-Windows-Evidence
+          name: VOID-Stage-${{ inputs.stage }}-Windows-Evidence
           path: stage8-evidence/
           if-no-files-found: error
       - name: Verify executables and name artifact

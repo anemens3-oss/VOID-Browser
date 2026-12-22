@@ -50,6 +50,10 @@
       ],
       "icon": "src/branding/void-logo-1.ico"
     },
+    "linux": {
+      "icon": "src/branding/void-logo-1.png",
+      "category": "Network"
+    },
     "nsis": {
       "include": "tools/browser-registration.nsh",
       "installerIcon": "src/branding/void-logo-1.ico",

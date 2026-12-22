@@ -1,6 +1,9 @@
 package space.voidbrowser
 
 import android.app.AlertDialog
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -44,6 +47,7 @@ class TvMainActivity : ComponentActivity() {
     private lateinit var store: VoidStore
     private lateinit var keyStore: VoidKeyStore
     private lateinit var aiEngine: VoidAiEngine
+    private val downloader by lazy { VoidDownloads(this, store) {} }
     private val aiHistory = mutableListOf<AiChatMessage>()
     private val ioPool = Executors.newSingleThreadExecutor()
 
@@ -129,6 +133,29 @@ class TvMainActivity : ComponentActivity() {
             override fun onTitleChange(session: GeckoSession, title: String?) {
                 if (tabs.isNotEmpty() && session === active.session) {
                     active.title = title.orEmpty()
+                }
+            }
+            override fun onExternalResponse(session: GeckoSession, response: WebResponse) {
+                val body = response.body ?: return
+                if (tabs.isEmpty() || session !== active.session) {
+                    runCatching { body.close() }; return
+                }
+                val name = VoidUrls.sanitizeFileName(response.uri)
+                val mime = response.headers["content-type"] ?: response.headers["Content-Type"] ?: "application/octet-stream"
+                val len = response.headers["content-length"]?.toLongOrNull() ?: response.headers["Content-Length"]?.toLongOrNull() ?: -1L
+                AlertDialog.Builder(this@TvMainActivity).setTitle("Скачать файл?").setMessage(name)
+                    .setNegativeButton("Отмена") { _, _ -> runCatching { body.close() } }
+                    .setOnCancelListener { runCatching { body.close() } }
+                    .setPositiveButton("Скачать") { _, _ ->
+                        downloader.saveFromStream(name, response.uri, mime, body, len) { done ->
+                            runOnUiThread { toast(if (done.status == DownloadStatus.COMPLETED) "Скачано: ${done.name}" else "Ошибка загрузки") }
+                        }
+                    }.show()
+            }
+            override fun onFullScreen(session: GeckoSession, fullScreen: Boolean) {
+                if (tabs.isNotEmpty() && session === active.session) {
+                    chromeVisible = !fullScreen
+                    topBar.visibility = if (chromeVisible) View.VISIBLE else View.GONE
                 }
             }
         }
@@ -281,6 +308,54 @@ class TvMainActivity : ComponentActivity() {
             .setNegativeButton("Закрыть", null).show()
     }
 
+    private fun openSystemScreen(intent: Intent) {
+        runCatching { startActivity(intent) }
+            .onFailure { toast("Этот раздел недоступен на устройстве") }
+    }
+
+    private fun openStore() {
+        val storeIntent = Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q=YouTube"))
+            .setPackage("com.android.vending")
+        runCatching { startActivity(storeIntent) }.onFailure {
+            navigate("https://play.google.com/store")
+        }
+    }
+
+    private fun openDownloadsDialog() {
+        val items = store.getDownloads()
+        if (items.isEmpty()) return toast("Загрузок нет")
+        val downloader = VoidDownloads(this, store) {}
+        AlertDialog.Builder(this).setTitle("Загрузки")
+            .setItems(items.map { it.name + " · " + it.status }.toTypedArray()) { _, i ->
+                val intent = downloader.openIntent(items[i])
+                if (intent != null) openSystemScreen(intent) else toast("Файл недоступен")
+            }.setNegativeButton("Закрыть", null).show()
+    }
+
+    private fun openBrowserMenu() {
+        val actions = listOf<Pair<String, () -> Unit>>(
+            "YouTube" to { navigate("https://www.youtube.com") },
+            "Закладки" to { openBookmarksDialog() },
+            "Добавить в закладки" to {
+                if (VoidUrls.isSafeUrl(active.url)) {
+                    store.upsertBookmark(BookmarkEntry(active.url, active.title.ifBlank { VoidUrls.hostOf(active.url) }))
+                    toast("Закладка сохранена")
+                } else toast("Сначала откройте страницу")
+            },
+            "История" to { openHistoryDialog() },
+            "Загрузки" to { openDownloadsDialog() },
+            "Дополнения Mozilla" to {
+                VoidAddons.showDialog(this, VoidTheme.palette(true), runtime?.webExtensionController, ioPool) { toast(it) }
+            },
+            "Play Store" to { openStore() },
+            "Системные настройки VPN" to { openSystemScreen(Intent(Settings.ACTION_VPN_SETTINGS)) },
+            "Настройки VOID" to { openSettingsDialog() }
+        )
+        AlertDialog.Builder(this).setTitle("VOID TV")
+            .setItems(actions.map { it.first }.toTypedArray()) { _, i -> actions[i].second() }
+            .setNegativeButton("Закрыть", null).show()
+    }
+
     private fun openSettingsDialog() {
         val memMb = (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / (1024 * 1024)
         AlertDialog.Builder(this)
@@ -370,7 +445,7 @@ class TvMainActivity : ComponentActivity() {
         topBar.addView(tvButton("↻", 58) { active.session?.reload() }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(10) })
         topBar.addView(tabsBtn, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(10) })
         topBar.addView(tvButton("AI", 68) { openAiDialog() }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(10) })
-        topBar.addView(tvButton("⚙", 58) { openSettingsDialog() })
+        topBar.addView(tvButton("Меню", 90) { openBrowserMenu() })
 
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100; visibility = View.GONE }
         homeGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(42), dp(24), dp(42), dp(36)) }

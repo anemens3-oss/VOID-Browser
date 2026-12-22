@@ -55,6 +55,10 @@ $profile=Join-Path $root 'profile'
 New-Item -ItemType Directory -Force $profile|Out-Null
 $sentinel=Join-Path $profile 'preserve.txt'
 Set-Content -LiteralPath $sentinel 'test profile'
+if($env:TEST_PACKAGED_UI -eq 'true'){
+ & node tools/test-stage9-packaged.mjs $exe $profile
+ if($LASTEXITCODE -ne 0){throw 'Packaged browser smoke test failed'}
+}
 $p=Start-Process -FilePath $exe -ArgumentList "--user-data-dir=$profile" -PassThru
 try{
  Start-Sleep -Seconds 10

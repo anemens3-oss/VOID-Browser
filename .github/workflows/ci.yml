@@ -2,6 +2,11 @@ name: CI
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      cross_platform:
+        description: Build Linux packages for Stage 9 review
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -33,6 +38,14 @@ jobs:
         shell: pwsh
         run: ./tools/prepare-windows-speech.ps1
       - run: npx electron-builder --dir
+      - name: Verify Linux release packages
+        if: runner.os == 'Linux' && inputs.cross_platform
+        run: npx electron-builder --linux AppImage deb --x64 --publish never --config.directories.output=linux-review
+      - name: Check Linux package files
+        if: runner.os == 'Linux' && inputs.cross_platform
+        run: |
+          test -s linux-review/*.AppImage
+          test -s linux-review/*.deb
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 35
