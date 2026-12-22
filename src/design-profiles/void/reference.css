@@ -4,7 +4,7 @@ body.profile-void {
   --void-line: #ffffff29;
   --void-amber: #c99a69;
 }
-body.profile-void:not(.Light):not(.Paper) {
+body.profile-void.scheme-default:not(.Light):not(.Paper) {
   --bg: #202222;
   --bar: #242626;
   --card: #303130;
@@ -13,11 +13,11 @@ body.profile-void:not(.Light):not(.Paper) {
   --accent: #c99a69;
   --border: #ffffff29;
 }
-body.profile-void.voidDefaultWall #appBg {
+body.profile-void.scheme-default.voidDefaultWall #appBg {
   background-image: none !important;
   background-color: #242625 !important;
 }
-body.profile-void:not(.Light):not(.Paper) :is(#strip,#nav) {
+body.profile-void.scheme-default:not(.Light):not(.Paper) :is(#strip,#nav) {
   background-color: color-mix(in srgb,#282a29 var(--alpha, 85%),transparent) !important;
 }
 body.profile-void #strip .tab.active {
@@ -35,7 +35,7 @@ body.profile-void #nav form:focus-within {
   border-color: var(--void-amber);
   box-shadow: 0 0 0 2px #c99a6930;
 }
-body.profile-void #surface.landing > #wall[data-default="true"] {
+body.profile-void.scheme-default #surface.landing > #wall[data-default="true"] {
   background:
     radial-gradient(ellipse at 87% 90%, #26373a 0%, transparent 42%),
     radial-gradient(ellipse at 98% 4%, #3b332a 0%, transparent 34%),

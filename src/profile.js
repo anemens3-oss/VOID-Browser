@@ -498,6 +498,7 @@ function profile(data = {}) {
         last: !!t?.last,
         pin: !!t?.pin,
         group: String(t?.group || "").slice(0, 30),
+        groupColor: ["#8ab4f8", "#e57373", "#ffb74d", "#81c784", "#ba91e8", "#80cbc4"].includes(t?.groupColor) ? t.groupColor : "",
         active: !!t?.active,
       })),
   };

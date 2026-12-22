@@ -103,8 +103,54 @@ body.profile-void.tabStyle-square #strip .tabs .tab.active::after { content: non
 body.profile-void #surface .voidHero { width: min(100%, 680px); max-width: 680px; }
 body.profile-void #surface .voidSearch { width: 100% !important; max-width: 660px !important; }
 body.profile-void:not(.voidOutlineEnabled) #surface .voidSearch {
-  border: 0 !important;
-  background: #292c2b !important;
+  border: 1px solid #fff !important;
+  background: var(--card) !important;
   box-shadow: none !important;
   animation: none !important;
+}
+
+/* Tabs shrink to their readable minimum before the scroll controls appear. */
+body.horizontal #strip .tabs { min-width: 0; flex: 0 1 auto !important; }
+body.horizontal #strip .tabs .tab:not([data-pin=true]) {
+  flex-shrink: 1 !important;
+  min-width: 110px;
+}
+body.horizontal #strip .tabs .tab[data-pin=true] { flex-shrink: 0 !important; }
+#strip .classicSpace { margin-left: 0 !important; flex: none; }
+#strip .tabScrollBtn[hidden] { display: none !important; }
+#strip .tabs[data-overflow=false] { overflow-x: hidden !important; }
+#strip .group[data-drag-group], #rail .group[data-drag-group] { cursor: grab; flex-shrink: 0; }
+#strip .group[data-drag-group]:active, #rail .group[data-drag-group]:active { cursor: grabbing; }
+body:is(.profile-chrome,.profile-edge,.profile-void).horizontal #strip .tabs {
+  gap: 4px !important;
+}
+body:is(.profile-chrome,.profile-edge,.profile-void).horizontal #strip .tabs .tab.active::before {
+  transform: scale(.4); transform-origin: bottom right;
+}
+body:is(.profile-chrome,.profile-edge,.profile-void).horizontal #strip .tabs .tab.active::after {
+  transform: scale(.4); transform-origin: bottom left;
+}
+body.profile-void #nav form,
+body.profile-void #nav form:focus-within,
+body.profile-void #surface .voidSearch:focus-within,
+body.profile-void #surface .voidSearch:hover {
+  border: 1px solid #fff !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+body.profile-void:not(.scheme-default) {
+  --void-cream: var(--ink);
+  --void-amber: var(--accent);
+}
+body.profile-void:not(.scheme-default).horizontal { --joined-tab: var(--bar) !important; }
+body.profile-void:not(.scheme-default) #nav form { background: var(--card); }
+body.profile-void:not(.scheme-default) #surface.landing > #wall[data-default="true"] {
+  background: radial-gradient(ellipse at 90% 10%, color-mix(in srgb,var(--accent) 18%,var(--bg)), transparent 48%),
+    var(--bg) !important;
+}
+body.profile-void:not(.scheme-default) :is(#strip,#nav,.wItem,.control .sections) {
+  color: var(--ink);
+}
+body.profile-void:not(.scheme-default) #surface .voidSearch {
+  background: var(--card) !important;
 }

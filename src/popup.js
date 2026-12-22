@@ -515,7 +515,9 @@ function buildContext(d) {
 function renderPopup(d) {
   state = d;
   root.dataset.kind = d.kind;
-  document.body.className = `profile-${d.profile} ${d.light ? "light" : "dark"}`;
+  const scheme = ["obsidian","ocean","amethyst","emerald","amber","ruby","sunset","nord","paper-light"].includes(d.prefs?.colorScheme)
+    ? d.prefs.colorScheme : "default";
+  document.body.className = `profile-${d.profile} ${d.light ? "light" : "dark"} scheme-${scheme}`;
   let html = "";
   switch (d.kind) {
     case "menu": html = buildMainMenu(d); break;

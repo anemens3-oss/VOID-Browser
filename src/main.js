@@ -1619,6 +1619,17 @@ async function command(c, v) {
       }
       break;
     }
+    case "moveGroup": {
+      const members = tabs.filter(x => x.space === active.space && x.group && x.group === v.name);
+      if (!members.length) break;
+      const target = tabs.find(x => x.id === v.beforeId && x.space === active.space);
+      if (target && members.includes(target)) break;
+      const first = target?.group ? tabs.find(x => x.space === active.space && x.group === target.group) : target;
+      for (const member of members) tabs.splice(tabs.indexOf(member), 1);
+      const index = first ? tabs.indexOf(first) : tabs.length;
+      tabs.splice(index < 0 ? tabs.length : index, 0, ...members);
+      break;
+    }
     case "move": {
       let a = tabs.findIndex((x) => x.id === v[0]),
         b = tabs.findIndex((x) => x.id === v[1]);

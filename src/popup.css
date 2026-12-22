@@ -485,4 +485,15 @@ body.profile-opera #root[data-kind=menu] .p-item{padding-inline:16px}
 body.profile-opera-gx #root[data-kind=menu]{border:0;scrollbar-color:#843045 #111014}
 body.profile-zen #root[data-kind=menu] .p-head-badge{display:none}
 body.profile-void.dark #root{--p-bg:#171717;--p-ink:#fafafa;--p-muted:#bebebe;--p-hover:#2c2c2c;--p-accent:#eee}
+
+body[class*="profile-"]:not(.scheme-default) #root {
+  --p-bg: var(--theme-bar) !important;
+  --p-ink: var(--theme-ink) !important;
+  --p-muted: var(--theme-muted) !important;
+  --p-border: var(--theme-line) !important;
+  --p-sep: var(--theme-line) !important;
+  --p-hover: var(--theme-tab) !important;
+  --p-input-bg: var(--theme-card) !important;
+  --p-accent: var(--theme-accent) !important;
+}
 @media(prefers-reduced-motion:reduce){#root *{transition:none!important}}

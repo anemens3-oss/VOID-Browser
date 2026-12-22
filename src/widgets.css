@@ -102,3 +102,32 @@ body.profile-void .wItem { border-color: #b69b7559; }
 }
 #surface.landing > .wDock .wItem { border: 0; box-shadow: none; }
 #surface.landing > .wSettingsButton { position: absolute; left: 12px; bottom: 8px; z-index: 5; }
+
+/* Bound the overlay to compact tiles, including at the bottom of the page. */
+#surface.landing:has(> .wDock) > .wDock {
+  width: min(420px, calc(100% - 36px));
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 6px;
+}
+#surface.landing:has(> .wDock) > .wDock[data-position="bottom"] {
+  width: min(420px, calc(100% - 36px));
+  left: auto;
+}
+#surface.landing > .wDock .wItem {
+  width: 100%; max-width: 210px; padding: 8px 10px;
+  overflow-wrap: break-word;
+}
+#surface.landing > .wDock :is(.wRow,.wActions) { flex-wrap: wrap; gap: 4px; }
+#surface.landing > .wDock button { white-space: nowrap; flex: 0 0 auto; }
+#surface.landing > :is(.wDock,.wDockToggle)[hidden] { display: none !important; }
+.wDockToggle {
+  position: absolute; z-index: 4; padding: 5px 9px;
+  border: 0; border-radius: 6px; background: var(--card); color: var(--ink);
+}
+@media (max-width: 760px) {
+  #surface.landing:has(> .wDock) > .wDock {
+    width: min(180px, calc(100% - 24px));
+    max-height: 20%; right: 12px; top: 8px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

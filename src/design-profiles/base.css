@@ -440,15 +440,6 @@ body[class*="profile-"] .voidShortcuts button:hover {
 .schemeChip.on { box-shadow: 0 0 0 2px var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--card)); font-weight: 600; }
 
 /* 4. Real Color Scheme Presets (win over hardcoded profile defaults!) */
-body[class*="profile-"].scheme-obsidian { --bg:#09090b; --bar:#111114; --card:#1b1b20; --ink:#f4f4f5; --muted:#a1a1aa; --border:rgba(255,255,255,0.10); --accent:#a1a1aa; --sel:rgba(161,161,170,0.18); }
-body[class*="profile-"].scheme-ocean    { --bg:#07131e; --bar:#0c1f30; --card:#132d45; --ink:#eaf6ff; --muted:#8ab8d9; --border:rgba(56,189,248,0.22); --accent:#38bdf8; --sel:rgba(56,189,248,0.20); }
-body[class*="profile-"].scheme-amethyst { --bg:#110b1d; --bar:#1b122e; --card:#271a42; --ink:#f3efff; --muted:#b8a5e0; --border:rgba(167,139,250,0.24); --accent:#a78bfa; --sel:rgba(167,139,250,0.20); }
-body[class*="profile-"].scheme-emerald  { --bg:#071713; --bar:#0c251e; --card:#14382e; --ink:#eafff6; --muted:#85c9b3; --border:rgba(52,211,153,0.22); --accent:#34d399; --sel:rgba(52,211,153,0.18); }
-body[class*="profile-"].scheme-amber    { --bg:#171108; --bar:#241a0d; --card:#332512; --ink:#fff8eb; --muted:#d4b783; --border:rgba(251,191,36,0.22); --accent:#fbbf24; --sel:rgba(251,191,36,0.18); }
-body[class*="profile-"].scheme-ruby     { --bg:#19090d; --bar:#260f16; --card:#361620; --ink:#fff0f3; --muted:#d694a4; --border:rgba(251,113,133,0.24); --accent:#fb7185; --sel:rgba(251,113,133,0.20); }
-body[class*="profile-"].scheme-sunset   { --bg:#180e0a; --bar:#271610; --card:#382018; --ink:#fff4ed; --muted:#dfb097; --border:rgba(251,146,60,0.24); --accent:#fb923c; --sel:rgba(251,146,60,0.20); }
-body[class*="profile-"].scheme-nord     { --bg:#2e3440; --bar:#3b4252; --card:#434c5e; --ink:#eceff4; --muted:#b8c2d1; --border:rgba(136,192,208,0.22); --accent:#88c0d0; --sel:rgba(136,192,208,0.20); }
-body[class*="profile-"].scheme-paper-light { --bg:#f5f2eb; --bar:#eae4d8; --card:#fffdf8; --ink:#221f1a; --muted:#6f6659; --border:rgba(34,31,26,0.14); --accent:#4f46e5; --sel:rgba(79,70,229,0.14); color-scheme: light; }
 body[class*="profile-"].Custom { --bg:var(--custom-bg); --bar:var(--custom-bar); --card:var(--custom-card); --ink:var(--custom-ink); --border:var(--custom-line); --accent:var(--custom-accent); }
 body[class*="profile-"]:not(.dark) { --bg:#f4f6f9; --bar:#e6eaf0; --card:#ffffff; --ink:#171a1f; --muted:#5c6573; --border:rgba(23,26,31,0.12); --sel:color-mix(in srgb, var(--accent) 16%, #fff); color-scheme: light; }
 body[class*="profile-"][class*="scheme-"]:not(.scheme-default) #strip,

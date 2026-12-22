@@ -238,6 +238,8 @@ function fitStrip() {
   arrows.forEach(el => el.hidden = true);
   const overflow = list.scrollWidth > list.clientWidth + 1;
   arrows.forEach(el => el.hidden = !overflow);
+  list.dataset.overflow = String(overflow);
+  if (!overflow) list.scrollLeft = 0;
   if (overflow) list.querySelector(".active")?.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
 }
 new ResizeObserver(fitStrip).observe($("strip"));
@@ -247,10 +249,16 @@ function tabList() {
   let a = s.tabs
     .filter((x) => x.space === s.space)
     .sort(
-      (a, b) =>
-        Number(!!b.pin) - Number(!!a.pin) ||
-        (a.group || "").localeCompare(b.group || ""),
+      (a, b) => Number(!!b.pin) - Number(!!a.pin),
     );
+  // Keep each group contiguous in its first-seen position.
+  const groupOrder = new Map();
+  a.forEach((x, i) => { if (x.group && !x.pin && !groupOrder.has(x.group)) groupOrder.set(x.group, i); });
+  const originalOrder = new Map(a.map((x, i) => [x.id, i]));
+  a.sort((x, y) => Number(!!y.pin) - Number(!!x.pin) ||
+    (x.pin ? originalOrder.get(x.id) : groupOrder.get(x.group) ?? originalOrder.get(x.id)) -
+    (y.pin ? originalOrder.get(y.id) : groupOrder.get(y.group) ?? originalOrder.get(y.id)) ||
+    originalOrder.get(x.id) - originalOrder.get(y.id));
   let group = "";
   return (
     '<div class="tabs">' +
@@ -264,7 +272,7 @@ function tabList() {
           : x.private ? icons.glasses : icons.globe;
         let g =
           x.group && x.group !== group
-            ? '<button type="button" class="group" data-act="toggleGroup" data-val="' + esc(x.group) +
+            ? '<button type="button" draggable="true" class="group" data-drag-group="' + esc(x.group) + '" data-act="toggleGroup" data-val="' + esc(x.group) +
               '" style="--group-color:' + (["#8ab4f8", "#e57373", "#ffb74d", "#81c784", "#ba91e8", "#80cbc4"].includes(x.groupColor) ? x.groupColor : "#8ab4f8") + '" aria-expanded="' + !collapsedGroups.has(x.group) + '" title="Свернуть или развернуть группу">' +
               (collapsedGroups.has(x.group) ? icons["chevron-right"] : icons["chevron-down"]) +
               '<span class="cut">' + esc(x.group) + '</span></button>'
@@ -3004,7 +3012,16 @@ let rmbHeld = false;
 document.addEventListener("mousedown", (e) => { if (e.button === 2) rmbHeld = true; });
 document.addEventListener("mouseup", (e) => { if (e.button === 2) rmbHeld = false; });
 let dragDropped = false;
+let draggedGroup = "";
 document.ondragstart = (e) => {
+  const groupEl = e.target.closest("[data-drag-group]");
+  if (groupEl) {
+    draggedGroup = groupEl.dataset.dragGroup;
+    drag = null;
+    dragDropped = false;
+    if (e.dataTransfer) { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", draggedGroup); }
+    return;
+  }
   const bmEl = e.target.closest("[data-bm-url]");
   if (bmEl) {
     dragBmUrl = bmEl.dataset.bmUrl;
@@ -3017,12 +3034,20 @@ document.ondragstart = (e) => {
   if (drag && e.dataTransfer) e.dataTransfer.effectAllowed = "move";
 };
 document.ondragover = (e) => {
+  if (draggedGroup && e.target.closest("#strip .tabs, #rail .tabs")) { e.preventDefault(); return; }
   if (dragBmUrl && e.target.closest("[data-bm-url]")) { e.preventDefault(); return; }
   if (tab(e)) e.preventDefault();
 };
 document.ondrop = (e) => {
   e.preventDefault();
   dragDropped = true;
+  if (draggedGroup) {
+    const groupTarget = e.target.closest("[data-drag-group]")?.dataset.dragGroup;
+    const beforeId = tab(e) || s.tabs.find(x => x.space === s.space && x.group === groupTarget)?.id || null;
+    cmd("moveGroup", { name: draggedGroup, beforeId });
+    draggedGroup = "";
+    return;
+  }
   const targetBm = e.target.closest("[data-bm-url]")?.dataset.bmUrl;
   if (dragBmUrl && targetBm && dragBmUrl !== targetBm) {
     cmd("moveBookmark", [dragBmUrl, targetBm]);
@@ -3034,6 +3059,7 @@ document.ondrop = (e) => {
   drag = null;
 };
 document.ondragend = (e) => {
+  draggedGroup = "";
   const id = drag;
   drag = null;
   if (!id || dragDropped || (s?.tabs?.length || 0) < 2) return;
@@ -3059,7 +3085,7 @@ document.addEventListener("wheel", (e) => {
     }
     return;
   }
-  if (stripTabs && p?.tabWheelScroll !== false && Math.abs(e.deltaY) > 0) {
+  if (stripTabs?.dataset.overflow === "true" && p?.tabWheelScroll !== false && Math.abs(e.deltaY) > 0) {
     e.preventDefault();
     stripTabs.scrollLeft += e.deltaY;
   }

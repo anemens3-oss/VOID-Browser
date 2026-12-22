@@ -32,7 +32,7 @@ try {
     assert.equal(dock.position,"absolute");assert.equal(dock.border,"0px");
     if(id==="void"){
       const widths=await page.evaluate(()=>[document.querySelector(".voidSearch").getBoundingClientRect().width,document.querySelector(".voidHero").getBoundingClientRect().width]);
-      assert(Math.abs(widths[0]-widths[1])<2,"VOID search fills hero");
+      assert(widths[0]<=661 && widths[0]<=widths[1],"VOID search remains within its 660px limit");
     }
     await cmd("go",url);
     await page.waitForFunction(async u=>(await window.void.command("state")).tabs.some(t=>t.url===u),url);

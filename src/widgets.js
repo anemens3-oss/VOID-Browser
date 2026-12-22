@@ -16,6 +16,61 @@ const VoidWidgets = (() => {
   const receive = result => { if (result) s.widgets = result; return result; };
   const patch = value => cmd("widgetUpdate", value).then(receive);
   const act = (action, value) => cmd("widgetAction", {action, value}).then(receive);
+  let observedSurface, placementFrame = 0, expandedDock = false;
+  const placementObserver = new ResizeObserver(() => schedulePlacement());
+  function schedulePlacement() {
+    cancelAnimationFrame(placementFrame);
+    placementFrame = requestAnimationFrame(placeDock);
+  }
+  function placeDock() {
+    const surface = document.querySelector("#surface.landing"), dock = surface?.querySelector(".wDock");
+    if (!dock) return;
+    let toggle = surface.querySelector(".wDockToggle");
+    if (!toggle) {
+      toggle = document.createElement("button");
+      toggle.type = "button"; toggle.className = "wDockToggle"; toggle.textContent = "Виджеты";
+      toggle.addEventListener("click", () => { expandedDock = !expandedDock; schedulePlacement(); });
+      surface.append(toggle);
+    }
+    dock.hidden = false; toggle.hidden = true;
+    dock.style.maxHeight = "";
+    const box = surface.getBoundingClientRect();
+    const protectedRects = [...surface.querySelectorAll(".home form, .home button, .home a, .home input, .home time, .home .date, .home h1, .home h2, .wSettingsButton")]
+      .filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== "hidden")
+      .map(e => e.getBoundingClientRect());
+    const width = surface.clientWidth, height = surface.clientHeight, pad = 12;
+    const positions = (w,h) => {
+      const right = Math.max(pad,width-w-pad), bottom = Math.max(pad,height-h-40);
+      const corners = [[right,pad],[pad,pad],[right,bottom],[pad,bottom]];
+      if (dock.dataset.position === "left") [corners[0],corners[1]] = [corners[1],corners[0]];
+      if (dock.dataset.position === "bottom") corners.unshift(corners.splice(2,1)[0]);
+      return corners;
+    };
+    const free = (x,y,w,h) => !protectedRects.some(r =>
+      box.left+x < r.right+4 && box.left+x+w > r.left-4 &&
+      box.top+y < r.bottom+4 && box.top+y+h > r.top-4);
+    const place = (el,x,y) => {
+      el.style.inset = "auto";
+      el.style.left = (x+surface.scrollLeft)+"px";
+      el.style.top = (y+surface.scrollTop)+"px";
+    };
+    const w = dock.offsetWidth;
+    for (const limit of [Math.min(height*.28,260),100,60]) {
+      dock.style.maxHeight = Math.max(40,limit)+"px";
+      const h = dock.offsetHeight;
+      const pos = positions(w,h).find(([x,y])=>free(x,y,w,h));
+      if (pos) { place(dock,...pos); expandedDock = false; return; }
+    }
+    if (expandedDock) {
+      dock.style.maxHeight = Math.min(height*.4,260)+"px";
+      place(dock,Math.max(pad,width-w-pad),pad);
+      toggle.hidden = false; place(toggle,pad,pad);
+      return;
+    }
+    dock.hidden = true; toggle.hidden = false;
+    const pos = positions(toggle.offsetWidth,toggle.offsetHeight).find(([x,y])=>free(x,y,toggle.offsetWidth,toggle.offsetHeight));
+    place(toggle,...(pos || [pad,pad]));
+  }
   function flushNote() {
     clearTimeout(noteTimer);
     if (draft !== undefined) {
@@ -90,6 +145,10 @@ const VoidWidgets = (() => {
   function mount() {
     state = s.widgets || W.defaults();
     const surface = document.querySelector("#surface.landing");
+    if (surface !== observedSurface) {
+      placementObserver.disconnect(); observedSurface = surface;
+      if (surface) placementObserver.observe(surface);
+    }
     if (!surface) { clearTimeout(timerId); flushNote(); signature = ""; return; }
     const existing = surface.querySelector(".wDock");
     const nativeClock = !!surface.querySelector("#time, .clockWidget");
@@ -99,7 +158,7 @@ const VoidWidgets = (() => {
     surface.classList.toggle("wDockNative", state.dockNative);
     const kindsToShow = state.dockNative ? state.order.filter(enabled) : kinds;
     const sig = JSON.stringify([state, p.clock, p.weather, kindsToShow]);
-    if (surface.querySelector(".wSettingsButton") && sig === signature) return updateTime();
+    if (surface.querySelector(".wSettingsButton") && sig === signature) { schedulePlacement(); return updateTime(); }
     if (document.activeElement?.matches("[data-w-note]") && existing) { updateTime(); return; }
     signature = sig;
     existing?.remove(); surface.querySelector(".wSettingsButton")?.remove();
@@ -138,6 +197,7 @@ const VoidWidgets = (() => {
       dock.style.setProperty("--w-clock-color", state.clockColor);
       dock.innerHTML = kindsToShow.map(k => widget(k, state)).join("");
       surface.append(dock);
+      schedulePlacement();
     }
     const settings = document.createElement("button");
     settings.type = "button"; settings.className = "wSettingsButton"; settings.dataset.wAction = "settings";
