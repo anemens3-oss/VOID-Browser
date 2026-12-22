@@ -1,5 +1,6 @@
 {
   "name": "void-browser",
+  "desktopName": "space.void.browser.desktop",
   "version": "0.8.0-alpha.2",
   "private": true,
   "productName": "VOID Browser",
@@ -52,7 +53,9 @@
     },
     "linux": {
       "icon": "src/branding/void-logo-1.png",
-      "category": "Network"
+      "category": "Network",
+      "maintainer": "VOID Browser <anemens3-oss@users.noreply.github.com>",
+      "syncDesktopName": true
     },
     "nsis": {
       "include": "tools/browser-registration.nsh",
