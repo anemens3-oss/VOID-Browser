@@ -690,7 +690,7 @@ function render(next, force = false) {
     p.designProfile === "zen" && p.collapsed ? "zenCompact" : "",
     p.designProfile === "zen" && p.collapsed && zenPeeking ? "zenPeek" : "",
     p.designProfile === "zen" && t.url && !s.panel && !t.error ? "zenWeb" : "",
-    p.motion && !p.reducedMotion ? "" : "still",
+    p.motion && !p.reducedMotion && !p.gameMode ? "" : "still",
     p.highContrast ? "highContrast" : "",
     String(s.material || "").startsWith("Acrylic") ? "acrylic" : "",
     t.private ? "stealth" : "",
@@ -1323,11 +1323,9 @@ function panels() {
         '<div class="adblockStatsGrid">' +
         '<div class="adblockStatCard"><b>' + (ab.blockedSession || 0) + '</b><span>За сессию</span></div>' +
         '<div class="adblockStatCard"><b>' + (ab.blockedTotal || 0) + '</b><span>Всего заблокировано</span></div>' +
-        '<div class="adblockStatCard"><b>' + esc(ab.savedText || "0 КБ") + '</b><span>Трафик сэкономлен</span></div>' +
-        '<div class="adblockStatCard"><b>' + esc(ab.timeSavedText || "0 с") + '</b><span>Время сэкономлено</span></div>' +
         '</div>' +
         field("adblockEnabled", "Включить блокировку рекламы и трекеров") +
-        field("adblockLevel", "Уровень фильтрации", ["standard", "aggressive"]) +
+        field("adblockLevel", "Уровень фильтрации", ["standard", "aggressive", "maximum"]) +
         '<h3>Белый список сайтов</h3>' +
         ((ab.whitelist || []).length
           ? (ab.whitelist || []).map((h) => '<span class="ruleTag">' + esc(h) + ' <button type="button" data-act="adblockToggleSite" data-val="' + esc(h) + '" aria-label="Убрать">' + icons.x + '</button></span>').join("")
@@ -1339,9 +1337,14 @@ function panels() {
     }
     case "security":
       body =
-        field("httpsOnly", "Предупреждать о незащищённом HTTP") +
+        field("httpsOnly", "Переходить на HTTPS вместо HTTP") +
         field("blockPopups", "Блокировать всплывающие окна") +
-        field("safeBrowsing", "Безопасный просмотр и проверка адресов") +
+        field("safeBrowsing", "Предупреждать о подозрительных адресах") +
+        field("webRtcPolicy", "WebRTC: доступ к сетевым интерфейсам", ["default", "default_public_interface_only", "disable_non_proxied_udp"]) +
+        field("secureDns", "DNS over HTTPS (после перезапуска)", ["system", "automatic", "secure"]) +
+        field("blockedHosts", "Локальный список опасных доменов через запятую") +
+        field("proxyMode", "Прокси (system учитывает VPN)", ["system", "direct", "custom"]) +
+        field("proxyAddress", "Прокси URL без пароля, например socks5://host:1080") +
         field("doNotTrack", "Отправлять заголовок Do Not Track") +
         field("clearOnExit", "Очищать кэш при выходе") +
         panel("privacy", "Разрешения сайтов и cookie", "shield-check");
@@ -1369,6 +1372,7 @@ function panels() {
     case "perf":
       body =
         '<div id="metrics"></div>' +
+        field("gameMode", "Игровой режим: меньше анимаций, сон фоновых вкладок через 5 минут") +
         field("gxRamLimit", "Лимит RAM (Opera GX Control), ГБ (0 — выкл)", [0, 16]) +
         field("gxCpuLimit", "Лимит CPU (Opera GX Control), % (0 — выкл)", [0, 100]) +
         field("gxNetLimit", "Лимит сети (Opera GX Control), Мб/с (0 — выкл)", [0, 100]) +
@@ -1754,6 +1758,7 @@ function panels() {
         '<div id="siteInfo"></div>' +
         field("tracking", "Блокировать известные домены трекеров") +
         field("cookies", "Разрешить HTTP cookies") +
+        field("thirdPartyCookies", "Разрешить сторонние cookies") +
         "<p>За этот запуск заблокировано запросов в обычных вкладках — " +
         s.blocked +
         "</p><h3>Разрешения до выхода (камера/микрофон раздельно)</h3>" +

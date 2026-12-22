@@ -32,6 +32,7 @@ const {
   statusBarDesignProfile,
 } = require("./design-profiles/profiles");
 const VoidAdBlocker = require("./adblock");
+const privacyPolicy = require("./privacy-policy");
 const importer = require("./importer");
 const downloader = require("./downloader");
 const { VoidAI } = require("./ai");
@@ -703,7 +704,19 @@ function showQuickPanel({ name, x, y, width, height } = {}) {
 function permissionKey(url, perm) {
   return safe(url) ? new URL(url).origin + " · " + perm : "";
 }
+function applyProxy(s) {
+  if (!s) return Promise.resolve();
+  const config = privacyPolicy.proxyConfig(data.prefs.proxyMode, data.prefs.proxyAddress);
+  if (!config) return Promise.resolve(false);
+  return s.setProxy(config).then(() => s.closeAllConnections()).catch(err => console.warn("Proxy configuration failed:", err.message));
+}
+const cosmeticRefresh = new WeakMap();
+const sleepingHistory = new WeakMap();
+function refreshCosmetics() {
+  for (const tab of tabs) cosmeticRefresh.get(tab)?.();
+}
 function configure(s, priv) {
+  void applyProxy(s);
   s.setPermissionCheckHandler(
     (wc, perm, origin) =>
       (perm === "fullscreen" &&
@@ -759,6 +772,7 @@ function configure(s, priv) {
   const TRACK_FAST_RE = /^https?:\/\/(?:[^/]+\.)?(doubleclick\.net|google-analytics\.com|googletagmanager\.com|mc\.yandex\.ru|connect\.facebook\.net)(?:[/:?#]|$)/i;
   s.webRequest.onBeforeRequest((d, cb) => {
     const reqUrl = d.url || "";
+    if (data.prefs.safeBrowsing && privacyPolicy.blockedHost(reqUrl, data.prefs.blockedHosts)) return cb({ cancel: true });
     // Fast-path non-HTTP(S) & mainFrame requests so Ghostery engine isn't invoked needlessly
     if (d.resourceType === "mainFrame" || !reqUrl.startsWith("http")) {
       return cb({ cancel: false });
@@ -767,19 +781,20 @@ function configure(s, priv) {
     let cancel = false;
     if (adblocker && adblocker.shouldBlock(d)) {
       cancel = true;
-      adblocker.recordBlock(d);
-    } else if (data.prefs.tracking && TRACK_FAST_RE.test(reqUrl)) {
+      if (!priv) adblocker.recordBlock(d);
+    } else if (data.prefs.tracking && !adblocker?.isWhitelisted(d.webContents?.getURL?.() || d.referrer || "") && TRACK_FAST_RE.test(reqUrl)) {
       cancel = true;
+      if (!priv) adblocker?.recordBlock(d);
     }
     if (cancel && !priv) blocked++;
     cb({ cancel });
   });
   // Only attach header-rewriting listeners when needed — removes hundreds of empty IPC hops on YouTube!
   const applyHeaderHooks = () => {
-    if (data.prefs.doNotTrack || !data.prefs.cookies) {
+    if (data.prefs.doNotTrack || !data.prefs.cookies || !data.prefs.thirdPartyCookies) {
       s.webRequest.onBeforeSendHeaders((d, cb) => {
         if (data.prefs.doNotTrack) d.requestHeaders["DNT"] = "1";
-        if (!data.prefs.cookies) {
+        if (!data.prefs.cookies || (!data.prefs.thirdPartyCookies && privacyPolicy.thirdParty(d))) {
           for (let k in d.requestHeaders)
             if (k.toLowerCase() === "cookie") delete d.requestHeaders[k];
         }
@@ -788,10 +803,9 @@ function configure(s, priv) {
     } else {
       s.webRequest.onBeforeSendHeaders(null);
     }
-    if (!data.prefs.cookies) {
+    if (!data.prefs.cookies || !data.prefs.thirdPartyCookies) {
       s.webRequest.onHeadersReceived((d, cb) => {
-        for (let k in d.responseHeaders)
-          if (k.toLowerCase() === "set-cookie") delete d.responseHeaders[k];
+        if (!data.prefs.cookies || privacyPolicy.thirdParty(d)) privacyPolicy.stripHeader(d.responseHeaders, "set-cookie");
         cb({ responseHeaders: d.responseHeaders });
       });
     } else {
@@ -863,8 +877,37 @@ function configure(s, priv) {
   });
   return s;
 }
+function sleepTab(tab) {
+  const history = web(tab)?.navigationHistory;
+  try {
+    const entries = history?.getAllEntries();
+    const index = history?.getActiveIndex();
+    if (entries?.length && entries.every(entry => safe(entry.url))) sleepingHistory.set(tab, { entries, index, url: tab.url });
+  } catch {}
+  dispose(tab);
+  tab.sleeping = true;
+}
+async function canAutoSleep(tab) {
+  const wc = web(tab);
+  if (!wc || wc.isDestroyed() || tab === active || tab === split || tab.pin || tab.loading || wc.isCurrentlyAudible()) return false;
+  const dirty = await wc.executeJavaScriptInIsolatedWorld(1002, [{ code: "!!document.querySelector('input,textarea,select,[contenteditable],iframe,video,audio,canvas')" }]).catch(() => true);
+  return !dirty && tab !== active && tab !== split && !!tab.view && !wc.isDestroyed() && !wc.isCurrentlyAudible();
+}
+function checkSuspiciousUrl(url) {
+  if (data.prefs.safeBrowsing && privacyPolicy.blockedHost(url, data.prefs.blockedHosts)) {
+    dialog.showMessageBoxSync(win, { type: "warning", message: "Адрес заблокирован локальным списком защиты" });
+    return false;
+  }
+  if (!data.prefs.safeBrowsing || !privacyPolicy.suspiciousUrl(url)) return true;
+  return dialog.showMessageBoxSync(win, {
+    type: "warning", buttons: ["Отмена", "Продолжить"], defaultId: 0, cancelId: 0,
+    message: "Подозрительный адрес",
+    detail: "Адрес содержит данные входа или домен в формате Punycode. Проверьте адрес перед переходом.",
+  }) === 1;
+}
 function navigate(t, url) {
-  if (!safe(url)) return;
+  url = privacyPolicy.upgradeUrl(url, data.prefs.httpsOnly);
+  if (!safe(url) || !checkSuspiciousUrl(url)) return;
   const urlChanged = t.url !== url;
   t.error = "";
   t.url = url;
@@ -885,6 +928,8 @@ function navigate(t, url) {
       },
     });
     const wc = web(t);
+    wc.setWebRTCIPHandlingPolicy(data.prefs.webRtcPolicy);
+    wc.setBackgroundThrottling(true);
     if (!t.private && extensionTabs) {
       extensionTabs.addTab(wc, win);
       if (t === active) extensionTabs.selectTab(wc);
@@ -898,7 +943,9 @@ function navigate(t, url) {
     });
     for (let event of ["will-navigate", "will-redirect"])
       wc.on(event, (e, url) => {
-        if (!safe(url)) e.preventDefault();
+        const upgraded = privacyPolicy.upgradeUrl(url, data.prefs.httpsOnly);
+        if (!safe(url) || !checkSuspiciousUrl(url)) { e.preventDefault(); return; }
+        if (upgraded !== url) { e.preventDefault(); wc.loadURL(upgraded).catch(() => {}); }
       });
     const updateFavicon = async (_, urls) => {
       const page = wc.getURL();
@@ -922,7 +969,7 @@ function navigate(t, url) {
         ...cleanUrls,
         origin + "/favicon.ico",
       ])];
-      if (!t.private) candidates.push(`https://www.google.com/s2/favicons?sz=64&domain=${encodeURIComponent(pageHost)}`);
+      if (!t.private && !data.prefs.gameMode) candidates.push(`https://www.google.com/s2/favicons?sz=64&domain=${encodeURIComponent(pageHost)}`);
       for (const iconUrl of candidates) try {
         if (!safe(iconUrl)) continue;
         let cached = faviconCache.get(origin + "::" + iconUrl);
@@ -1029,17 +1076,23 @@ function navigate(t, url) {
       const b = t.view.getBounds();
       openPopup("context", { x: b.x + params.x, y: b.y + params.y }, { items });
     });
-    const injectAdblockCSS = () => {
+    let cssKey = "", cssGeneration = 0;
+    const injectAdblockCSS = async (refresh = false) => {
       const cur = wc.getURL();
-      if (!adblocker || !data.prefs.adblockEnabled || !safe(cur) || t._lastCssUrl === cur) return;
+      if (!refresh && t._lastCssUrl === cur) return;
+      const generation = ++cssGeneration;
+      if (cssKey) { const old = cssKey; cssKey = ""; await wc.removeInsertedCSS(old).catch(() => {}); }
+      t._lastCssUrl = cur;
+      if (!adblocker || !data.prefs.adblockEnabled || !safe(cur)) return;
       const css = adblocker.getCosmeticCSS(cur);
-      if (css) {
-        t._lastCssUrl = cur;
-        wc.insertCSS(css, { cssOrigin: "user" }).catch(() => {});
-      }
+      if (!css) return;
+      const key = await wc.insertCSS(css, { cssOrigin: "user" }).catch(() => "");
+      if (generation !== cssGeneration) { if (key) await wc.removeInsertedCSS(key).catch(() => {}); }
+      else cssKey = key;
     };
+    cosmeticRefresh.set(t, () => { void injectAdblockCSS(true); });
     wc.on("dom-ready", () => {
-      injectAdblockCSS();
+      void injectAdblockCSS(true);
       injectUserAssets(t);
       try { wc.send("void-page-config", getPageConfig()); } catch {}
     });
@@ -1117,7 +1170,11 @@ function navigate(t, url) {
         emit();
       }
     });
-  load();
+  const savedHistory = sleepingHistory.get(t);
+  sleepingHistory.delete(t);
+  if (savedHistory && savedHistory.url === url) {
+    wc.navigationHistory.restore(savedHistory).catch(() => { if (!wc.isDestroyed()) load(); });
+  } else load();
   layout();
   emit(true);
 }
@@ -1819,8 +1876,16 @@ async function command(c, v) {
       break;
     case "prefs":
       if (v.designProfile && v.designProfile !== data.prefs.designProfile) closePopup();
-      data.prefs = clean({ ...p, ...v });
+      {
+        const next = clean({ ...p, ...v });
+        if (next.proxyMode === "custom" && !privacyPolicy.proxyConfig(next.proxyMode, next.proxyAddress)) {
+          await message("Укажите корректный URL прокси с портом без учётных данных.");
+          return { ok: false };
+        }
+        data.prefs = next;
+      }
       if (adblocker) adblocker.configure({ enabled: data.prefs.adblockEnabled, level: data.prefs.adblockLevel });
+      if ("adblockEnabled" in v || "adblockLevel" in v) refreshCosmetics();
       if (v.style === "Light") data.prefs.theme = "light";
       else if (["Dark", "Graphite", "Monochrome"].includes(v.style)) data.prefs.theme = "dark";
       if (v.style === "Glass") data.prefs.glass = true;
@@ -1831,7 +1896,9 @@ async function command(c, v) {
       pushPageConfig();
       if (v.keys) registerBossKey();
       if (v.voidLogo) applyAppLogoIcon(data.prefs.voidLogo);
-      if (typeof v.doNotTrack === "boolean" || typeof v.cookies === "boolean") {
+      if (v.proxyMode || "proxyAddress" in v) await Promise.all([applyProxy(normal), applyProxy(privateSession)]);
+      if (v.webRtcPolicy) for (const tab of tabs) { try { web(tab)?.setWebRTCIPHandlingPolicy(data.prefs.webRtcPolicy); } catch {} }
+      if (typeof v.doNotTrack === "boolean" || typeof v.cookies === "boolean" || typeof v.thirdPartyCookies === "boolean") {
         normal?._applyHeaderHooks?.();
         privateSession?._applyHeaderHooks?.();
       }
@@ -2022,6 +2089,7 @@ async function command(c, v) {
       if (!patch) return { ok: false };
       data.prefs = clean({ ...data.prefs, ...patch });
       if (adblocker) adblocker.configure({ enabled: data.prefs.adblockEnabled, level: data.prefs.adblockLevel });
+      refreshCosmetics();
       services.backdrop(win, { ...data.prefs, glass: isGlassActive() });
       updateTitlebar();
       pushPageConfig();
@@ -2047,9 +2115,8 @@ async function command(c, v) {
     case "autoSleepNow": {
       let slept = 0;
       for (const x of tabs) {
-        if (x !== active && x !== split && !x.pin && x.view && !x.loading && !web(x)?.isCurrentlyAudible()) {
-          dispose(x);
-          x.sleeping = true;
+        if (await canAutoSleep(x)) {
+          sleepTab(x);
           slept++;
         }
       }
@@ -2058,10 +2125,14 @@ async function command(c, v) {
     case "applyBossKey":
       toggleBossKey();
       return { ok: true };
-    case "adblockUpdate":
-      return adblocker ? await adblocker.updateLists() : { ok: false, error: "AdBlock недоступен" };
+    case "adblockUpdate": {
+      const result = adblocker ? await adblocker.updateLists() : { ok: false, error: "AdBlock недоступен" };
+      if (result.ok) refreshCosmetics();
+      return result;
+    }
     case "adblockToggleSite":
       if (adblocker) adblocker.toggleSite(v || t.url);
+      refreshCosmetics();
       break;
     case "adblockAddRule":
       if (adblocker) adblocker.addCustomRule(v);
@@ -2314,12 +2385,7 @@ async function command(c, v) {
 if (!privateProcess && !detachedProcess && !app.requestSingleInstanceLock()) app.quit();
 else
   app.whenReady().then(async () => {
-    app.configureHostResolver({
-      enableBuiltInResolver: true,
-      enableHappyEyeballs: true,
-      secureDnsMode: "automatic",
-      secureDnsServers: ["https://cloudflare-dns.com/dns-query", "https://dns.google/dns-query"],
-    });
+
     try {
       const saved = JSON.parse(fs.readFileSync(stateFile, "utf8"));
       data = profile(saved);
@@ -2349,6 +2415,9 @@ else
     } catch {
       data = profile();
     }
+    app.configureHostResolver({ enableBuiltInResolver: true, enableHappyEyeballs: true,
+      secureDnsMode: data.prefs.secureDns === "system" ? "off" : data.prefs.secureDns,
+      secureDnsServers: ["https://cloudflare-dns.com/dns-query", "https://dns.google/dns-query"] });
     if (privateProcess) {
       data = profile();
       data.welcomed = true;
@@ -2482,15 +2551,14 @@ else
     services.backdrop(win, { ...data.prefs, glass: isGlassActive() });
     updateTitlebar();
     registerBossKey();
-    const autoSleepTimer = setInterval(() => {
-      const mins = Number(data?.prefs?.tabAutoSleepMin || 0);
+    const autoSleepTimer = setInterval(async () => {
+      const mins = Number(data?.prefs?.tabAutoSleepMin || (data?.prefs?.gameMode ? 5 : 0));
       if (!mins || quitting) return;
       const cutoff = Date.now() - mins * 60000;
       let changed = false;
       for (const x of tabs) {
-        if (x !== active && x !== split && !x.pin && x.view && !x.loading && !web(x)?.isCurrentlyAudible() && (x.lastActiveAt || 0) < cutoff) {
-          dispose(x);
-          x.sleeping = true;
+        if ((x.lastActiveAt || 0) < cutoff && await canAutoSleep(x)) {
+          sleepTab(x);
           changed = true;
         }
       }
@@ -2749,9 +2817,9 @@ else
           break;
         }
         case "toggleAdblock": await command("prefs", { adblockEnabled: !data.prefs.adblockEnabled }); return { state: buildPopupPayload("shield") };
-        case "toggleSiteAdblock": if (adblocker) adblocker.toggleSite(value || active.url); emit(); return { state: buildPopupPayload("shield") };
+        case "toggleSiteAdblock": if (adblocker) adblocker.toggleSite(value || active.url); refreshCosmetics(); emit(); return { state: buildPopupPayload("shield") };
         case "adblockLevel": await command("prefs", { adblockLevel: value }); return { state: buildPopupPayload("shield") };
-        case "updateAdblock": if (adblocker) await adblocker.updateLists(); emit(); break;
+        case "updateAdblock": if (adblocker) await adblocker.updateLists(); refreshCosmetics(); emit(); break;
         case "extToggle": {
           const ex = store.list().find((x) => x.id === value);
           if (ex) await store.manage(win, { id: value, op: ex.enabled ? "disable" : "enable" });

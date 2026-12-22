@@ -99,6 +99,13 @@ const defaults = {
   gestures: false,
   tracking: true,
   cookies: true,
+  thirdPartyCookies: true,
+  webRtcPolicy: "default_public_interface_only",
+  secureDns: "automatic",
+  proxyMode: "system",
+  proxyAddress: "",
+  blockedHosts: "",
+  gameMode: false,
   clock: true,
   clock24: true,
   date: true,
@@ -305,7 +312,10 @@ function clean(p = {}) {
     secret: [...Object.keys(engines), "Custom"],
     language: ["ru", "en"],
     startupMode: ["restore", "home", "blank"],
-    adblockLevel: ["standard", "aggressive"],
+    adblockLevel: ["standard", "aggressive", "maximum"],
+    webRtcPolicy: ["default", "default_public_interface_only", "disable_non_proxied_udp"],
+    secureDns: ["system", "automatic", "secure"],
+    proxyMode: ["system", "direct", "custom"],
     sidebarSide: ["left", "right"],
     tabStyle: ["standard", "floating"],
     tabPosition: ["top", "bottom"],
@@ -318,6 +328,8 @@ function clean(p = {}) {
     aiProvider: ["openai", "openrouter", "deepseek", "groq", "ollama", "anthropic", "gemini", "custom"],
   }))
     if (!allowed.includes(obj[k])) obj[k] = defaults[k];
+  obj.proxyAddress = String(obj.proxyAddress || "").slice(0, 250);
+  obj.blockedHosts = String(obj.blockedHosts || "").slice(0, 12000);
   obj.siteDarkExclude = String(obj.siteDarkExclude || "").slice(0, 500);
   obj.dlExternalPath = String(obj.dlExternalPath || "").slice(0, 260);
   obj.chromiumFlags = String(obj.chromiumFlags || "").slice(0, 500);

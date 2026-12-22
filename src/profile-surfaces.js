@@ -256,7 +256,7 @@ function renderProfileStartPage(design, s, p, t, catalog) {
         `<section class="safariSection"><h2>Отчёт о конфиденциальности</h2>` +
         `<button type="button" class="safariPrivacyCard" data-act="panel" data-val="adblock">` +
         `${icons["shield-check"]}<div class="spCount">${ab.blockedTotal || 0}</div>` +
-        `<div class="spText"><strong>Заблокировано трекеров и рекламы: ${ab.blockedTotal || 0}</strong><span>Сэкономлено трафика: ${esc(ab.savedText || "0 КБ")} · Правил: ${ab.rulesCount || 0}</span></div>` +
+        `<div class="spText"><strong>Заблокировано трекеров и рекламы: ${ab.blockedTotal || 0}</strong><span>Правил: ${ab.rulesCount || 0}</span></div>` +
         `</button></section>` +
         (s.history?.length ? `<section class="safariSection"><h2>Недавние</h2>${recentBlock}</section>` : "") +
         `</div></div>${customBtn}`
@@ -308,8 +308,6 @@ function renderProfileStartPage(design, s, p, t, catalog) {
           : "") +
         `<div class="braveStats">` +
         `<div><b>${ab.blockedTotal || 0}</b><span>Трекеры и реклама</span></div>` +
-        `<div><b>${esc(ab.savedText || "0 КБ")}</b><span>Трафик сэкономлен</span></div>` +
-        `<div><b>${esc(ab.timeSavedText || "0 с")}</b><span>Время сэкономлено</span></div>` +
         `</div>` +
         `</div>${customBtn}`
       );

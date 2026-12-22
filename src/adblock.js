@@ -159,9 +159,13 @@ class VoidAdBlocker {
   }
 
   configure({ enabled, level }) {
+    const previousEnabled = this.enabled, previousLevel = this.level;
     if (typeof enabled === "boolean") this.enabled = enabled;
-    if (level === "standard" || level === "aggressive") this.level = level;
-    this.verdictCache.clear();
+    if (["standard", "aggressive", "maximum"].includes(level)) this.level = level;
+    if (previousEnabled !== this.enabled || previousLevel !== this.level) {
+      this.cosmeticCache.clear();
+      this.verdictCache.clear();
+    }
   }
 
   isWhitelisted(urlOrHost) {
@@ -178,6 +182,7 @@ class VoidAdBlocker {
     const host = urlOrHost.includes("://") ? extractHost(urlOrHost) : String(urlOrHost).toLowerCase();
     if (!host) return false;
     this.whitelist.has(host) ? this.whitelist.delete(host) : this.whitelist.add(host);
+    this.cosmeticCache.clear();
     this.verdictCache.clear();
     this.saveMeta();
     this.onUpdate();
@@ -244,9 +249,10 @@ class VoidAdBlocker {
     if (!blocked && /(\/yandex\.ru\/ads\/|\/get-direct\/|\/get-adfox\/|\/safeframe-bundles\/|\/partner-code-bundles\/|\/pagead\/|\/adserver\/|\/ads\/banner)/i.test(url)) {
       blocked = true;
     }
-    if (!blocked && this.level === "aggressive" && /(\/tracking\/pixel|\/beacon\.js|\/metrika\/|\/telemetry\/)/i.test(url)) {
+    if (!blocked && this.level !== "standard" && /(\/tracking\/pixel|\/beacon\.js|\/metrika\/|\/telemetry\/)/i.test(url)) {
       blocked = true;
     }
+    if (!blocked && this.level === "maximum" && (details.resourceType === "ping" || details.resourceType === "cspReport")) blocked = true;
     if (this.verdictCache.size > 1500) this.verdictCache.clear();
     this.verdictCache.set(cacheKey, blocked);
     return blocked;
@@ -255,8 +261,6 @@ class VoidAdBlocker {
   recordBlock(details) {
     this.stats.blockedSession++;
     this.stats.blockedTotal++;
-    const estKB = details.resourceType === "script" ? 42 : details.resourceType === "image" ? 28 : details.resourceType === "subFrame" ? 65 : 10;
-    this.stats.bytesSavedKB += estKB;
     const topHost = extractHost(details.referrer || details.webContents?.getURL?.() || "") || "general";
     this.stats.perHost[topHost] = (this.stats.perHost[topHost] || 0) + 1;
     this._scheduleSave();
@@ -295,44 +299,47 @@ class VoidAdBlocker {
 
   async updateLists() {
     if (!ElectronBlocker) return { ok: false, error: "AdBlocker engine unavailable" };
+    if (this._updating) return { ok: false, error: "Обновление уже выполняется" };
+    this._updating = true;
     try {
       const texts = [];
       let fetched = 0;
       for (const url of FILTER_LIST_URLS) {
         try {
           const res = await net.fetch(url, { credentials: "omit", signal: AbortSignal.timeout(25000) });
-          if (res.ok) {
-            texts.push(await res.text());
-            fetched++;
+          if (res.ok && Number(res.headers.get("content-length") || 0) <= 25000000) {
+            const body = await res.text();
+            if (body.length > 1000 && body.length <= 25000000 && !/^\s*<(!doctype|html)/i.test(body)) { texts.push(body); fetched++; }
           }
         } catch {}
       }
-      if (!fetched) return { ok: false, error: "Не удалось загрузить списки фильтров (проверьте интернет)" };
-      const allRules = [...texts, ...this.customRules].join("\n");
+      if (fetched !== FILTER_LIST_URLS.length) return { ok: false, error: "Не удалось загрузить списки фильтров (проверьте интернет)" };
+      const allRules = texts.join("\n");
       const nextEngine = ElectronBlocker.parse(allRules, {
         enableCompression: true,
         loadCosmeticFilters: true,
         loadNetworkFilters: true,
       });
+      const serialized = nextEngine.serialize();
+      const temporary = this.cacheFile + ".tmp";
+      fs.writeFileSync(temporary, serialized);
+      fs.renameSync(temporary, this.cacheFile);
       this.engine = nextEngine;
       this.cosmeticCache.clear();
       this.verdictCache.clear();
       this.stats.source = "easylist+easyprivacy+ruadlist";
       this.stats.lastUpdated = new Date().toISOString().slice(0, 16).replace("T", " ");
       this.stats.rulesCount = allRules.split(/\r?\n/).filter((l) => l && !l.startsWith("!") && !l.startsWith("[")).length;
-      try { fs.writeFileSync(this.cacheFile, nextEngine.serialize()); } catch {}
       this.saveMeta();
       this.onUpdate();
       return { ok: true, rulesCount: this.stats.rulesCount, lastUpdated: this.stats.lastUpdated };
     } catch (e) {
       return { ok: false, error: e.message || String(e) };
-    }
+    } finally { this._updating = false; }
   }
 
   info(activeUrl = "") {
     const host = extractHost(activeUrl);
-    const savedMB = (this.stats.bytesSavedKB / 1024).toFixed(1);
-    const timeSavedSec = Math.round(this.stats.blockedTotal * 0.05);
     return {
       enabled: this.enabled,
       level: this.level,
@@ -342,8 +349,6 @@ class VoidAdBlocker {
       blockedSession: this.stats.blockedSession,
       blockedTotal: this.stats.blockedTotal,
       bytesSavedKB: this.stats.bytesSavedKB,
-      savedText: this.stats.bytesSavedKB >= 1024 ? savedMB + " МБ" : this.stats.bytesSavedKB + " КБ",
-      timeSavedText: timeSavedSec >= 60 ? Math.round(timeSavedSec / 60) + " мин" : timeSavedSec + " с",
       rulesCount: this.stats.rulesCount,
       lastUpdated: this.stats.lastUpdated || "Встроенная база",
       source: this.stats.source,

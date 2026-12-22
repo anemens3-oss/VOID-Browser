@@ -408,12 +408,11 @@ function buildShield(d) {
     `</div>` +
     `<div class="p-stat-row">` +
     `<div class="p-stat"><b>${ab.blockedTotal || 0}</b><span>Всего</span></div>` +
-    `<div class="p-stat"><b>${esc(ab.savedText || "0 КБ")}</b><span>Трафик</span></div>` +
-    `<div class="p-stat"><b>${esc(ab.timeSavedText || "0 с")}</b><span>Время</span></div>` +
     `</div>` +
     `<div class="p-seg"><span>Уровень</span><div class="p-seg-group">` +
-    `<button type="button" class="${ab.level !== "aggressive" ? "on" : ""}" data-op="adblockLevel" data-val="standard" data-keep="1">Стандарт</button>` +
+    `<button type="button" class="${ab.level === "standard" ? "on" : ""}" data-op="adblockLevel" data-val="standard" data-keep="1">Стандарт</button>` +
     `<button type="button" class="${ab.level === "aggressive" ? "on" : ""}" data-op="adblockLevel" data-val="aggressive" data-keep="1">Строгий</button>` +
+    `<button type="button" class="${ab.level === "maximum" ? "on" : ""}" data-op="adblockLevel" data-val="maximum" data-keep="1">Максимальный</button>` +
     `</div></div>` +
     sep() +
     row("updateAdblock", "", "rotate-cw", `Обновить фильтры (${ab.rulesCount || 0})`, "", { disabled: false }) +
