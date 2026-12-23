@@ -1,0 +1,131 @@
+name: Windows stage artifacts
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: Stage number
+        required: true
+        default: '1'
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: node tools/test-ai-core.js
+      - run: node tools/test-stage6-speech.js
+      - run: node tools/test-stage7-registry.js
+      - run: node tools/test-stage8.js
+      - run: node --check src/ui.js
+      - run: node --check src/media-page.js
+      - name: Test Stage 10 browser imports
+        if: inputs.stage == '10'
+        run: node tools/test-stage10-browser-import.js
+      - name: Prepare verified local speech runtime
+        shell: pwsh
+        run: ./tools/prepare-windows-speech.ps1
+      - run: node -e "console.log('Version',require('./package.json').version)"
+        id: version
+      - name: Build Windows installer and portable
+        run: npx electron-builder --win nsis portable --x64 --publish never --config.directories.output=stage-assets
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Test Stage 10 packaged QR and interface
+        if: inputs.stage == '10'
+        env:
+          VOID_ELECTRON: stage-assets/win-unpacked/VOID Browser.exe
+          VOID_PACKAGED: '1'
+          DEBUG: pw:browser
+        run: |
+          node -e "require('fs').mkdirSync('.tools',{recursive:true})"
+          node tools/test-stage10-qr.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node tools/test-stage10-features.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test joined tabs, widget shelf and AI spacing
+        if: inputs.stage == '11'
+        env:
+          VOID_ELECTRON: stage-assets/win-unpacked/VOID Browser.exe
+          VOID_PACKAGED: '1'
+        run: |
+          node -e "require('fs').mkdirSync('.tools',{recursive:true})"
+          node tools/test-tab-finish.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test widget overlays and QR menus
+        if: inputs.stage == '12'
+        env:
+          VOID_ELECTRON: stage-assets/win-unpacked/VOID Browser.exe
+          VOID_PACKAGED: '1'
+        run: |
+          node -e "require('fs').mkdirSync('.tools',{recursive:true})"
+          node tools/test-ui-overlay.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test joined tab curves and VOID search width
+        if: inputs.stage == '13' || inputs.stage == '14'
+        env:
+          VOID_ELECTRON: stage-assets/win-unpacked/VOID Browser.exe
+          VOID_PACKAGED: '1'
+        run: |
+          node -e "require('fs').mkdirSync('.tools',{recursive:true})"
+          node tools/test-tab-curves.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test tab groups, widgets and palettes
+        if: inputs.stage == '15'
+        env:
+          VOID_ELECTRON: stage-assets/win-unpacked/VOID Browser.exe
+          VOID_PACKAGED: '1'
+        run: |
+          node -e "require('fs').mkdirSync('.tools',{recursive:true})"
+          node tools/test-stage15-layout.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test borderless widgets
+        if: inputs.stage == '16'
+        env:
+          VOID_ELECTRON: stage-assets/win-unpacked/VOID Browser.exe
+          VOID_PACKAGED: '1'
+        run: |
+          node -e "require('fs').mkdirSync('.tools',{recursive:true})"
+          node tools/test-stage16-widgets.mjs
+      - name: Test Windows installation and upgrade
+        if: inputs.stage == '8' || inputs.stage == '9' || inputs.stage == '10' || inputs.stage == '11' || inputs.stage == '12' || inputs.stage == '13' || inputs.stage == '14' || inputs.stage == '15' || inputs.stage == '16'
+        shell: pwsh
+        env:
+          TEST_PACKAGED_UI: ${{ (inputs.stage == '9' || inputs.stage == '10' || inputs.stage == '11' || inputs.stage == '12' || inputs.stage == '13' || inputs.stage == '14' || inputs.stage == '15' || inputs.stage == '16') && 'true' || 'false' }}
+        run: ./tools/test-windows-install.ps1
+      - uses: actions/upload-artifact@v4
+        if: inputs.stage == '8' || inputs.stage == '9' || inputs.stage == '10' || inputs.stage == '11' || inputs.stage == '12' || inputs.stage == '13' || inputs.stage == '14' || inputs.stage == '15' || inputs.stage == '16'
+        with:
+          name: VOID-Stage-${{ inputs.stage }}-Windows-Evidence
+          path: stage8-evidence/
+          if-no-files-found: error
+      - name: Verify executables and name artifact
+        id: artifact
+        shell: pwsh
+        env:
+          STAGE: ${{ inputs.stage || '1' }}
+        run: |
+          if ($env:STAGE -notmatch '^[0-9]+$') { throw 'Invalid stage' }
+          $version = node -p "require('./package.json').version"
+          foreach ($name in 'VOID-Browser-Setup.exe','VOID-Browser-Portable.exe') {
+            $file = Get-Item -LiteralPath "stage-assets/$name"
+            if ($file.Length -lt 1000000) { throw "Invalid executable: $name" }
+            $stream = [System.IO.File]::OpenRead($file.FullName)
+            try { if ($stream.ReadByte() -ne 77 -or $stream.ReadByte() -ne 90) { throw 'Invalid PE header' } } finally { $stream.Dispose() }
+            Get-FileHash -Algorithm SHA256 $file.FullName
+            Write-Output "$name $($file.Length) bytes"
+          }
+          "name=VOID-Stage-$env:STAGE-$version" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.artifact.outputs.name }}
+          path: |
+            stage-assets/VOID-Browser-Setup.exe
+            stage-assets/VOID-Browser-Portable.exe
+          if-no-files-found: error
+          retention-days: 30

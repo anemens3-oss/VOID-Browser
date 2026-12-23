@@ -21,7 +21,11 @@ class KeyStorage {
   }
 
   canEncrypt() {
-    try { return Boolean(safeStorage && safeStorage.isEncryptionAvailable()); } catch { return false; }
+    try {
+      if (!safeStorage || !safeStorage.isEncryptionAvailable()) return false;
+      // Electron can report encryption available while using Linux's insecure fallback.
+      return safeStorage.getSelectedStorageBackend?.() !== "basic_text";
+    } catch { return false; }
   }
 
   _load() {
@@ -40,6 +44,8 @@ class KeyStorage {
         this.data.apiKeys = parsed.apiKeys && typeof parsed.apiKeys === "object" ? { ...parsed.apiKeys } : {};
         this.data.customHeaders = parsed.customHeaders && typeof parsed.customHeaders === "object" ? { ...parsed.customHeaders } : {};
         this.data.ytApiKey = typeof parsed.ytApiKey === "string" ? parsed.ytApiKey : "";
+        // Upgrade legacy plaintext only when the platform can protect it.
+        if (raw[0] === 0x7b && this.canEncrypt()) this._save();
       }
     } catch {
       this.data = { apiKeys: {}, customHeaders: {}, ytApiKey: "" };
@@ -47,12 +53,18 @@ class KeyStorage {
   }
 
   _save() {
+    if (!this.canEncrypt()) {
+      throw new Error("Защищённое хранилище недоступно. Ключи не сохранены.");
+    }
     const payload = JSON.stringify(this.data);
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
-    if (this.canEncrypt()) {
-      fs.writeFileSync(this.file, safeStorage.encryptString(payload), { mode: 0o600 });
-    } else {
-      fs.writeFileSync(this.file, payload, { mode: 0o600 });
+    const encrypted = safeStorage.encryptString(payload);
+    const temporary = this.file + ".tmp";
+    try {
+      fs.writeFileSync(temporary, encrypted, { mode: 0o600 });
+      fs.renameSync(temporary, this.file);
+    } finally {
+      if (fs.existsSync(temporary)) fs.rmSync(temporary);
     }
   }
 
@@ -69,6 +81,7 @@ class KeyStorage {
   }
 
   setKey(providerId, value) {
+    if (!this.canEncrypt()) throw new Error("Защищённое хранилище недоступно. Ключи не сохранены.");
     const id = String(providerId || "").trim();
     if (!id) return false;
     const clean = String(value || "").trim();
@@ -79,6 +92,7 @@ class KeyStorage {
   }
 
   deleteProviderSecrets(providerId) {
+    if (!this.canEncrypt()) throw new Error("Защищённое хранилище недоступно. Ключи не сохранены.");
     delete this.data.apiKeys[providerId];
     delete this.data.customHeaders[providerId];
     this._save();
@@ -90,6 +104,7 @@ class KeyStorage {
   }
 
   setHeaderSecrets(providerId, headersObj) {
+    if (!this.canEncrypt()) throw new Error("Защищённое хранилище недоступно. Ключи не сохранены.");
     if (!headersObj || typeof headersObj !== "object" || !Object.keys(headersObj).length) {
       delete this.data.customHeaders[providerId];
     } else {
@@ -109,6 +124,7 @@ class KeyStorage {
   }
 
   setYtKey(value) {
+    if (!this.canEncrypt()) throw new Error("Защищённое хранилище недоступно. Ключи не сохранены.");
     this.data.ytApiKey = String(value || "").trim();
     this._save();
   }

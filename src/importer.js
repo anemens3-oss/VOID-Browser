@@ -13,17 +13,18 @@ try {
   ({ DatabaseSync } = require("node:sqlite"));
 } catch {}
 
-function collectChromiumBookmarks(node, out, key = "") {
+function collectChromiumBookmarks(node, out, key = "", folder = "") {
   if (!node || typeof node !== "object" || key === "trash") return;
   if (node.type === "url" && node.url && safe(node.url)) {
-    out.push({ url: safe(node.url), title: String(node.name || node.url).slice(0, 300), favicon: "" });
+    out.push({ url: safe(node.url), title: String(node.name || node.url).slice(0, 300), favicon: "", folder });
     return;
   }
   if (Array.isArray(node.children)) {
-    for (const child of node.children) collectChromiumBookmarks(child, out);
+    const next = [folder, node.name].filter(Boolean).join(" / ").slice(0,300);
+    for (const child of node.children) collectChromiumBookmarks(child, out, "", next);
   } else {
     for (const [k, v] of Object.entries(node)) {
-      if (v && typeof v === "object") collectChromiumBookmarks(v, out, k);
+      if (v && typeof v === "object") collectChromiumBookmarks(v, out, k, folder);
     }
   }
 }
@@ -70,8 +71,12 @@ function readChromiumHistoryCount(histPath) {
 function readGeckoPlaces(placesPath, histLimit = 500) {
   return withTempSqlite(placesPath, (db) => {
     const bmRows = db.prepare(
-      "SELECT p.url AS url, COALESCE(NULLIF(b.title,''), NULLIF(p.title,''), p.url) AS title " +
-      "FROM moz_bookmarks b JOIN moz_places p ON b.fk = p.id " +
+      "WITH RECURSIVE tree(id,folder,depth) AS (" +
+      "SELECT id,'',0 FROM moz_bookmarks WHERE parent=0 UNION ALL " +
+      "SELECT b.id, CASE WHEN b.type=2 THEN substr(CASE WHEN tree.folder='' THEN coalesce(b.title,'') ELSE tree.folder || ' / ' || coalesce(b.title,'') END,1,300) ELSE tree.folder END, tree.depth+1 " +
+      "FROM moz_bookmarks b JOIN tree ON b.parent=tree.id WHERE tree.depth<32) " +
+      "SELECT p.url AS url, COALESCE(NULLIF(b.title,''), NULLIF(p.title,''), p.url) AS title, tree.folder AS folder " +
+      "FROM moz_bookmarks b JOIN moz_places p ON b.fk = p.id JOIN tree ON tree.id=b.id " +
       "WHERE b.type = 1 AND p.url LIKE 'http%' ORDER BY b.dateAdded DESC LIMIT 2000"
     ).all();
     const hRows = db.prepare(
@@ -79,7 +84,7 @@ function readGeckoPlaces(placesPath, histLimit = 500) {
       "WHERE url LIKE 'http%' AND last_visit_date IS NOT NULL ORDER BY last_visit_date DESC LIMIT ?"
     ).all(histLimit);
     return {
-      bookmarks: bmRows.map((r) => ({ url: safe(r.url), title: String(r.title || r.url).slice(0, 300), favicon: "" })).filter((x) => x.url),
+      bookmarks: bmRows.map((r) => ({ url: safe(r.url), title: String(r.title || r.url).slice(0, 300), favicon: "", folder: String(r.folder || "").slice(0,300) })).filter((x) => x.url),
       history: hRows.map((r) => ({ url: safe(r.url), title: String(r.title || r.url).slice(0, 300) })).filter((x) => x.url),
     };
   }) || { bookmarks: [], history: [] };

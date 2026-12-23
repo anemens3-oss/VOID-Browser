@@ -6,6 +6,31 @@ const http = require("node:http");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const crypto = require("node:crypto");
+const Module = require("node:module");
+
+// Node test runner has no Electron safeStorage. Supply an encrypted, process-local
+// test backend; production continues to require the OS-backed Electron backend.
+const testKey = crypto.randomBytes(32);
+const originalLoad = Module._load;
+Module._load = function(request, parent, isMain) {
+  if (request === 'electron') return { safeStorage: {
+    isEncryptionAvailable: () => true,
+    getSelectedStorageBackend: () => 'test-only',
+    encryptString(value) {
+      const iv = crypto.randomBytes(12);
+      const cipher = crypto.createCipheriv('aes-256-gcm', testKey, iv);
+      const body = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
+      return Buffer.concat([iv, cipher.getAuthTag(), body]);
+    },
+    decryptString(payload) {
+      const decipher = crypto.createDecipheriv('aes-256-gcm', testKey, payload.subarray(0, 12));
+      decipher.setAuthTag(payload.subarray(12, 28));
+      return Buffer.concat([decipher.update(payload.subarray(28)), decipher.final()]).toString('utf8');
+    },
+  } };
+  return originalLoad.call(this, request, parent, isMain);
+};
 
 const { VoidAICore, PROVIDER_CATALOG, API_FORMATS, AI_TASKS, STATUS } = require("../src/ai-core");
 const { redactSecrets } = require("../src/ai-core/error-handler");
@@ -411,6 +436,7 @@ async function run() {
       if (req.url.startsWith("/e404model")) { res.statusCode = 404; res.end(JSON.stringify({ error: "The model foo does not exist" })); return; }
       if (req.url.startsWith("/e404ep")) { res.statusCode = 404; res.end("Not found"); return; }
       if (req.url.startsWith("/e429")) { res.statusCode = 429; res.end("rate limit"); return; }
+      if (req.url.startsWith("/e503")) { res.statusCode = 503; res.end("temporarily unavailable"); return; }
       if (req.url.startsWith("/ebadjson")) { res.setHeader("Content-Type", "text/html"); res.end("<html>nope</html>"); return; }
       res.statusCode = 500;
       res.end("boom");
@@ -426,6 +452,7 @@ async function run() {
         ["c-404m", `${errSrv.base}/e404model`, STATUS.MODEL_UNAVAILABLE],
         ["c-404e", `${errSrv.base}/e404ep`, STATUS.INVALID_ENDPOINT],
         ["c-429", `${errSrv.base}/e429`, STATUS.RATE_LIMITED],
+        ["c-503", `${errSrv.base}/e503`, STATUS.SERVER_OFFLINE],
         ["c-badj", `${errSrv.base}/ebadjson`, STATUS.UNSUPPORTED_FORMAT],
         ["c-off", `http://127.0.0.1:${closedPort}/v1`, STATUS.SERVER_OFFLINE],
       ];
@@ -533,6 +560,7 @@ async function run() {
       assert.equal(core1.keys.getKey("groq"), "gsk_legacy_1234567890");
       assert.equal(core1.keys.getYtKey(), "AIzaLegacyYT1234567890");
       core1.addManualModel({ providerId: "groq", id: "llama-custom-99", name: "Llama 99", contextWindow: 65536, supportsVision: false, supportsTools: true });
+      assert.equal(core1.useForChat("custom-legacy"), true);
       core1.updateSettings({ localOnly: true });
 
       // Simulate restart
@@ -540,6 +568,8 @@ async function run() {
       assert.equal(core2.config.localOnly, true);
       assert.equal(core2.keys.getKey("groq"), "gsk_legacy_1234567890");
       assert.ok(core2.config.manualModels.some((m) => m.id === "llama-custom-99"));
+      assert.equal(core2.config.chatSelection.providerId, "custom-legacy");
+      assert.equal(core2.chatRoute().primaryProviderId, "custom-legacy");
       assert.equal(core2.keys.getMaskedKey("groq").includes("legacy"), false);
       assert.ok(core2.keys.getMaskedKey("groq").includes("7890"));
     });
@@ -568,6 +598,22 @@ async function run() {
     });
 
     // 13. YouTube Data API v3 uses X-Goog-Api-Key header (not URL)
+    await test("Form filling requires consent and only accepts listed fields", async () => {
+      let accepted=false, writes=0;
+      const core=new VoidAICore(trackDir(makeTempDir()),{
+        getPrefs:()=>({aiAllowPageRead:true,aiConfirmRisky:false}),
+        confirm:async()=>accepted,
+        getFormFields:async()=>({url:"https://example.com/",fields:[{index:2,label:"Имя"}]}),
+        fillForm:async(url,fields)=>{writes++;assert.equal(url,"https://example.com/");assert.equal(fields[0].label,"Имя");return fields.length;}
+      });
+      assert.equal((await core.executeTool("get_form_fields")).ok,false);
+      assert.equal((await core.executeTool("fill_form",{fields:[{index:2,value:"Анна"}]})).ok,false);
+      assert.equal(writes,0); accepted=true;
+      assert.equal((await core.executeTool("get_form_fields")).ok,true);
+      assert.equal((await core.executeTool("fill_form",{fields:[{index:2,value:"Анна"},{index:3,value:"x"}]})).count,1);
+      assert.equal(writes,1);
+    });
+
     await test("YouTube Data API v3 sends X-Goog-Api-Key header and NO key= in URL", async () => {
       const dir = trackDir(makeTempDir());
       let seenUrl = "";

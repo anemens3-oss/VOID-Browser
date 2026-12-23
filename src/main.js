@@ -1,5 +1,7 @@
 const services = require("./services");
 const store = require("./store");
+const localSpeech = require("./local-speech");
+const { inspectForm } = require("./ai-form");
 const {
   app,
   BrowserWindow,
@@ -13,6 +15,7 @@ const {
   nativeImage,
   clipboard,
   globalShortcut,
+  Notification,
 } = require("electron");
 const {
   safe,
@@ -31,7 +34,9 @@ const {
   unifiedDesignProfile,
   statusBarDesignProfile,
 } = require("./design-profiles/profiles");
+const widgetState = require("./widget-state");
 const VoidAdBlocker = require("./adblock");
+const privacyPolicy = require("./privacy-policy");
 const importer = require("./importer");
 const downloader = require("./downloader");
 const { VoidAI } = require("./ai");
@@ -52,6 +57,7 @@ if (process.env.PORTABLE_EXECUTABLE_DIR) {
   fs.mkdirSync(folder, { recursive: true });
   app.setPath("userData", folder);
 }
+if (process.platform === "win32") app.setAppUserModelId("space.void.browser");
 app.enableSandbox();
 app.commandLine.appendSwitch("site-per-process");
 app.commandLine.appendSwitch("enable-transparent-visuals");
@@ -78,6 +84,13 @@ try {
 } catch {}
 const file = (n) => path.join(app.getPath("userData"), n);
 const stateFile = file("state.json");
+const speechConfigFile = file("local-speech.json");
+function readSpeechConfig() {
+  try { return JSON.parse(fs.readFileSync(speechConfigFile,"utf8")); } catch {}
+  const dir=app.isPackaged ? path.join(process.resourcesPath,"speech") : path.join(__dirname,"..",".tools","void-speech","runtime");
+  return {exe:path.join(dir,"whisper-cli.exe"),model:path.join(dir,"ggml-base.bin")};
+}
+let speechBusy = false;
 let data,
   win,
   popupWin,
@@ -110,6 +123,16 @@ const prefs = {
   nodeIntegration: false,
   webSecurity: true,
 };
+const blockedNotifications = new WeakMap();
+const grantedNotifications = new WeakMap();
+function notificationBlocks(s) {
+  if (!blockedNotifications.has(s)) blockedNotifications.set(s, new Set());
+  return blockedNotifications.get(s);
+}
+function notificationGrants(s) {
+  if (!grantedNotifications.has(s)) grantedNotifications.set(s, new Set());
+  return grantedNotifications.get(s);
+}
 const web = (t) => t?.view?.webContents;
 let extensionTabs;
 function incomingLink(argv) {
@@ -207,7 +230,7 @@ function voidLogoIconPath(num) {
 }
 function applyAppLogoIcon(num) {
   try {
-    const ico = voidLogoIconPath(num);
+    const ico = voidLogoIconPath(1);
     if (win && !win.isDestroyed()) win.setIcon(ico);
     if (process.platform === "win32") app.setAppUserModelId("space.void.browser");
     return ico;
@@ -336,7 +359,7 @@ function snapshot() {
   return {
     ...data,
     material: services.material(),
-    media: media.list(active.private),
+    media: media.list(active.private, active.id),
     adblock: adblocker ? adblocker.info(active?.url || "") : { blockedTotal: blocked, blockedSession: blocked, enabled: data.prefs.tracking },
     zoom: Math.round((web(active)?.getZoomFactor() || 1) * 100),
     extensions: store.list(),
@@ -347,6 +370,7 @@ function snapshot() {
     folder,
     engines: Object.keys(engines),
     allowed: [...allowed.keys()],
+    blockedNotifications: [...notificationBlocks(normal)],
     dark: nativeTheme.shouldUseDarkColors,
     tabs: tabs.map(({ view, ...t }) => t),
     downloads: downloads
@@ -367,6 +391,13 @@ function emit(save = false) {
       lastHistory = data.history;
       lastBookmarks = data.bookmarks;
       win.webContents.send("state", frame);
+      if (popupWin && !popupWin.isDestroyed() && popupWin.isVisible() && lastPopupKind === "media") {
+        const signature = JSON.stringify(frame.media);
+        if (signature !== lastMediaPopupSignature) {
+          lastMediaPopupSignature = signature;
+          popupWin.webContents.send("popup-media-state", frame.media);
+        }
+      }
     }
   }, 48);
   if (save) {
@@ -385,7 +416,7 @@ function layout() {
       : (dockDesignProfile(p) ? 44 : 0)) + (bmEdgeOpen && !side && !panel ? 252 : 0),
     topHeights = {
       chrome: 76, firefox: 82, edge: side ? 42 : 80, safari: 76,
-      opera: 80, "opera-gx": 80, brave: 82, vivaldi: 74,
+      opera: 80, "opera-gx": 80, brave: p.braveToolbarHidden ? 38 : 82, vivaldi: 74,
       arc: 44, zen: active?.url && !panel && !active.error ? 32 : 0,
       void: side ? 47 : 92,
     };
@@ -492,7 +523,7 @@ function clearPrivate() {
 }
 function close(t) {
   if (!t) return;
-  if (!t.private && t.url) {
+  if (!t.private) {
     closed.unshift(snapshotTab(t));
     closed.length = Math.min(25, closed.length);
   }
@@ -581,8 +612,10 @@ function updateTitlebar() {
   win?.setTitleBarOverlay({ color, symbolColor, height });
 }
 let lastPopupKind = "";
+let lastMediaPopupSignature = "";
 let lastPopupClosedAt = 0;
 let popupAnchor = null;
+let extensionMenuAnchor = null;
 function closePopup() {
   if (popupWin && !popupWin.isDestroyed() && popupWin.isVisible()) {
     lastPopupClosedAt = Date.now();
@@ -639,7 +672,7 @@ function buildPopupPayload(kind, extra = {}) {
     prefs: data.prefs,
     metrics: kind === "gxcontrol" ? services.stats() : undefined,
     adblock: adblocker ? adblocker.info(active?.url || "") : { blockedTotal: blocked, blockedSession: blocked, enabled: true },
-    media: media.list(active.private),
+    media: media.list(active.private, active.id),
     extensions: store.list(),
     history: data.history.slice(0, 60),
     bookmarks: data.bookmarks.slice(0, 80),
@@ -661,8 +694,9 @@ function openPopup(kind, pos = {}, extra = {}) {
     return;
   }
   lastPopupKind = kind;
+  if (kind === "media") lastMediaPopupSignature = "";
   const bounds = win.getContentBounds();
-  const menuWidth = {chrome:300,vivaldi:206}[data.prefs.designProfile] || 310;
+  const menuWidth = {chrome:300,edge:420,vivaldi:206}[data.prefs.designProfile] || 310;
   const estW = kind === "context" ? 255 : kind === "menu" ? menuWidth : 330;
   const estH = kind === "menu" ? 620 : 420;
   const hasPos = Number.isFinite(pos.x) && Number.isFinite(pos.y);
@@ -670,10 +704,11 @@ function openPopup(kind, pos = {}, extra = {}) {
   const rawY = hasPos ? Math.round(pos.y) : 48;
   const btnH = Number.isFinite(pos.height) ? Math.round(pos.height) : 0;
   const btnW = Number.isFinite(pos.width) ? Math.round(pos.width) : 0;
-  popupAnchor = { rawX, rawY, btnW, btnH, kind, hasPos };
+  const beside = kind === "media" && hasPos && sideDesignProfile(data.prefs) && rawX < 220 && rawX + btnW + estW + 12 < bounds.width;
+  popupAnchor = { rawX, rawY, btnW, btnH, kind, hasPos, beside };
   const openUp = rawY > bounds.height * 0.55;
-  const x = bounds.x + Math.max(6, Math.min(rawX, bounds.width - estW - 6));
-  const y = bounds.y + (openUp
+  const x = bounds.x + Math.max(6, Math.min(beside ? rawX + btnW + 6 : rawX, bounds.width - estW - 6));
+  const y = bounds.y + (beside ? Math.max(6, Math.min(rawY, bounds.height - estH - 6)) : openUp
     ? Math.max(6, rawY - estH - 8)
     : Math.max(6, Math.min(rawY + btnH + 4, bounds.height - estH - 6)));
   pw.setBounds({ x, y, width: estW, height: estH });
@@ -703,13 +738,33 @@ function showQuickPanel({ name, x, y, width, height } = {}) {
 function permissionKey(url, perm) {
   return safe(url) ? new URL(url).origin + " · " + perm : "";
 }
+function secureFullscreenUrl(url) {
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" || (u.protocol === "http:" && ["localhost","127.0.0.1","[::1]"].includes(u.hostname));
+  } catch { return false; }
+}
+function applyProxy(s) {
+  if (!s) return Promise.resolve();
+  const config = privacyPolicy.proxyConfig(data.prefs.proxyMode, data.prefs.proxyAddress);
+  if (!config) return Promise.resolve(false);
+  return s.setProxy(config).then(() => s.closeAllConnections()).catch(err => console.warn("Proxy configuration failed:", err.message));
+}
+const cosmeticRefresh = new WeakMap();
+const sleepingHistory = new WeakMap();
+function refreshCosmetics() {
+  for (const tab of tabs) cosmeticRefresh.get(tab)?.();
+}
 function configure(s, priv) {
+  void applyProxy(s);
   s.setPermissionCheckHandler(
     (wc, perm, origin) =>
+      (perm === "notifications" && notificationGrants(s).has(permissionKey(origin, perm)) &&
+        permissionKey(origin, perm) === permissionKey(wc?.getURL(), perm)) ||
       (perm === "fullscreen" &&
         wc === web(active) &&
         !!wc &&
-        wc.getURL().startsWith("https:") &&
+        secureFullscreenUrl(wc.getURL()) &&
         permissionKey(origin, perm) === permissionKey(wc.getURL(), perm)) ||
       (!priv &&
         allowed.has(permissionKey(origin, perm)) &&
@@ -722,7 +777,7 @@ function configure(s, priv) {
           !panel &&
           !split &&
           info.isMainFrame &&
-          wc.getURL().startsWith("https:"),
+          secureFullscreenUrl(wc.getURL()),
       );
     const url = wc.getURL();
     const mediaTypes = Array.isArray(info.mediaTypes) ? info.mediaTypes : [];
@@ -731,6 +786,9 @@ function configure(s, priv) {
       : perm;
     const permId = perm === "media" && mediaTypes.length === 1 ? `media:${mediaTypes[0]}` : perm;
     const key = permissionKey(url, permId);
+    if (perm === "notifications" && notificationBlocks(s).has(key)) return cb(false);
+    if (perm === "notifications" && notificationGrants(s).has(key) && info.isMainFrame &&
+        permissionKey(info.requestingUrl || url, perm) === key) return cb(true);
     if (
       !key ||
       !url.startsWith("https:") ||
@@ -759,6 +817,7 @@ function configure(s, priv) {
   const TRACK_FAST_RE = /^https?:\/\/(?:[^/]+\.)?(doubleclick\.net|google-analytics\.com|googletagmanager\.com|mc\.yandex\.ru|connect\.facebook\.net)(?:[/:?#]|$)/i;
   s.webRequest.onBeforeRequest((d, cb) => {
     const reqUrl = d.url || "";
+    if (data.prefs.safeBrowsing && privacyPolicy.blockedHost(reqUrl, data.prefs.blockedHosts)) return cb({ cancel: true });
     // Fast-path non-HTTP(S) & mainFrame requests so Ghostery engine isn't invoked needlessly
     if (d.resourceType === "mainFrame" || !reqUrl.startsWith("http")) {
       return cb({ cancel: false });
@@ -767,19 +826,20 @@ function configure(s, priv) {
     let cancel = false;
     if (adblocker && adblocker.shouldBlock(d)) {
       cancel = true;
-      adblocker.recordBlock(d);
-    } else if (data.prefs.tracking && TRACK_FAST_RE.test(reqUrl)) {
+      if (!priv) adblocker.recordBlock(d);
+    } else if (data.prefs.tracking && !adblocker?.isWhitelisted(d.webContents?.getURL?.() || d.referrer || "") && TRACK_FAST_RE.test(reqUrl)) {
       cancel = true;
+      if (!priv) adblocker?.recordBlock(d);
     }
     if (cancel && !priv) blocked++;
     cb({ cancel });
   });
   // Only attach header-rewriting listeners when needed — removes hundreds of empty IPC hops on YouTube!
   const applyHeaderHooks = () => {
-    if (data.prefs.doNotTrack || !data.prefs.cookies) {
+    if (data.prefs.doNotTrack || !data.prefs.cookies || !data.prefs.thirdPartyCookies) {
       s.webRequest.onBeforeSendHeaders((d, cb) => {
         if (data.prefs.doNotTrack) d.requestHeaders["DNT"] = "1";
-        if (!data.prefs.cookies) {
+        if (!data.prefs.cookies || (!data.prefs.thirdPartyCookies && privacyPolicy.thirdParty(d))) {
           for (let k in d.requestHeaders)
             if (k.toLowerCase() === "cookie") delete d.requestHeaders[k];
         }
@@ -788,10 +848,9 @@ function configure(s, priv) {
     } else {
       s.webRequest.onBeforeSendHeaders(null);
     }
-    if (!data.prefs.cookies) {
+    if (!data.prefs.cookies || !data.prefs.thirdPartyCookies) {
       s.webRequest.onHeadersReceived((d, cb) => {
-        for (let k in d.responseHeaders)
-          if (k.toLowerCase() === "set-cookie") delete d.responseHeaders[k];
+        if (!data.prefs.cookies || privacyPolicy.thirdParty(d)) privacyPolicy.stripHeader(d.responseHeaders, "set-cookie");
         cb({ responseHeaders: d.responseHeaders });
       });
     } else {
@@ -863,8 +922,37 @@ function configure(s, priv) {
   });
   return s;
 }
+function sleepTab(tab) {
+  const history = web(tab)?.navigationHistory;
+  try {
+    const entries = history?.getAllEntries();
+    const index = history?.getActiveIndex();
+    if (entries?.length && entries.every(entry => safe(entry.url))) sleepingHistory.set(tab, { entries, index, url: tab.url });
+  } catch {}
+  dispose(tab);
+  tab.sleeping = true;
+}
+async function canAutoSleep(tab) {
+  const wc = web(tab);
+  if (!wc || wc.isDestroyed() || tab === active || tab === split || tab.pin || tab.loading || wc.isCurrentlyAudible()) return false;
+  const dirty = await wc.executeJavaScriptInIsolatedWorld(1002, [{ code: "!!document.querySelector('input,textarea,select,[contenteditable],iframe,video,audio,canvas')" }]).catch(() => true);
+  return !dirty && tab !== active && tab !== split && !!tab.view && !wc.isDestroyed() && !wc.isCurrentlyAudible();
+}
+function checkSuspiciousUrl(url) {
+  if (data.prefs.safeBrowsing && privacyPolicy.blockedHost(url, data.prefs.blockedHosts)) {
+    dialog.showMessageBoxSync(win, { type: "warning", message: "Адрес заблокирован локальным списком защиты" });
+    return false;
+  }
+  if (!data.prefs.safeBrowsing || !privacyPolicy.suspiciousUrl(url)) return true;
+  return dialog.showMessageBoxSync(win, {
+    type: "warning", buttons: ["Отмена", "Продолжить"], defaultId: 0, cancelId: 0,
+    message: "Подозрительный адрес",
+    detail: "Адрес содержит данные входа или домен в формате Punycode. Проверьте адрес перед переходом.",
+  }) === 1;
+}
 function navigate(t, url) {
-  if (!safe(url)) return;
+  url = privacyPolicy.upgradeUrl(url, data.prefs.httpsOnly);
+  if (!safe(url) || !checkSuspiciousUrl(url)) return;
   const urlChanged = t.url !== url;
   t.error = "";
   t.url = url;
@@ -885,6 +973,8 @@ function navigate(t, url) {
       },
     });
     const wc = web(t);
+    wc.setWebRTCIPHandlingPolicy(data.prefs.webRtcPolicy);
+    wc.setBackgroundThrottling(true);
     if (!t.private && extensionTabs) {
       extensionTabs.addTab(wc, win);
       if (t === active) extensionTabs.selectTab(wc);
@@ -898,7 +988,9 @@ function navigate(t, url) {
     });
     for (let event of ["will-navigate", "will-redirect"])
       wc.on(event, (e, url) => {
-        if (!safe(url)) e.preventDefault();
+        const upgraded = privacyPolicy.upgradeUrl(url, data.prefs.httpsOnly);
+        if (!safe(url) || !checkSuspiciousUrl(url)) { e.preventDefault(); return; }
+        if (upgraded !== url) { e.preventDefault(); wc.loadURL(upgraded).catch(() => {}); }
       });
     const updateFavicon = async (_, urls) => {
       const page = wc.getURL();
@@ -922,7 +1014,7 @@ function navigate(t, url) {
         ...cleanUrls,
         origin + "/favicon.ico",
       ])];
-      if (!t.private) candidates.push(`https://www.google.com/s2/favicons?sz=64&domain=${encodeURIComponent(pageHost)}`);
+      if (!t.private && !data.prefs.gameMode) candidates.push(`https://www.google.com/s2/favicons?sz=64&domain=${encodeURIComponent(pageHost)}`);
       for (const iconUrl of candidates) try {
         if (!safe(iconUrl)) continue;
         let cached = faviconCache.get(origin + "::" + iconUrl);
@@ -1006,6 +1098,7 @@ function navigate(t, url) {
       if (params.selectionText) {
         items.push({ label: "Копировать", icon: "copy", op: "copyText", val: params.selectionText, key: "Ctrl+C" });
         items.push({ label: "Искать выделенное", icon: "search", op: "searchText", val: params.selectionText });
+        items.push({ label: "Перевести выделенное…", icon: "languages", op: "translateSelection", val: String(params.selectionText).slice(0,6000) });
         if (data.prefs.aiEnabled !== false) {
           items.push({ type: "separator" });
           items.push({ label: "Объяснить через VOID AI", icon: "sparkles", op: "aiSelection", val: JSON.stringify({ task: "selection", prompt: "Объясни этот текст простыми словами:", text: String(params.selectionText).slice(0, 6000) }) });
@@ -1024,22 +1117,30 @@ function navigate(t, url) {
       items.push({ label: "Обновить", icon: "rotate-cw", op: "reload", key: "Ctrl+R" });
       items.push({ type: "separator" });
       items.push({ label: "Печать…", icon: "printer", op: "print", key: "Ctrl+P" });
+      items.push({ label: "Сохранить страницу как…", icon: "download", op: "savePage" });
+      items.push({ label: "Уведомления сайта…", icon: "bell", op: "siteNotifications" });
       items.push({ label: "Снимок страницы", icon: "camera", op: "snapshot" });
       items.push({ label: "Инструменты разработчика", icon: "code", op: "devtools" });
       const b = t.view.getBounds();
       openPopup("context", { x: b.x + params.x, y: b.y + params.y }, { items });
     });
-    const injectAdblockCSS = () => {
+    let cssKey = "", cssGeneration = 0;
+    const injectAdblockCSS = async (refresh = false) => {
       const cur = wc.getURL();
-      if (!adblocker || !data.prefs.adblockEnabled || !safe(cur) || t._lastCssUrl === cur) return;
+      if (!refresh && t._lastCssUrl === cur) return;
+      const generation = ++cssGeneration;
+      if (cssKey) { const old = cssKey; cssKey = ""; await wc.removeInsertedCSS(old).catch(() => {}); }
+      t._lastCssUrl = cur;
+      if (!adblocker || !data.prefs.adblockEnabled || !safe(cur)) return;
       const css = adblocker.getCosmeticCSS(cur);
-      if (css) {
-        t._lastCssUrl = cur;
-        wc.insertCSS(css, { cssOrigin: "user" }).catch(() => {});
-      }
+      if (!css) return;
+      const key = await wc.insertCSS(css, { cssOrigin: "user" }).catch(() => "");
+      if (generation !== cssGeneration) { if (key) await wc.removeInsertedCSS(key).catch(() => {}); }
+      else cssKey = key;
     };
+    cosmeticRefresh.set(t, () => { void injectAdblockCSS(true); });
     wc.on("dom-ready", () => {
-      injectAdblockCSS();
+      void injectAdblockCSS(true);
       injectUserAssets(t);
       try { wc.send("void-page-config", getPageConfig()); } catch {}
     });
@@ -1117,7 +1218,11 @@ function navigate(t, url) {
         emit();
       }
     });
-  load();
+  const savedHistory = sleepingHistory.get(t);
+  sleepingHistory.delete(t);
+  if (savedHistory && savedHistory.url === url) {
+    wc.navigationHistory.restore(savedHistory).catch(() => { if (!wc.isDestroyed()) load(); });
+  } else load();
   layout();
   emit(true);
 }
@@ -1131,11 +1236,6 @@ function newBrowserWindow() {
 }
 function shortcut(e, k) {
   if (k.type !== "keyDown") return;
-  if (k.control && k.shift && k.code === "KeyP") {
-    e.preventDefault();
-    show("commands");
-    return;
-  }
   if (k.code?.startsWith("Media") && panel === "media") {
     const m = media.list(active.private);
     let row = m.find((x) => x.playing) || m[0];
@@ -1281,6 +1381,36 @@ const confirm = async (msg) =>
       cancelId: 0,
     })
   ).response === 1;
+async function siteNotifications(w) {
+  if (!w || w.isDestroyed() || !w.getURL().startsWith("https:")) return;
+  const url = w.getURL(), origin = new URL(url).origin;
+  const key = permissionKey(url, "notifications"), blocks = notificationBlocks(w.session);
+  const result = await dialog.showMessageBox(win, {
+    message: "Уведомления сайта", detail: origin + "\nВыберите разрешение до выхода из браузера.",
+    buttons: ["Запретить", "Разрешить", "Сбросить", "Отмена"], cancelId: 3
+  });
+  if (result.response === 3 || w.isDestroyed() || w.getURL() !== url) return;
+  if (w.session === normal) allowed.delete(key);
+  blocks.delete(key);
+  notificationGrants(w.session).delete(key);
+  if (result.response === 0) blocks.add(key);
+  if (result.response === 1) {
+    notificationGrants(w.session).add(key);
+    if (w.session === normal) allowed.set(key, true);
+  }
+  emit();
+}
+async function saveWebPage(w) {
+  if (!w || w.isDestroyed() || !safe(w.getURL())) return;
+  const url = w.getURL();
+  const result = await dialog.showSaveDialog(win, {
+    title: "Сохранить страницу", defaultPath: "page.html",
+    filters: [{name:"HTML", extensions:["html"]}]
+  });
+  if (result.canceled || !result.filePath || w.isDestroyed() || w.getURL() !== url) return;
+  try { await w.savePage(result.filePath, "HTMLComplete"); }
+  catch { await message("Не удалось сохранить страницу."); }
+}
 async function pick(ext) {
   let x = await dialog.showOpenDialog(win, {
     properties: ["openFile"],
@@ -1293,12 +1423,58 @@ async function pick(ext) {
     return f;
   }
 }
+let widgetAlarm;
+function scheduleWidgetAlarm() {
+  clearTimeout(widgetAlarm);
+  const timer = data?.widgets?.timer;
+  if (!timer || timer.status !== "running") return;
+  widgetAlarm = setTimeout(() => {
+    if (data.widgets.timer.status !== "running") return;
+    if (widgetState.remaining(data.widgets.timer) > 0) return scheduleWidgetAlarm();
+    data.widgets.timer = { ...data.widgets.timer, remaining: 0, deadline: 0, status: "done" };
+    try { if (Notification.isSupported()) new Notification({ title: "VOID Browser", body: "Таймер завершён", icon: voidLogoIconPath(1) }).show(); } catch {}
+    emit(true);
+  }, Math.min(2147483647, Math.max(0, widgetState.remaining(timer))));
+}
+function updateWidgets(patch = {}) {
+  const current = data.widgets;
+  data.widgets = widgetState.clean({ ...current, ...patch, enabled: { ...current.enabled, ...patch.enabled } });
+  scheduleWidgetAlarm();
+  emit(true);
+  return data.widgets;
+}
+function widgetAction(action, value) {
+  const now = Date.now(), t = { ...data.widgets.timer }, sw = { ...data.widgets.stopwatch };
+  switch (action) {
+    case "timerDuration": {
+      const ms = Math.max(1000, Math.min(86400000, Number(value) || 1500000));
+      return updateWidgets({ timer: { duration: ms, remaining: ms, deadline: 0, status: "idle" } });
+    }
+    case "timerStart":
+      if (t.status === "running") return data.widgets;
+      t.remaining = t.status === "paused" ? t.remaining : t.duration;
+      t.deadline = now + t.remaining; t.status = "running"; return updateWidgets({ timer: t });
+    case "timerPause":
+      if (t.status !== "running") return data.widgets;
+      t.remaining = widgetState.remaining(t, now); t.deadline = 0; t.status = "paused"; return updateWidgets({ timer: t });
+    case "timerReset": return updateWidgets({ timer: { duration: t.duration, remaining: t.duration, deadline: 0, status: "idle" } });
+    case "stopwatchStart":
+      if (!sw.started) sw.started = now;
+      return updateWidgets({ stopwatch: sw });
+    case "stopwatchPause":
+      sw.elapsed = widgetState.elapsed(sw, now); sw.started = 0; return updateWidgets({ stopwatch: sw });
+    case "stopwatchReset": return updateWidgets({ stopwatch: { elapsed: 0, started: 0 } });
+    default: return data.widgets;
+  }
+}
 async function command(c, v) {
   const t = active,
     w = web(t),
     p = data.prefs,
     target = tabs.find((x) => x.id === v) || t;
   switch (c) {
+    case "widgetUpdate": return updateWidgets(v && typeof v === "object" ? v : {});
+    case "widgetAction": return widgetAction(v?.action, v?.value);
     case "stats":
       return services.stats();
     case "weather":
@@ -1313,8 +1489,7 @@ async function command(c, v) {
       }
       break;
     case "mediaAction":
-      media.act(v, t.private);
-      return;
+      return await media.act(v, t.private);
     case "suggest": {
       remoteSearch?.abort();
       if (
@@ -1432,7 +1607,27 @@ async function command(c, v) {
       break;
     case "group": {
       let x = tabs.find((x) => x.id === v.id);
-      if (x) x.group = String(v.name).slice(0, 30);
+      if (x) {
+        const name = String(v.name || "").trim().slice(0, 30);
+        const colors = new Set(["#8ab4f8", "#e57373", "#ffb74d", "#81c784", "#ba91e8", "#80cbc4"]);
+        const color = colors.has(v.color) ? v.color : (colors.has(x.groupColor) ? x.groupColor : "#8ab4f8");
+        const members = x.group ? tabs.filter((tab) => tab.space === x.space && tab.group === x.group) : [x];
+        for (const member of members) {
+          member.group = name;
+          member.groupColor = name ? color : "";
+        }
+      }
+      break;
+    }
+    case "moveGroup": {
+      const members = tabs.filter(x => x.space === active.space && x.group && x.group === v.name);
+      if (!members.length) break;
+      const target = tabs.find(x => x.id === v.beforeId && x.space === active.space);
+      if (target && members.includes(target)) break;
+      const first = target?.group ? tabs.find(x => x.space === active.space && x.group === target.group) : target;
+      for (const member of members) tabs.splice(tabs.indexOf(member), 1);
+      const index = first ? tabs.indexOf(first) : tabs.length;
+      tabs.splice(index < 0 ? tabs.length : index, 0, ...members);
       break;
     }
     case "move": {
@@ -1654,6 +1849,28 @@ async function command(c, v) {
     }
     case "detectBrowsers":
       return importer.detectBrowsers();
+    case "vaultImport": {
+      try {
+        const selected=await dialog.showOpenDialog(win,{properties:["openFile"],filters:[{name:"CSV",extensions:["csv"]}]});
+        if(selected.canceled || !selected.filePaths[0])return {ok:false,canceled:true};
+        if(!await confirm("Импортировать пароли из выбранного CSV в защищённое хранилище? Существующие записи сохранятся."))return {ok:false,canceled:true};
+        const vault=new (require("./password-vault").Vault)(app.getPath("userData"));
+        return {ok:true,...vault.importFile(selected.filePaths[0])};
+      } catch(e) { return {ok:false,error:String(e.message||"Ошибка импорта")}; }
+    }
+    case "vaultList":
+      try { return {ok:true,items:new (require("./password-vault").Vault)(app.getPath("userData")).list(v)}; }
+      catch { return {ok:false,error:"Защищённое хранилище недоступно"}; }
+    case "vaultCopy": {
+      try {
+        const password=new (require("./password-vault").Vault)(app.getPath("userData")).password(String(v));
+        if(!password)return {ok:false};
+        clipboard.writeText(password);
+        const timeout=setTimeout(()=>{if(clipboard.readText()===password)clipboard.clear();},30000);
+        timeout.unref();
+        return {ok:true};
+      } catch { return {ok:false}; }
+    }
     case "importBrowser": {
       const browserId = typeof v === "object" ? v.id : v;
       const cats = typeof v === "object" ? (v.categories || {}) : {};
@@ -1704,6 +1921,7 @@ async function command(c, v) {
       return;
     case "translatePage": {
       if (!t.url || !safe(t.url)) return { ok: false };
+      if (!await confirm("Передать адрес страницы в Google Translate?")) return {ok:false};
       const lang = data.prefs.language === "en" ? "en" : "ru";
       const translateUrl = `https://translate.google.com/translate?sl=auto&tl=${lang}&u=${encodeURIComponent(t.url)}`;
       select(add(translateUrl, t.private, { space: t.space }));
@@ -1738,6 +1956,10 @@ async function command(c, v) {
         await w.session.clearStorageData({ origin });
         for (const key of allowed.keys())
           if (key.startsWith(origin + " · ")) allowed.delete(key);
+        for (const key of notificationGrants(w.session))
+          if (key.startsWith(origin + " · ")) notificationGrants(w.session).delete(key);
+        for (const key of notificationBlocks(w.session))
+          if (key.startsWith(origin + " · ")) notificationBlocks(w.session).delete(key);
         show("");
       }
       break;
@@ -1756,10 +1978,16 @@ async function command(c, v) {
         await normal.clearCache();
         await normal.clearAuthCache();
         allowed.clear();
+        notificationGrants(normal).clear();
+        notificationBlocks(normal).clear();
       }
       break;
     case "revoke":
       allowed.delete(v);
+      notificationGrants(normal).delete(String(v));
+      break;
+    case "unblockNotification":
+      notificationBlocks(normal).delete(String(v));
       break;
     case "panel":
       if (v === "menu") { showCompactMenu(); return; }
@@ -1810,8 +2038,23 @@ async function command(c, v) {
       break;
     case "prefs":
       if (v.designProfile && v.designProfile !== data.prefs.designProfile) closePopup();
-      data.prefs = clean({ ...p, ...v });
+      {
+        const next = clean({ ...p, ...v });
+        if ("keys" in v || "altKeys" in v || "customHotkeys" in v) {
+          const conflicts = require("./hotkey-conflicts").newConflicts(p, next);
+          if (conflicts.length) {
+            await message("Сочетание занято или зарезервировано: " + conflicts[0].key);
+            return {ok:false,error:"Конфликт сочетаний"};
+          }
+        }
+        if (next.proxyMode === "custom" && !privacyPolicy.proxyConfig(next.proxyMode, next.proxyAddress)) {
+          await message("Укажите корректный URL прокси с портом без учётных данных.");
+          return { ok: false };
+        }
+        data.prefs = next;
+      }
       if (adblocker) adblocker.configure({ enabled: data.prefs.adblockEnabled, level: data.prefs.adblockLevel });
+      if ("adblockEnabled" in v || "adblockLevel" in v) refreshCosmetics();
       if (v.style === "Light") data.prefs.theme = "light";
       else if (["Dark", "Graphite", "Monochrome"].includes(v.style)) data.prefs.theme = "dark";
       if (v.style === "Glass") data.prefs.glass = true;
@@ -1822,59 +2065,47 @@ async function command(c, v) {
       pushPageConfig();
       if (v.keys) registerBossKey();
       if (v.voidLogo) applyAppLogoIcon(data.prefs.voidLogo);
-      if (typeof v.doNotTrack === "boolean" || typeof v.cookies === "boolean") {
+      if (v.proxyMode || "proxyAddress" in v) await Promise.all([applyProxy(normal), applyProxy(privateSession)]);
+      if (v.webRtcPolicy) for (const tab of tabs) { try { web(tab)?.setWebRTCIPHandlingPolicy(data.prefs.webRtcPolicy); } catch {} }
+      if (typeof v.doNotTrack === "boolean" || typeof v.cookies === "boolean" || typeof v.thirdPartyCookies === "boolean") {
         normal?._applyHeaderHooks?.();
         privateSession?._applyHeaderHooks?.();
       }
       break;
     case "updateShortcutIcon": {
-      if (process.platform !== "win32") return { ok: false, updated: [], note: "Доступно только на Windows." };
-      const num = Math.max(1, Math.min(4, Number(v || data.prefs.voidLogo || 1)));
-      const srcIco = voidLogoIconPath(num);
-      const extDir = path.join(app.getPath("userData"), "branding");
-      fs.mkdirSync(extDir, { recursive: true });
-      const extIco = path.join(extDir, `void-logo-${num}.ico`);
-      fs.copyFileSync(srcIco, extIco);
-      applyAppLogoIcon(num);
-      const { execFile } = require("node:child_process");
-      const psScript = [
-        "$ico = $env:VOID_ICO_PATH",
-        "$ws = New-Object -ComObject WScript.Shell",
-        "$dirs = @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('StartMenu'), (Join-Path $env:APPDATA 'Microsoft\\Windows\\Start Menu\\Programs'))",
-        "$found = @()",
-        "foreach ($d in ($dirs | Select-Object -Unique)) {",
-        "  if (-not $d -or -not (Test-Path $d)) { continue }",
-        "  Get-ChildItem -Path $d -Filter 'VOID*.lnk' -Recurse -ErrorAction SilentlyContinue | ForEach-Object {",
-        "    try {",
-        "      $sc = $ws.CreateShortcut($_.FullName)",
-        "      $sc.IconLocation = $ico + ',0'",
-        "      $sc.Save()",
-        "      $found += $_.FullName",
-        "    } catch {}",
-        "  }",
-        "}",
-        "$found | ConvertTo-Json -Compress",
-      ].join("; ");
-      return await new Promise((resolve) => {
-        execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", psScript], { env: { ...process.env, VOID_ICO_PATH: extIco }, timeout: 10000 }, (err, stdout) => {
-          let updated = [];
-          try {
-            const parsed = JSON.parse(String(stdout || "[]").trim() || "[]");
-            updated = Array.isArray(parsed) ? parsed : [parsed];
-          } catch {}
-          resolve({
-            ok: !err,
-            updated,
-            iconPath: extIco,
-            note: updated.length
-              ? `Обновлено ярлыков: ${updated.length}. Если Windows Explorer кэширует старую иконку, нажмите F5 на рабочем столе.`
-              : "Иконка окна и панели задач обновлена. Ярлыки VOID*.lnk на рабочем столе / в меню Пуск не найдены (для Portable — используйте закрепление или пересоздайте ярлык).",
-          });
-        });
-      });
+      if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_DIR) return {ok:false,note:"Исправление ярлыков доступно для установленной версии."};
+      applyAppLogoIcon(1);
+      const result = await require("./windows-branding").repairShortcuts(process.execPath);
+      return {...result,note:result.ok ? "Проверено ярлыков VOID. Обновлено: " + result.count + ". При необходимости обновите рабочий стол клавишей F5." : "Не удалось проверить ярлыки Windows."};
     }
     case "aiStatus":
       return ai ? ai.getStatus() : { enabled: false, providers: [], catalog: [], models: [], messages: [], actionLog: [] };
+    case "speechConfig": {
+      const cfg=readSpeechConfig();
+      return {configured:!!(cfg.exe && cfg.model && fs.existsSync(cfg.exe) && fs.existsSync(cfg.model)),
+        exe:cfg.exe ? path.basename(cfg.exe) : "", model:cfg.model ? path.basename(cfg.model) : ""};
+    }
+    case "speechSelect": {
+      if (!["exe","model"].includes(v)) return {ok:false};
+      const result=await dialog.showOpenDialog(win,{title:v==="exe" ? "Выберите доверенный whisper-cli.exe" : "Выберите модель Whisper",
+        properties:["openFile"],filters:[{name:v==="exe" ? "Whisper CLI" : "Модель GGML",extensions:v==="exe" ? ["exe"] : ["bin"]}]});
+      if (result.canceled) return {ok:false};
+      const selected=result.filePaths[0];
+      if (v==="exe" && path.basename(selected).toLowerCase()!=="whisper-cli.exe") return {ok:false,error:"Выберите whisper-cli.exe"};
+      if (v==="exe" && (await dialog.showMessageBox(win,{message:"Доверять выбранной программе?",
+        detail:"VOID будет запускать этот файл для распознавания. Выбирайте только проверенную сборку whisper.cpp.",
+        buttons:["Отмена","Доверять"],cancelId:0,defaultId:0})).response!==1) return {ok:false};
+      const cfg=readSpeechConfig(); cfg[v]=selected;
+      fs.writeFileSync(speechConfigFile,JSON.stringify(cfg));
+      return {ok:true};
+    }
+    case "speechTranscribe": {
+      if (speechBusy || typeof v?.wav!=="string" || v.wav.length>1300000) return {ok:false,error:"Очередь распознавания занята или запись слишком длинная"};
+      speechBusy=true;
+      try { return {ok:true,text:await localSpeech.transcribe(readSpeechConfig(),Buffer.from(v.wav,"base64"),v.lang)}; }
+      catch { return {ok:false,error:"Локальный Whisper не смог обработать запись. Проверьте программу и модель."}; }
+      finally { speechBusy=false; }
+    }
     case "aiSend":
       if (!ai) return { ok: false, error: "VOID AI не инициализирован" };
       if (v && typeof v === "object") return await ai.send(v.prompt, { task: v.task, selectedText: v.selectedText });
@@ -1893,6 +2124,8 @@ async function command(c, v) {
       return ai ? ai.clearHistory() : { ok: false };
     case "checkUpdates":
       return require("./update-check").check();
+    case "rollbackUpdate":
+      return require("./update-check").rollback();
     case "aiUseForChat":
       return typeof v==="string"?ai?.useForChat(v):ai?.useForChat(v?.id,v?.model);
     case "aiConnectHub":
@@ -2013,6 +2246,7 @@ async function command(c, v) {
       if (!patch) return { ok: false };
       data.prefs = clean({ ...data.prefs, ...patch });
       if (adblocker) adblocker.configure({ enabled: data.prefs.adblockEnabled, level: data.prefs.adblockLevel });
+      refreshCosmetics();
       services.backdrop(win, { ...data.prefs, glass: isGlassActive() });
       updateTitlebar();
       pushPageConfig();
@@ -2038,9 +2272,8 @@ async function command(c, v) {
     case "autoSleepNow": {
       let slept = 0;
       for (const x of tabs) {
-        if (x !== active && x !== split && !x.pin && x.view && !x.loading && !web(x)?.isCurrentlyAudible()) {
-          dispose(x);
-          x.sleeping = true;
+        if (await canAutoSleep(x)) {
+          sleepTab(x);
           slept++;
         }
       }
@@ -2049,10 +2282,14 @@ async function command(c, v) {
     case "applyBossKey":
       toggleBossKey();
       return { ok: true };
-    case "adblockUpdate":
-      return adblocker ? await adblocker.updateLists() : { ok: false, error: "AdBlock недоступен" };
+    case "adblockUpdate": {
+      const result = adblocker ? await adblocker.updateLists() : { ok: false, error: "AdBlock недоступен" };
+      if (result.ok) refreshCosmetics();
+      return result;
+    }
     case "adblockToggleSite":
       if (adblocker) adblocker.toggleSite(v || t.url);
+      refreshCosmetics();
       break;
     case "adblockAddRule":
       if (adblocker) adblocker.addCustomRule(v);
@@ -2080,11 +2317,14 @@ async function command(c, v) {
     case "addon": {
       const r = await store.manage(win, v);
       if (v?.op === "popup" || v?.op === "options") return r;
-      break;
+      if (r?.ok === false && !r.canceled) await message(r.error || "Ошибка расширения");
+      emit(true);
+      return r;
     }
     case "extContextMenu": {
       const ex = store.list().find((x) => x.id === v?.id);
       if (!ex) return;
+      extensionMenuAnchor = { x: v.x, y: v.y, width: v.width, height: v.height };
       const items = [
         { type: "label", label: ex.name },
         ...(ex.enabled && ex.popup ? [{ op: "extOpenPopup", val: ex.id, icon: "external-link", label: "Открыть панель" }] : []),
@@ -2092,6 +2332,9 @@ async function command(c, v) {
         { op: "extManage", val: ex.id, icon: "shield-check", label: "Управление и разрешения" },
         { op: "extPin", val: ex.id, icon: "pin", label: ex.pinned !== false ? "Открепить с панели" : "Закрепить на панели" },
         ...(ex.source === "cws" ? [{ op: "extUpdateCws", val: ex.id, icon: "rotate-cw", label: "Обновить из CWS" }] : []),
+        ...(ex.rollback ? [{ op: "extRollback", val: ex.id, icon: "rotate-ccw", label: "Вернуть предыдущую версию" }] : []),
+        { op: "extMoveUp", val: ex.id, icon: "arrow-up", label: "Переместить выше" },
+        { op: "extMoveDown", val: ex.id, icon: "arrow-down", label: "Переместить ниже" },
         { type: "separator" },
         { op: "extToggle", val: ex.id, icon: ex.enabled ? "pause" : "play", label: ex.enabled ? "Отключить" : "Включить" },
         { op: "extRemove", val: ex.id, icon: "trash-2", label: "Удалить", danger: true },
@@ -2189,8 +2432,27 @@ async function command(c, v) {
         show("");
       }
       return;
-    case "qr":
-      return t.url ? require("qrcode").toDataURL(t.url) : "";
+    case "qr": {
+      const url = safe(t.url || "");
+      return url ? require("qrcode").toDataURL(url, {width:768, margin:4, errorCorrectionLevel:"M"}) : "";
+    }
+    case "qrCopy": {
+      const url = safe(t.url || "");
+      if (!url) return {ok:false};
+      clipboard.writeText(url);
+      return {ok:true};
+    }
+    case "qrSave": {
+      try {
+        const url = safe(t.url || "");
+        if (!url) return {ok:false,error:"Адрес страницы не поддерживается"};
+        const png = await require("qrcode").toDataURL(url, {width:768, margin:4, errorCorrectionLevel:"M"});
+        const result = await dialog.showSaveDialog(win, {defaultPath:"void-page-qr.png",filters:[{name:"PNG",extensions:["png"]}]});
+        if (result.canceled || !result.filePath) return {ok:false,canceled:true};
+        await fs.promises.writeFile(result.filePath, Buffer.from(png.split(",")[1],"base64"));
+        return {ok:true};
+      } catch { return {ok:false,error:"Не удалось сохранить QR-код"}; }
+    }
     case "read":
       if (w)
         return w.executeJavaScriptInIsolatedWorld(1001, [
@@ -2271,9 +2533,23 @@ async function command(c, v) {
       break;
     }
     case "import": {
-      let f = await pick(["html", "htm"]);
+      let f = await pick(["html", "htm", "json"]);
       if (f) return fs.readFileSync(f, "utf8");
       return "";
+    }
+    case "importBookmarks": {
+      const input = Array.isArray(v?.entries) ? v.entries : [];
+      const cleanEntries = items(input);
+      const seen = new Set(data.bookmarks.map(b => b.url));
+      const added = [];
+      for (const b of cleanEntries) if (!seen.has(b.url)) { seen.add(b.url); added.push(b); }
+      const room = Math.max(0, 10000 - data.bookmarks.length);
+      const accepted = added.slice(0, room);
+      data.bookmarks = [...data.bookmarks, ...accepted];
+      lastBookmarks = null;
+      emit(true);
+      return {ok:true, added:accepted.length, skipped:cleanEntries.length-added.length,
+        failed:Math.max(0, Number(v?.invalid)||0) + input.length-cleanEntries.length + added.length-accepted.length};
     }
     case "merge": {
       let urls = new Set(data.bookmarks.map((b) => b.url));
@@ -2305,12 +2581,7 @@ async function command(c, v) {
 if (!privateProcess && !detachedProcess && !app.requestSingleInstanceLock()) app.quit();
 else
   app.whenReady().then(async () => {
-    app.configureHostResolver({
-      enableBuiltInResolver: true,
-      enableHappyEyeballs: true,
-      secureDnsMode: "automatic",
-      secureDnsServers: ["https://cloudflare-dns.com/dns-query", "https://dns.google/dns-query"],
-    });
+
     try {
       const saved = JSON.parse(fs.readFileSync(stateFile, "utf8"));
       data = profile(saved);
@@ -2340,6 +2611,9 @@ else
     } catch {
       data = profile();
     }
+    app.configureHostResolver({ enableBuiltInResolver: true, enableHappyEyeballs: true,
+      secureDnsMode: data.prefs.secureDns === "system" ? "off" : data.prefs.secureDns,
+      secureDnsServers: ["https://cloudflare-dns.com/dns-query", "https://dns.google/dns-query"] });
     if (privateProcess) {
       data = profile();
       data.welcomed = true;
@@ -2356,6 +2630,7 @@ else
       if (argScheme) data.prefs.colorScheme = argScheme;
     }
     if (!data.prefs.restore) data.tabs = data.tabs.filter((t) => t.pin);
+    scheduleWidgetAlarm();
     adblocker = new VoidAdBlocker(app.getPath("userData"), () => emit());
     normal = configure(session.fromPartition("persist:void"), false);
     loadFaviconCache();
@@ -2384,6 +2659,23 @@ else
     ai = new VoidAI(app.getPath("userData"), {
       getPrefs: () => data.prefs,
       listTabs: () => tabs.map((x) => ({ id: x.id, title: x.title || x.url || "Новая вкладка", url: x.url, active: x === active })),
+      newTab: () => {
+        const nt = add("", active?.private || false, { space: data.space });
+        select(nt);
+        return { id: nt.id };
+      },
+      goBack: () => {
+        const history = web(active)?.navigationHistory;
+        if (!history?.canGoBack()) return false;
+        history.goBack();
+        return true;
+      },
+      goForward: () => {
+        const history = web(active)?.navigationHistory;
+        if (!history?.canGoForward()) return false;
+        history.goForward();
+        return true;
+      },
       openTab: (url, makeActive = true) => {
         const nt = add(url, active?.private || false, { space: data.space });
         if (makeActive) select(nt);
@@ -2408,6 +2700,20 @@ else
         const url = address(q, data.prefs, active?.private || false);
         if (url) select(add(url, active?.private || false, { space: data.space }));
         return url;
+      },
+      getFormFields: async () => {
+        const w=web(active);
+        if(!w || w.isDestroyed() || !/^https?:/.test(w.getURL()))return null;
+        const result=await w.executeJavaScriptInIsolatedWorld(1001,[{code:"("+inspectForm.toString()+")()"}]);
+        return result;
+      },
+      fillForm: async (url,fields) => {
+        const w=web(active);
+        if(!w || w.isDestroyed() || w.getURL()!==url)return 0;
+        const result=await w.executeJavaScriptInIsolatedWorld(1001,[{
+          code:"("+inspectForm.toString()+")("+JSON.stringify({url,fields})+")"
+        }]);
+        return result?.count || 0;
       },
       getPageText: async () => {
         const w = web(active);
@@ -2450,21 +2756,28 @@ else
       backgroundMaterial: isGlassActive() && process.platform === "win32" ? "acrylic" : "none",
       titleBarStyle: "hidden",
       titleBarOverlay: { color: isGlassActive() ? "#00000000" : "#20242b", symbolColor:"#e9edf4", height: (data.prefs.designProfile === "zen" || data.prefs.designProfile === "arc" || (data.prefs.designProfile === "void" && data.prefs.zen) || (data.prefs.designProfile === "edge" && data.prefs.verticalTabs)) ? 44 : 36 },
-      icon: voidLogoIconPath(data.prefs.voidLogo),
+      icon: voidLogoIconPath(1),
       webPreferences: { ...prefs, preload: path.join(__dirname, "preload.js") },
     });
+    if (process.platform === "win32" && app.isPackaged && !process.env.PORTABLE_EXECUTABLE_DIR) {
+      const marker=path.join(app.getPath("userData"),"branding-repair-v1.json");
+      const identity=process.execPath+"|"+app.getVersion()+"|"+fs.statSync(process.execPath).mtimeMs;
+      let previous=""; try { previous=fs.readFileSync(marker,"utf8"); } catch {}
+      if(previous!==identity) require("./windows-branding").repairShortcuts(process.execPath).then(r=>{
+        if(r.ok)try{fs.writeFileSync(marker,identity);}catch{}
+      });
+    }
     services.backdrop(win, { ...data.prefs, glass: isGlassActive() });
     updateTitlebar();
     registerBossKey();
-    const autoSleepTimer = setInterval(() => {
-      const mins = Number(data?.prefs?.tabAutoSleepMin || 0);
+    const autoSleepTimer = setInterval(async () => {
+      const mins = Number(data?.prefs?.tabAutoSleepMin || (data?.prefs?.gameMode ? 5 : 0));
       if (!mins || quitting) return;
       const cutoff = Date.now() - mins * 60000;
       let changed = false;
       for (const x of tabs) {
-        if (x !== active && x !== split && !x.pin && x.view && !x.loading && !web(x)?.isCurrentlyAudible() && (x.lastActiveAt || 0) < cutoff) {
-          dispose(x);
-          x.sleeping = true;
+        if ((x.lastActiveAt || 0) < cutoff && await canAutoSleep(x)) {
+          sleepTab(x);
           changed = true;
         }
       }
@@ -2632,10 +2945,10 @@ else
       let x = b.x;
       let y = b.y;
       if (popupAnchor) {
-        const { rawX, rawY, btnH } = popupAnchor;
+        const { rawX, rawY, btnH, btnW, beside } = popupAnchor;
         const openUp = rawY > wb.height * 0.55;
-        x = wb.x + Math.max(6, Math.min(rawX, wb.width - w - 6));
-        y = wb.y + (openUp
+        x = wb.x + Math.max(6, Math.min(beside ? rawX + btnW + 6 : rawX, wb.width - w - 6));
+        y = wb.y + (beside ? Math.max(6, Math.min(rawY, wb.height - h - 6)) : openUp
           ? Math.max(6, Math.min(rawY - h - 8, wb.height - h - 6))
           : Math.max(6, Math.min(rawY + btnH + 4, wb.height - h - 6)));
       } else {
@@ -2677,6 +2990,11 @@ else
           if(!result.ok)await message(result.error);
           break;
         }
+        case "rollbackUpdate": {
+          const result=await require("./update-check").rollback();
+          if(!result.ok) await message(result.error);
+          break;
+        }
         case "newWindow": newBrowserWindow(); break;
         case "detachTab": await command("detachTab", Number(value)); break;
         case "tabGroup": { const tgt = tabs.find((x) => x.id === Number(value)); if (tgt) { select(tgt); show("group"); } break; }
@@ -2709,6 +3027,14 @@ else
           break;
         case "fullscreen": win.setFullScreen(!win.isFullScreen()); break;
         case "print": w?.print(); break;
+        case "savePage": await saveWebPage(w); break;
+        case "siteNotifications": await siteNotifications(w); break;
+        case "translateSelection": {
+          const text = String(value || "").slice(0,6000);
+          if (text && await confirm("Передать выделенный текст в Google Translate?"))
+            select(add("https://translate.google.com/?sl=auto&tl=ru&text=" + encodeURIComponent(text) + "&op=translate", active.private));
+          break;
+        }
         case "devtools": w?.openDevTools({ mode: "detach" }); break;
         case "read": { const art = await command("read"); if (art) show("reader"); break; }
         case "qr": show("qr"); break;
@@ -2723,9 +3049,9 @@ else
           break;
         }
         case "toggleAdblock": await command("prefs", { adblockEnabled: !data.prefs.adblockEnabled }); return { state: buildPopupPayload("shield") };
-        case "toggleSiteAdblock": if (adblocker) adblocker.toggleSite(value || active.url); emit(); return { state: buildPopupPayload("shield") };
+        case "toggleSiteAdblock": if (adblocker) adblocker.toggleSite(value || active.url); refreshCosmetics(); emit(); return { state: buildPopupPayload("shield") };
         case "adblockLevel": await command("prefs", { adblockLevel: value }); return { state: buildPopupPayload("shield") };
-        case "updateAdblock": if (adblocker) await adblocker.updateLists(); emit(); break;
+        case "updateAdblock": if (adblocker) await adblocker.updateLists(); refreshCosmetics(); emit(); break;
         case "extToggle": {
           const ex = store.list().find((x) => x.id === value);
           if (ex) await store.manage(win, { id: value, op: ex.enabled ? "disable" : "enable" });
@@ -2737,7 +3063,7 @@ else
           emit();
           return { state: buildPopupPayload("store") };
         case "extOpenPopup":
-          await store.manage(win, { id: value, op: "popup" });
+          await store.manage(win, { id: value, op: "popup", anchor: extensionMenuAnchor });
           break;
         case "extOptions":
           await store.manage(win, { id: value, op: "options" });
@@ -2750,6 +3076,11 @@ else
           await store.manage(win, { id: value, op: "updateCws" });
           emit();
           break;
+        case "extRollback":
+          await store.manage(win, { id: value, op: "rollbackCws" }); emit(); break;
+        case "extMoveUp":
+        case "extMoveDown":
+          await store.manage(win, { id: value, op: "move", input: op === "extMoveUp" ? "up" : "down" }); emit(); break;
         case "extRemove":
           await store.manage(win, { id: value, op: "remove" });
           emit();
@@ -2764,8 +3095,8 @@ else
         case "openFolder": shell.openPath(folder || app.getPath("downloads")); break;
         case "mediaCmd": {
           const [id, mop, mv] = String(value || "").split("|");
-          media.act({ id: Number(id), op: mop, value: Number(mv) }, active.private);
-          return { state: buildPopupPayload("media") };
+          const result = await media.act({ id: Number(id), op: mop, value: Number(mv) }, active.private);
+          return { state: buildPopupPayload("media", { mediaError: mop === "pip" && result === false ? "Картинка в картинке недоступна на этой странице." : "" }) };
         }
         case "pref": if (value && typeof value === "object") await command("prefs", value); break;
         case "quit": app.quit(); break;
@@ -2800,6 +3131,13 @@ else
       win.focus();
     });
     init();
+    session.defaultSession.setPermissionRequestHandler((wc,permission,callback,details)=>{
+      const types=details.mediaTypes || [];
+      callback(wc===win.webContents && wc.getURL().startsWith("file:") &&
+        permission==="media" && types.length>0 && types.every(t=>t==="audio"));
+    });
+    session.defaultSession.setPermissionCheckHandler((wc,permission,_origin,details)=>
+      wc===win.webContents && wc.getURL().startsWith("file:") && permission==="media" && details.mediaType==="audio");
     win.loadFile(path.join(__dirname, "ui.html"));
   });
 app.on("window-all-closed", () => app.quit());

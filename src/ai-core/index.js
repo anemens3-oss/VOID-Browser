@@ -27,8 +27,34 @@ const { FallbackManager } = require("./fallback-manager");
 
 const TOOL_SPECS = [
   {
+    name: "get_form_fields",
+    description: "Read labels of editable fields on the current page. Does not read their values.",
+    parameters: { type:"object", properties:{} },
+  },
+  {
+    name: "fill_form",
+    description: "Propose text for visible form fields by index. Requires user confirmation. Never submits.",
+    parameters: {type:"object",properties:{fields:{type:"array",items:{type:"object",
+      properties:{index:{type:"number"},value:{type:"string"}},required:["index","value"]}}},required:["fields"]},
+  },
+  {
     name: "list_tabs",
     description: "List currently open browser tabs (id, title, url, active).",
+    parameters: { type: "object", properties: {} },
+  },
+  {
+    name: "new_tab",
+    description: "Create and select a blank browser tab.",
+    parameters: { type: "object", properties: {} },
+  },
+  {
+    name: "go_back",
+    description: "Navigate the active tab back one page.",
+    parameters: { type: "object", properties: {} },
+  },
+  {
+    name: "go_forward",
+    description: "Navigate the active tab forward one page.",
     parameters: { type: "object", properties: {} },
   },
   {
@@ -149,6 +175,7 @@ class VoidAICore {
       },
       localOnly: false,
       streaming: true,
+      chatSelection: null,
     };
     this.statusMap = new Map(); // providerId -> { status, error, latencyMs, checkedAt }
     this.messages = [];
@@ -172,6 +199,9 @@ class VoidAICore {
         }
         if (typeof raw.localOnly === "boolean") this.config.localOnly = raw.localOnly;
         if (typeof raw.streaming === "boolean") this.config.streaming = raw.streaming;
+        if (typeof raw.chatSelection?.providerId === "string" && typeof raw.chatSelection?.model === "string") {
+          this.config.chatSelection = { providerId: raw.chatSelection.providerId, model: raw.chatSelection.model };
+        }
       }
     } catch {}
   }
@@ -404,6 +434,7 @@ class VoidAICore {
     this.models.removeProvider(id);
     this.statusMap.delete(id);
     this.keys.deleteProviderSecrets(id);
+    if (this.config.chatSelection?.providerId === id) this.config.chatSelection = null;
     if (this.config.router.primaryProviderId === id) {
       const next = this.config.providers[0];
       this.config.router.primaryProviderId = next?.id || "";
@@ -472,19 +503,22 @@ class VoidAICore {
     const entry=this.getProvider(id);
     if (!entry?.enabled || (this.config.localOnly && !this.local.isLocalProvider(entry))) return false;
     if(model && !this.models.listAll(this.config.providers,this.config.manualModels).some(m=>m.providerId===id && m.id===model))return false;
-    this.chatProvider=id;
-    this.chatModel=model||entry.defaultModel;
+    this.config.chatSelection = { providerId: id, model: model || entry.defaultModel };
+    this._saveConfig();
     return true;
   }
 
   chatRoute() {
-    const selected=this.getProvider(this.chatProvider);
-    return selected?.enabled ? {mode:"manual",primaryProviderId:selected.id,primaryModel:this.chatModel||selected.defaultModel} : this.config.router;
+    const selection = this.config.chatSelection;
+    const selected = this.getProvider(selection?.providerId);
+    return selected?.enabled && (!this.config.localOnly || this.local.isLocalProvider(selected))
+      ? { mode: "manual", primaryProviderId: selected.id, primaryModel: selection.model || selected.defaultModel }
+      : this.config.router;
   }
 
   updateSettings(patch = {}) {
     if (patch.localOnly && !this.config.localOnly) this.stop();
-    if (patch.router || typeof patch.localOnly === "boolean") this.chatProvider="";
+    if (patch.router) this.config.chatSelection = null;
     if (typeof patch.localOnly === "boolean") this.config.localOnly = patch.localOnly;
     if (typeof patch.streaming === "boolean") this.config.streaming = patch.streaming;
     if (patch.router && typeof patch.router === "object") {
@@ -736,10 +770,45 @@ class VoidAICore {
     const p = this.handlers.getPrefs?.() || {};
     try {
       switch (name) {
+        case "get_form_fields": {
+          if (p.aiAllowPageRead === false) return {ok:false,error:"Чтение страниц отключено"};
+          if (!this.config.localOnly && !(await this.handlers.confirm?.("Разрешить передать названия полей текущей страницы AI-провайдеру?")))
+            return {ok:false,error:"Отклонено пользователем"};
+          const form=await this.handlers.getFormFields?.();
+          return form ? {ok:true,fields:form.fields} : {ok:false,error:"Форма недоступна"};
+        }
+        case "fill_form": {
+          if (p.aiAllowPageRead === false || !this.handlers.confirm) return {ok:false,error:"Заполнение недоступно"};
+          const form=await this.handlers.getFormFields?.();
+          if (!form || !Array.isArray(args.fields) || args.fields.length>20) return {ok:false,error:"Некорректная форма"};
+          const fields=args.fields.filter(f=>Number.isInteger(f.index) && typeof f.value==="string" &&
+            f.value.length<=1000 && form.fields.some(x=>x.index===f.index))
+            .map(f=>({index:f.index,value:f.value,label:form.fields.find(x=>x.index===f.index).label}));
+          if (!fields.length) return {ok:false,error:"Нет допустимых полей"};
+          const preview=fields.map(f=>form.fields.find(x=>x.index===f.index).label+": "+f.value).join("\n");
+          if (!(await this.handlers.confirm("Заполнить поля на "+form.url+"?\n"+preview)))
+            return {ok:false,error:"Отклонено пользователем"};
+          const count=await this.handlers.fillForm?.(form.url,fields);
+          return {ok:typeof count==="number",count:count||0};
+        }
         case "list_tabs": {
           const list = this.handlers.listTabs?.() || [];
           this._logAction(name, args, `${list.length} tabs`);
           return { ok: true, tabs: list };
+        }
+        case "new_tab": {
+          if (p.aiAllowNav === false) return { ok: false, error: "Управление вкладками отключено" };
+          const tab = this.handlers.newTab?.();
+          this._logAction(name, {}, tab ? `Создана вкладка #${tab.id}` : "Не удалось создать вкладку", !!tab);
+          return tab ? { ok: true, ...tab } : { ok: false, error: "Не удалось создать вкладку" };
+        }
+        case "go_back":
+        case "go_forward": {
+          if (p.aiAllowNav === false) return { ok: false, error: "Навигация ИИ отключена" };
+          const direction = name === "go_back" ? "Назад" : "Вперёд";
+          const ok = name === "go_back" ? this.handlers.goBack?.() : this.handlers.goForward?.();
+          this._logAction(name, {}, ok ? direction : "Нет страницы для перехода", !!ok);
+          return ok ? { ok: true } : { ok: false, error: "Нет страницы для перехода" };
         }
         case "open_tab": {
           if (p.aiAllowNav === false) return { ok: false, error: "Навигация ИИ отключена в настройках" };
@@ -765,7 +834,8 @@ class VoidAICore {
         }
         case "close_tab": {
           if (p.aiAllowNav === false) return { ok: false, error: "Управление вкладками отключено" };
-          if (p.aiConfirmRisky !== false && this.handlers.confirm) {
+          if (!this.handlers.confirm) return { ok:false, error:"Подтверждение недоступно" };
+          if (this.handlers.confirm) {
             const ok = await this.handlers.confirm(`VOID AI хочет закрыть вкладку #${args.id}. Разрешить?`);
             if (!ok) { this._logAction(name, args, "Отклонено пользователем", false); return { ok: false, error: "Отклонено пользователем" }; }
           }
@@ -796,7 +866,8 @@ class VoidAICore {
         }
         case "get_page_text": {
           if (p.aiAllowPageRead === false) return { ok: false, error: "Чтение страниц для ИИ отключено в настройках" };
-          if (p.aiConfirmRisky !== false && this.handlers.confirm && !this.config.localOnly) {
+          if (!this.config.localOnly && !this.handlers.confirm) return { ok:false, error:"Подтверждение недоступно" };
+          if (!this.config.localOnly && this.handlers.confirm) {
             const cur = (this.handlers.listTabs?.() || []).find((x) => x.active);
             const ok = await this.handlers.confirm(`Отправить текст страницы «${cur?.title || cur?.url || "страница"}» выбранному AI-провайдеру?`);
             if (!ok) { this._logAction(name, {}, "Чтение отклонено пользователем", false); return { ok: false, error: "Отклонено пользователем" }; }
@@ -851,6 +922,28 @@ class VoidAICore {
     return { handled: false };
   }
 
+  async _tryBrowserCommand(prompt, signal) {
+    const text = prompt.trim().replace(/^(?:void|воид|войда?),?\s*/i, "").replace(/[.!?]+$/, "").trim();
+    let tool;
+    let args = {};
+    if (/^(?:открой|создай)\s+новую?\s+вкладку$|^(?:open|create)\s+(?:a\s+)?new\s+tab$/i.test(text)) tool = "new_tab";
+    else if (/^(?:закрой|удали)\s+(?:текущую\s+)?вкладку$|^close\s+(?:the\s+)?(?:current\s+)?tab$/i.test(text)) {
+      const current = (this.handlers.listTabs?.() || []).find(tab => tab.active);
+      if (!current) return { handled: true, reply: "Активная вкладка не найдена." };
+      tool = "close_tab";
+      args = { id: current.id };
+    } else if (/^(?:назад|вернись назад|верни предыдущую страницу|go back|back)$/i.test(text)) tool = "go_back";
+    else if (/^(?:вперёд|перейди вперёд|go forward|forward)$/i.test(text)) tool = "go_forward";
+    else {
+      const site = text.match(/^(?:открой|перейди на|open)\s+(youtube|ютуб|google|гугл|github|гитхаб|wikipedia|википедия)$/i)?.[1]?.toLowerCase();
+      const known = { youtube: "https://www.youtube.com/", "ютуб": "https://www.youtube.com/", google: "https://www.google.com/", "гугл": "https://www.google.com/", github: "https://github.com/", "гитхаб": "https://github.com/", wikipedia: "https://www.wikipedia.org/", "википедия": "https://www.wikipedia.org/" };
+      if (site) { tool = "open_tab"; args = { url: known[site] }; }
+    }
+    if (!tool) return { handled: false };
+    const result = await this.executeTool(tool, args, signal);
+    return { handled: true, reply: result.ok ? ({ new_tab: "Открыл новую вкладку.", close_tab: "Закрыл вкладку.", go_back: "Вернулся на предыдущую страницу.", go_forward: "Перешёл на следующую страницу.", open_tab: `Открыл ${args.url}` })[tool] : result.error };
+  }
+
   async _callRouted({ task, messages, tools, signal, onDelta, hasSideEffects = false }) {
     const allModels = this.models.listAll(this.config.providers, this.config.manualModels);
     const candidates = this.router.resolve({
@@ -867,14 +960,13 @@ class VoidAICore {
       localOnly: this.config.localOnly,
       allowAutoFallback: this.config.router.allowAutoFallback !== false,
       hasSideEffects,
-      confirmFallback: this.config.router.confirmCrossProviderFallback && this.handlers.confirm
-        ? ({ fromProvider, toProvider, toModel, reason }) => {
+      confirmFallback: ({ fromProvider, toProvider, toModel, reason }) => {
             if (toProvider.type === "local") return Promise.resolve(true); // Local fallback never leaks externally
+            if (!this.handlers.confirm) return Promise.resolve(false);
             return this.handlers.confirm(
               `Провайдер ${fromProvider.name} недоступен (${reason}). Переключить запрос на ${toProvider.name} (${toModel})? Данные будут отправлены другому провайдеру.`
             );
-          }
-        : null,
+          },
       runOne: async ({ provider, model }) => {
         const adapter = getAdapter(provider.apiFormat || "openai");
         if (!adapter) throw new AiCoreError(STATUS.UNSUPPORTED_FORMAT, `Формат «${provider.apiFormat}» не поддерживается.`, { providerId: provider.id });
@@ -947,6 +1039,17 @@ class VoidAICore {
         }
       }
 
+      // Explicit browser commands remain available without a model or network request.
+      if (task === "assistant") {
+        const command = await this._tryBrowserCommand(cleanPrompt, signal);
+        if (command.handled) {
+          const replyMsg = { role: "assistant", content: command.reply, actions, usedProviderName: "VOID Local Command", usedModel: "built-in", ts: Date.now() };
+          this.messages.push(replyMsg);
+          this._saveHistory();
+          return { ok: true, message: replyMsg, status: this.getStatus() };
+        }
+      }
+
       // Check if any usable provider exists; if not, fall back to deterministic local intents
       const usable = this.router.resolve({
         task,
@@ -1015,7 +1118,7 @@ class VoidAICore {
         }
         conv.push(res.rawToolCalls ? { role: "assistant", content: res.text || "", rawToolCalls: res.rawToolCalls } : { role: "assistant", content: res.text || "[tool]" });
         for (const call of res.calls) {
-          if (["open_tab", "navigate", "close_tab", "open_youtube_video", "search_web"].includes(call.name)) sideEffectsRan = true;
+          if (["new_tab", "open_tab", "navigate", "go_back", "go_forward", "close_tab", "open_youtube_video", "search_web"].includes(call.name)) sideEffectsRan = true;
           const toolRes = await this.executeTool(call.name, call.args, signal);
           if (call.name === "search_youtube" && Array.isArray(toolRes.videos)) videos = toolRes.videos;
           conv.push({

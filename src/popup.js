@@ -13,6 +13,8 @@ const stamp = (x) => {
 
 let state = null;
 let filterText = "";
+let selectedMedia = 0;
+const mediaName = m => [m.title, m.site].find(x => x && !/^(?:https?:\/\/|www\.)/i.test(x)) || m.source || "Медиа";
 
 function row(op, val, icon, label, key = "", opts = {}) {
   const cls = "p-item" + (opts.danger ? " p-danger" : "") + (opts.accent ? " p-accent" : "");
@@ -38,6 +40,14 @@ const zoomRow = (zoom, fullBtn = true) =>
   `</div>`;
 
 function buildMainMenu(d) {
+  const menu = buildProfileMainMenu(d);
+  if (menu.includes('data-op="qr"')) return menu;
+  return menu + sep() + row("qr", "", "qr-code", "QR-код страницы", "", {
+    disabled: !/^https?:\/\//i.test(d.activeUrl || "")
+  });
+}
+
+function buildProfileMainMenu(d) {
   const p = d.profile;
   const z = d.zoom || 100;
   const hasUrl = !!d.activeUrl;
@@ -55,7 +65,6 @@ function buildMainMenu(d) {
         row("private", "", "glasses", "Окно инкогнито", "Ctrl+Shift+N") +
         sep() +
         '<div class="chromeAccount">' + row("panel","profile","user-round","Ваш профиль",d.isPrivate?"Инкогнито":"Локальный",{chev:true}) + '</div>' +
-        row("panel", "import", "download", "Импорт из браузера…") +
         row("panel", "history", "history", "История", "", {chev:true}) +
         row("panel", "downloads", "download", "Загрузки", "Ctrl+J") +
         row("panel", "bookmarks", "star", "Закладки и списки", "", {chev:true}) +
@@ -68,8 +77,7 @@ function buildMainMenu(d) {
         row("panel", "find", "search", "Найти на странице", "Ctrl+F", {disabled:!hasUrl}) +
         row("qr", "", "qr-code", "Поделиться QR-кодом", "", {disabled:!hasUrl}) +
         row("sub","tools","layers","Другие инструменты","",{chev:true}) +
-        sep() + row("panel","keys","info","Справка","",{chev:true}) +
-        row("checkUpdates","","download","Проверить обновления") +
+        sep() + row("sub","help","info","Справка","",{chev:true}) +
         row("panel","settings","settings","Настройки") +
         row("quit","","log-out","Выход")
       );
@@ -100,8 +108,8 @@ function buildMainMenu(d) {
 
     case "edge":
       return (
-        row("newWindow","","external-link","Новое окно","Ctrl+N") +
         row("new", "", "plus", "Новая вкладка", "Ctrl+T") +
+        row("newWindow","","external-link","Новое окно","Ctrl+N") +
         row("private", "", "glasses", "Новое окно InPrivate", "Ctrl+Shift+N") +
         sep() +
         zoomRow(z, true) +
@@ -118,8 +126,11 @@ function buildMainMenu(d) {
         row("splitToggle", "", "columns-2", "Разделить экран", "") +
         row("snapshot", "", "camera", "Снимок экрана", "") +
         row("panel", "find", "search", "Найти на странице", "Ctrl+F", { disabled: !hasUrl }) +
-        row("panel", "studio", "palette", "Персонализация") +
-        commonTail +
+        row("sub", "tools", "layers", "Дополнительные инструменты", "", { chev: true }) +
+        sep() +
+        row("panel", "settings", "settings", "Настройки") +
+        row("sub", "help", "info", "Справка и отзывы", "", { chev: true }) +
+        sep() +
         row("quit", "", "log-out", "Закрыть Edge")
       );
 
@@ -407,12 +418,11 @@ function buildShield(d) {
     `</div>` +
     `<div class="p-stat-row">` +
     `<div class="p-stat"><b>${ab.blockedTotal || 0}</b><span>Всего</span></div>` +
-    `<div class="p-stat"><b>${esc(ab.savedText || "0 КБ")}</b><span>Трафик</span></div>` +
-    `<div class="p-stat"><b>${esc(ab.timeSavedText || "0 с")}</b><span>Время</span></div>` +
     `</div>` +
     `<div class="p-seg"><span>Уровень</span><div class="p-seg-group">` +
-    `<button type="button" class="${ab.level !== "aggressive" ? "on" : ""}" data-op="adblockLevel" data-val="standard" data-keep="1">Стандарт</button>` +
+    `<button type="button" class="${ab.level === "standard" ? "on" : ""}" data-op="adblockLevel" data-val="standard" data-keep="1">Стандарт</button>` +
     `<button type="button" class="${ab.level === "aggressive" ? "on" : ""}" data-op="adblockLevel" data-val="aggressive" data-keep="1">Строгий</button>` +
+    `<button type="button" class="${ab.level === "maximum" ? "on" : ""}" data-op="adblockLevel" data-val="maximum" data-keep="1">Максимальный</button>` +
     `</div></div>` +
     sep() +
     row("updateAdblock", "", "rotate-cw", `Обновить фильтры (${ab.rulesCount || 0})`, "", { disabled: false }) +
@@ -445,7 +455,8 @@ function buildMedia(d) {
       `<div class="p-empty">${ic("audio-lines")}<br>Запустите видео или аудио<br>в любой вкладке</div>`
     );
   }
-  const m = sources.find((x) => x.playing) || sources[0];
+  const m = sources.find(x => x.tabId === selectedMedia) || sources.find(x => x.playing) || sources[0];
+  selectedMedia = m.tabId;
   const label = m.title && !/^https?:/i.test(m.title) ? m.title : (m.site || m.source || "Медиа");
   return (
     `<div class="p-head">${ic("audio-lines")}<strong>${d.profile === "zen" ? "Zen Медиаплеер" : "Media Center"}</strong>` +
@@ -460,13 +471,17 @@ function buildMedia(d) {
     `<button type="button" data-op="mediaCmd" data-val="${m.tabId}|prev|0" data-keep="1" ${m.prev ? "" : "disabled"} title="Назад">${ic("skip-back")}</button>` +
     `<button type="button" class="p-play" data-op="mediaCmd" data-val="${m.tabId}|toggle|0" data-keep="1" title="${m.playing ? "Пауза" : "Играть"}">${ic(m.playing ? "pause" : "play")}</button>` +
     `<button type="button" data-op="mediaCmd" data-val="${m.tabId}|next|0" data-keep="1" ${m.next ? "" : "disabled"} title="Вперёд">${ic("skip-forward")}</button>` +
-    `<button type="button" data-op="mediaCmd" data-val="${m.tabId}|pip|0" title="Картинка в картинке">${ic("picture-in-picture-2")}</button>` +
+    `<button type="button" data-op="mediaCmd" data-val="${m.tabId}|pip|0" data-keep="1" title="Картинка в картинке">${ic("picture-in-picture-2")}</button>` +
     `</div>` +
     `<div class="p-media-vol">` +
     `<button type="button" class="p-icon-btn" data-op="mediaCmd" data-val="${m.tabId}|mute|0" data-keep="1" title="Звук">${ic(m.muted ? "volume-x" : "volume-2")}</button>` +
     `<input type="range" min="0" max="1" step="0.05" value="${m.muted ? 0 : (m.volume ?? 1)}" data-media-vol="${m.tabId}">` +
     `</div>` +
-    (sources.length > 1 ? sep() + sources.map((s) => row("selectTab", s.tabId, s.playing ? "play" : "pause", s.title || s.source)).join("") : "") +
+    (d.mediaError ? `<div class="p-media-message" role="status">${esc(d.mediaError)}</div>` : "") +
+    (sources.length > 1 ? `<div class="p-media-sources" aria-label="Источники">` + sources.map(s =>
+      `<button type="button" class="p-media-source" data-op="mediaChoose" data-val="${s.tabId}" aria-current="${s.tabId === m.tabId}">` +
+      ic(s.playing ? "play" : "pause") + `<span><strong>${esc(mediaName(s))}</strong><small>${esc(s.source)}${s.active ? " · Активная вкладка" : ""}</small></span></button>`
+    ).join("") + `</div><button type="button" class="p-media-solo" data-op="mediaCmd" data-val="${m.tabId}|pauseOthers|0" data-keep="1">Остановить остальные</button>` : "") +
     `</div>`
   );
 }
@@ -500,7 +515,9 @@ function buildContext(d) {
 function renderPopup(d) {
   state = d;
   root.dataset.kind = d.kind;
-  document.body.className = `profile-${d.profile} ${d.light ? "light" : "dark"}`;
+  const scheme = ["obsidian","ocean","amethyst","emerald","amber","ruby","sunset","nord","paper-light"].includes(d.prefs?.colorScheme)
+    ? d.prefs.colorScheme : "default";
+  document.body.className = `profile-${d.profile} ${d.light ? "light" : "dark"} scheme-${scheme}`;
   let html = "";
   switch (d.kind) {
     case "menu": html = buildMainMenu(d); break;
@@ -532,6 +549,11 @@ root.addEventListener("click", async (e) => {
   if (!el || el.disabled) return;
   const op = el.dataset.op;
   const val = el.dataset.val;
+  if (op === "mediaChoose") {
+    selectedMedia = Number(val);
+    renderPopup(state);
+    return;
+  }
   if (op === "sub") {
     if (val==="back") return renderPopup({...state,kind:"menu"});
     if (val==="store") {
@@ -544,13 +566,13 @@ root.addEventListener("click", async (e) => {
       return;
     }
     const groups={
-      file:[["new","","Новая вкладка"],["newWindow","","Новое окно"],["private","","Приватное окно"],["print","","Печать…"],["panel","import","Импорт…"]],
+      file:[["new","","Новая вкладка"],["newWindow","","Новое окно"],["private","","Приватное окно"],["savePage","","Сохранить страницу как…"],["print","","Печать…"],["translatePage","","Перевести страницу…"],["siteNotifications","","Уведомления сайта…"],["panel","import","Импорт…"]],
       edit:[["edit","undo","Отменить"],["edit","copy","Копировать"],["edit","paste","Вставить"],["panel","find","Найти на странице"]],
       view:[["fullscreen","","Полный экран"],["panel","studio","Внешний вид"],["panel","history","История"]],
       favorites:[["panel","bookmarks","Все закладки"],["panel","import","Импорт…"]],
-      tools:[["panel","commands","Быстрые команды"],["panel","store","Расширения"],["panel","downloads","Загрузки"],["panel","studio","Темы оформления"],["panel","adblock","Блокировка рекламы"],["snapshot","","Захват страницы"],["devtools","","Для разработчиков"]],
+      tools:[["panel","commands","Быстрые команды"],["panel","store","Расширения"],["panel","downloads","Загрузки"],["panel","import","Импорт из браузера…"],["panel","studio","Темы оформления"],["panel","adblock","Блокировка рекламы"],["snapshot","","Захват страницы"],["devtools","","Для разработчиков"]],
       window:[["panel","spaces","Рабочие пространства"],["panel","tabs","Группы вкладок"],["splitToggle","","Разделить вкладки"]],
-      help:[["panel","keys","Клавиши и справка"]]
+      help:[["panel","keys","Клавиши и справка"],["checkUpdates","","Проверить обновления"],["rollbackUpdate","","Вернуть предыдущую версию"]]
     };
     if(!groups[val]) return;
     root.dataset.kind="submenu";
@@ -620,5 +642,24 @@ window.addEventListener("keydown", (e) => {
 
 window.voidPopup.onInit((payload) => {
   filterText = "";
+  if (payload.kind === "media") selectedMedia = 0;
   renderPopup(payload);
+});
+
+window.voidPopup.onMedia((sources) => {
+  if (state?.kind !== "media" || !Array.isArray(sources)) return;
+  const shape = list => JSON.stringify(list.map(({time, ...item}) => item));
+  const changed = shape(state.media || []) !== shape(sources);
+  state.media = sources;
+  if (changed) {
+    if (!sources.some(s => s.tabId === selectedMedia)) selectedMedia = 0;
+    renderPopup(state);
+  } else {
+    const m = sources.find(s => s.tabId === selectedMedia);
+    if (!m) return;
+    const seek = root.querySelector("[data-media-seek]");
+    if (seek && document.activeElement !== seek) seek.value = Math.min(m.time || 0, m.duration);
+    const times = root.querySelector(".p-media-times");
+    if (times) times.firstElementChild.textContent = stamp(m.time);
+  }
 });

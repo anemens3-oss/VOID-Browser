@@ -1,0 +1,156 @@
+/* Joined tabs share the toolbar surface. The two lower corners curve into it. */
+body:is(.profile-chrome,.profile-edge,.profile-void) {
+  --joined-tab-surface: var(--joined-tab, var(--bar));
+}
+body.profile-edge { --joined-tab: color-mix(in srgb, var(--bar) 88%, var(--ink)); }
+body:is(.profile-chrome,.profile-edge,.profile-void) #nav {
+  background: var(--joined-tab-surface) !important;
+  border-top: 0 !important;
+  border-bottom: 0 !important;
+  box-shadow: none !important;
+}
+body.Glass:not(.zeroGlass):not(.stealth):not(.acrylic):is(.profile-chrome,.profile-edge,.profile-void).horizontal #nav {
+  background-color: var(--joined-tab-surface) !important;
+  background-image: none !important;
+}
+body.Glass.acrylic:is(.profile-chrome,.profile-edge,.profile-void).horizontal #nav,
+body.acrylic:is(.profile-chrome,.profile-edge,.profile-void).horizontal #nav {
+  background: var(--joined-tab-surface) !important;
+}
+body:is(.profile-chrome,.profile-edge,.profile-void) #strip {
+  border: 0 !important;
+  box-shadow: none !important;
+}
+body:is(.profile-chrome,.profile-edge,.profile-void) #strip .tabs {
+  align-items: flex-end !important;
+  gap: 26px !important;
+  padding-inline: 24px;
+  height: 100% !important;
+  box-sizing: border-box;
+  padding-bottom: 0 !important;
+  scroll-padding-inline: 22px;
+}
+body:is(.profile-chrome,.profile-edge,.profile-void) #strip .tabs .tab {
+  position: relative;
+  overflow: visible !important;
+  flex-shrink: 0;
+  margin-bottom: 0 !important;
+  border: 0 !important;
+  border-radius: 12px 12px 0 0 !important;
+  scroll-margin-inline: 22px;
+}
+body:is(.profile-chrome,.profile-edge,.profile-void) #strip .tabs .tab:not(.active)::before,
+body:is(.profile-chrome,.profile-edge,.profile-void) #strip .tabs .tab:not(.active)::after {
+  content: none !important;
+}
+body:is(.profile-chrome,.profile-edge,.profile-void) #strip .tabs .tab.active {
+  background: var(--joined-tab-surface) !important;
+  box-shadow: none !important;
+  border-bottom: 0 !important;
+  z-index: 3;
+}
+body:is(.profile-chrome,.profile-edge,.profile-void) #strip .tabs .tab.active::before,
+body:is(.profile-chrome,.profile-edge,.profile-void) #strip .tabs .tab.active::after {
+  content: "" !important;
+  position: absolute;
+  top: auto !important;
+  bottom: 0 !important;
+  width: 20px !important;
+  height: 20px !important;
+  pointer-events: none;
+  z-index: 1;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+body:is(.profile-chrome,.profile-edge,.profile-void) #strip .tabs .tab.active::before {
+  left: -20px !important;
+  right: auto !important;
+  background: var(--joined-tab-surface) !important;
+  clip-path: path("M 0 20 A 20 20 0 0 0 20 0 L 20 20 Z");
+}
+body:is(.profile-chrome,.profile-edge,.profile-void) #strip .tabs .tab.active::after {
+  right: -20px !important;
+  left: auto !important;
+  background: var(--joined-tab-surface) !important;
+  clip-path: path("M 20 20 A 20 20 0 0 1 0 0 L 0 20 Z");
+}
+/* VOID's tab controls override the joined defaults only in this profile. */
+body.profile-void.horizontal #strip .tabs .tab,
+body.profile-void.horizontal #strip .tabs .tab.active {
+  border-radius: var(--tab-radius) var(--tab-radius) 0 0 !important;
+  height: var(--void-tab-height, 32px);
+  max-height: 100%;
+}
+body.profile-void #strip .tabs .tab:not([data-pin=true]) {
+  flex-basis: var(--void-tab-width, 210px);
+  width: var(--void-tab-width, 210px);
+  max-width: var(--void-tab-width, 210px);
+}
+body.profile-void.tabStyle-floating.horizontal #strip .tabs .tab,
+body.profile-void.tabStyle-floating.horizontal #strip .tabs .tab.active {
+  border-radius: var(--tab-radius) !important;
+  margin-bottom: 3px;
+  height: calc(var(--void-tab-height, 32px) - 4px);
+}
+body.profile-void.tabStyle-floating #strip .tabs .tab.active::before,
+body.profile-void.tabStyle-floating #strip .tabs .tab.active::after { content: none !important; }
+body.profile-void.tabStyle-square.horizontal #strip .tabs .tab,
+body.profile-void.tabStyle-square.horizontal #strip .tabs .tab.active { border-radius: 0 !important; }
+body.profile-void.tabStyle-square #strip .tabs .tab.active::before,
+body.profile-void.tabStyle-square #strip .tabs .tab.active::after { content: none !important; }
+
+body.profile-void #surface .voidHero { width: min(100%, 680px); max-width: 680px; }
+body.profile-void #surface .voidSearch { width: 100% !important; max-width: 660px !important; }
+body.profile-void:not(.voidOutlineEnabled) #surface .voidSearch {
+  border: 1px solid #fff !important;
+  background: var(--card) !important;
+  box-shadow: none !important;
+  animation: none !important;
+}
+
+/* Tabs shrink to their readable minimum before the scroll controls appear. */
+body.horizontal #strip .tabs { min-width: 0; flex: 0 1 auto !important; }
+body.horizontal #strip .tabs .tab:not([data-pin=true]) {
+  flex-shrink: 1 !important;
+  min-width: 110px;
+}
+body.horizontal #strip .tabs .tab[data-pin=true] { flex-shrink: 0 !important; }
+#strip .classicSpace { margin-left: 0 !important; flex: none; }
+#strip .tabScrollBtn[hidden] { display: none !important; }
+#strip .tabs[data-overflow=false] { overflow-x: hidden !important; }
+#strip .group[data-drag-group], #rail .group[data-drag-group] { cursor: grab; flex-shrink: 0; }
+#strip .group[data-drag-group]:active, #rail .group[data-drag-group]:active { cursor: grabbing; }
+body:is(.profile-chrome,.profile-edge,.profile-void).horizontal #strip .tabs {
+  gap: 4px !important;
+}
+body:is(.profile-chrome,.profile-edge,.profile-void).horizontal #strip .tabs .tab.active::before {
+  transform: scale(.4); transform-origin: bottom right;
+}
+body:is(.profile-chrome,.profile-edge,.profile-void).horizontal #strip .tabs .tab.active::after {
+  transform: scale(.4); transform-origin: bottom left;
+}
+body.profile-void #nav form,
+body.profile-void #nav form:focus-within,
+body.profile-void #surface .voidSearch:focus-within,
+body.profile-void #surface .voidSearch:hover {
+  border: 1px solid #fff !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+body.profile-void:not(.scheme-default) {
+  --void-cream: var(--ink);
+  --void-amber: var(--accent);
+}
+body.profile-void:not(.scheme-default).horizontal { --joined-tab: var(--bar) !important; }
+body.profile-void:not(.scheme-default) #nav form { background: var(--card); }
+body.profile-void:not(.scheme-default) #surface.landing > #wall[data-default="true"] {
+  background: radial-gradient(ellipse at 90% 10%, color-mix(in srgb,var(--accent) 18%,var(--bg)), transparent 48%),
+    var(--bg) !important;
+}
+body.profile-void:not(.scheme-default) :is(#strip,#nav,.wItem,.control .sections) {
+  color: var(--ink);
+}
+body.profile-void:not(.scheme-default) #surface .voidSearch {
+  background: var(--card) !important;
+}

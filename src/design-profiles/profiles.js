@@ -260,7 +260,7 @@ const designProfiles = Object.freeze({
     bgLight: "#f5f7fa",
     activeTabDark: "#1d222b",
     activeTabLight: "#ffffff",
-    brandLogo: "void-mark.png",
+    brandLogo: "branding/void-logo-1.png",
     privateName: "Stealth Mode",
     toolbar: ["shield", "bookmark", "downloads", "ai", "profile", "menu"],
     homeOrder: ["brand", "widgets", "search", "notice", "shortcuts", "recent", "download"],

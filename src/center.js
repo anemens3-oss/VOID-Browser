@@ -141,7 +141,7 @@ function detectSettingConflicts() {
   return issues;
 }
 function control(title, body) {
-  const dp = typeof currentDesignProfile === "function" ? currentDesignProfile(p) : { name: "VOID", brandLogo: "void-mark.png" };
+  const dp = typeof currentDesignProfile === "function" ? currentDesignProfile(p) : { name: "VOID", brandLogo: "branding/void-logo-1.png" };
   const presets = [
     ["minimal", "Minimal"],
     ["productivity", "Productivity"],
@@ -159,7 +159,7 @@ function control(title, body) {
   return (
     '<div class="control"><section class="sections">' +
     '<div style="display:flex;align-items:center;gap:8px;padding:4px 10px 10px">' +
-    '<img src="' + esc(dp.brandLogo || "void-mark.png") + '" alt="" style="width:20px;height:20px;object-fit:contain">' +
+    '<img src="' + esc(dp.brandLogo || "branding/void-logo-1.png") + '" alt="" style="width:20px;height:20px;object-fit:contain">' +
     '<b style="padding:0">' + esc(dp.name) + '</b></div>' +
     '<input type="search" id="settingsSearch" aria-label="Поиск по настройкам" placeholder="' + (typeof tr === "function" ? tr("findSettings") : "Найти настройку") + '">' +
     sections

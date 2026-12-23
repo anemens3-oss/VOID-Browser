@@ -5,6 +5,7 @@ const { app, dialog, BrowserWindow, net, screen } = require("electron"),
 const catalog = require("./addons.json");
 const crx = require("./crx");
 const domains = require("./extension-domains");
+const { managedDirectory, treeHash } = require("./extension-integrity");
 function syncRules(key) {
   const ext = loaded.get(key);
   if(key!=="cws-"+domains.ubol || !ext)return;
@@ -57,15 +58,29 @@ function readManifestMeta(dir) {
   }
 }
 
+function verifyInstalled(x) {
+  if (x.source !== "cws") return;
+  if (!managedDirectory(getCrxRoot(), x.dir) || !x.hash || treeHash(x.dir) !== x.hash)
+    throw Error("Целостность расширения не подтверждена. Загрузите его заново из магазина.");
+}
+function removeManaged(dir) {
+  if (managedDirectory(getCrxRoot(), dir)) fs.rmSync(dir, {recursive:true, force:true});
+}
 async function loadCustom(x) {
+  verifyInstalled(x);
   const mfPath = path.join(x.dir, "manifest.json");
   if (!fs.existsSync(mfPath)) throw Error("Папка расширения больше недоступна");
   const ext = await session.extensions.loadExtension(x.dir, { allowFileAccess: false });
+  if (x.source === "cws" && ext.id !== x.extId) { session.extensions.removeExtension(ext.id); throw Error("ID расширения не совпадает с подписью"); }
   loaded.set(x.id, ext);
-  await syncRules(x.id);
+  Promise.resolve(syncRules(x.id)).catch(e => console.warn("Extension rules unavailable:", e.message));
   return ext;
 }
-function save() { fs.writeFileSync(getFile(), JSON.stringify({ ...saved, custom })); }
+function save() {
+  const tmp = getFile() + ".tmp";
+  fs.writeFileSync(tmp, JSON.stringify({ ...saved, custom }));
+  fs.renameSync(tmp, getFile());
+}
 function load(x) {
   const dir = path
     .join(__dirname, "addons", x.id)
@@ -96,10 +111,11 @@ exports.init = async (s) => {
       } catch (e) {
         console.error(e.message);
       }
-  for (const x of custom) if (x.enabled) try { await loadCustom(x); } catch (e) { console.error(e.message); }
+  for (const x of custom) if (x.enabled) try { await loadCustom(x); } catch (e) { x.enabled = false; x.loadError = e.message; console.error(e.message); }
+  save();
 };
 
-exports.list = () => [
+exports.list = () => ([
   ...catalog.map(({ hashes, ...x }) => {
     const dir = path.join(__dirname, "addons", x.id).replace(/app\.asar([\\/])/, "app.asar.unpacked$1");
     const meta = readManifestMeta(dir);
@@ -128,10 +144,15 @@ exports.list = () => [
       runtimeId: loaded.get(x.id)?.id || "",
       custom: true,
       source: x.source || "local",
+      update: !!x.loadError, loadError: x.loadError || "", rollback: !!x.previous,
       ...meta,
     };
   }),
-];
+ ]).sort((a,b) => {
+  const order = Array.isArray(saved._order) ? saved._order : [];
+  const ai = order.indexOf(a.id), bi = order.indexOf(b.id);
+  return (ai < 0 ? 100000 : ai) - (bi < 0 ? 100000 : bi);
+});
 
 exports.togglePin = (id) => {
   const user = custom.find((x) => x.id === id);
@@ -148,64 +169,98 @@ exports.togglePin = (id) => {
   return false;
 };
 
+let operations = new Set();
+async function exclusive(id, fn) {
+  if (operations.has(id)) return {ok:false, error:"Операция с расширением уже выполняется"};
+  operations.add(id);
+  try { return await fn(); } catch (e) { return {ok:false, error:e.message || "Ошибка расширения"}; }
+  finally { operations.delete(id); }
+}
+function permissionsAt(dir) {
+  const m = readManifestMeta(dir);
+  return m.permissions.join(", ") || "Не указаны";
+}
 exports.installFromWebStore = async (win, input, { silentConfirm = false } = {}) => {
   const extId = crx.extractExtId(input);
-  if (!extId) return { ok: false, error: "Введите корректную ссылку Chrome Web Store или ID (32 буквы a–p)." };
+  if (!extId) return {ok:false, error:"Введите корректную ссылку Chrome Web Store или ID."};
   const key = "cws-" + extId;
-  if (custom.some((x) => x.id === key)) {
-    const existing = custom.find((x) => x.id === key);
-    if (!loaded.has(key)) {
-      await loadCustom(existing);
-      existing.enabled = true;
-      save();
+  return exclusive(key, async () => {
+    const existing = custom.find(x => x.id === key);
+    if (existing) {
+      if (!loaded.has(key)) { await loadCustom(existing); existing.enabled = true; delete existing.loadError; save(); }
+      return {ok:true, name:existing.name, version:existing.version, already:true};
     }
-    return { ok: true, name: existing.name, version: existing.version, already: true };
-  }
-  if (!silentConfirm) {
-    const choice = await dialog.showMessageBox(win, {
-      message: "Скачать и установить расширение из Chrome Web Store?",
-      detail: `ID: ${extId}\nИсточник: clients2.google.com (HTTPS)\n\nElectron загружает распакованную копию пакета CRX без нативной проверки подписи Chrome Web Store. Устанавливайте только проверенные расширения.`,
-      buttons: ["Отмена", "Скачать и установить"],
-      cancelId: 0,
-    });
-    if (choice.response !== 1) return { ok: false, canceled: true };
-  }
-  const unpacked = await crx.downloadAndUnpackCrx(extId, getCrxRoot(), (u, opts) => net.fetch(u, opts));
-  const entry = {
-    id: key,
-    extId: unpacked.extId,
-    dir: unpacked.dir,
-    name: unpacked.name,
-    desc: unpacked.desc,
-    version: unpacked.version,
-    enabled: true,
-    source: "cws",
-  };
-  await loadCustom(entry);
-  custom.push(entry);
-  save();
-  return { ok: true, name: entry.name, version: entry.version, extId: entry.extId };
+    const pkg = await crx.downloadAndUnpackCrx(extId, getCrxRoot(), (u,opts) => net.fetch(u,opts));
+    let activated = false;
+    try {
+      if (!silentConfirm && (await dialog.showMessageBox(win, {
+        message:"Скачать и установить расширение из Chrome Web Store?",
+        detail:pkg.name + "\nID: " + extId + "\nРазрешения: " + permissionsAt(pkg.dir),
+        buttons:["Отмена","Установить"], cancelId:0, defaultId:0
+      })).response !== 1) return {ok:false, canceled:true};
+      const entry = {...pkg, id:key, enabled:true, source:"cws", hash:treeHash(pkg.dir)};
+      await loadCustom(entry); activated = true;
+      custom.push(entry); save();
+      return {ok:true, name:entry.name, version:entry.version, extId};
+    } catch (e) {
+      if (activated) { const ext = loaded.get(key); if (ext) session.extensions.removeExtension(ext.id); loaded.delete(key); }
+      custom = custom.filter(x => x.id !== key);
+      throw e;
+    } finally { if (!activated) removeManaged(pkg.dir); }
+  });
 };
-
-exports.updateCws = async (win, id) => {
-  const user = custom.find((x) => x.id === id && x.source === "cws" && x.extId);
-  if (!user) return { ok: false, error: "Обновление доступно только для расширений из Chrome Web Store." };
-  const prevExt = loaded.get(id);
-  const unpacked = await crx.downloadAndUnpackCrx(user.extId, getCrxRoot(), (u, opts) => net.fetch(u, opts));
-  if (prevExt) {
-    if(user.extId===domains.ubol)domains.clear();
-    session.extensions.removeExtension(prevExt.id);
-    loaded.delete(id);
+function snapshotVersion(x) {
+  return {dir:x.dir, hash:x.hash, version:x.version, name:x.name, desc:x.desc};
+}
+async function activateVersion(user, next) {
+  verifyInstalled({...user, ...next});
+  const old = {...user}, previousExt = loaded.get(user.id), wasEnabled = !!previousExt;
+  if (previousExt) { session.extensions.removeExtension(previousExt.id); loaded.delete(user.id); }
+  try {
+    const candidate = {...user, ...next, enabled:wasEnabled};
+    // Load even when disabled to validate the candidate, then restore disabled state.
+    const ext = await loadCustom(candidate);
+    if (!wasEnabled) { session.extensions.removeExtension(ext.id); loaded.delete(user.id); }
+    Object.assign(user, candidate);
+    delete user.loadError;
+    user.previous = old.hash ? snapshotVersion(old) : undefined;
+    save();
+  } catch (error) {
+    const failed = loaded.get(user.id);
+    if (failed) session.extensions.removeExtension(failed.id);
+    loaded.delete(user.id);
+    for (const key of Object.keys(user)) delete user[key];
+    Object.assign(user, old);
+    if (wasEnabled) {
+      try { await loadCustom(user); }
+      catch (restoreError) { user.enabled = false; user.loadError = restoreError.message; save(); }
+    }
+    throw error;
   }
-  user.version = unpacked.version;
-  user.name = unpacked.name;
-  user.desc = unpacked.desc;
-  user.dir = unpacked.dir;
-  user.enabled = true;
-  await loadCustom(user);
-  save();
-  return { ok: true, name: user.name, version: user.version };
-};
+}
+exports.updateCws = async (win, id) => exclusive(id, async () => {
+  const user = custom.find(x => x.id === id && x.source === "cws" && x.extId);
+  if (!user) throw Error("Обновление доступно только для расширений Chrome Web Store.");
+  const obsolete = user.previous?.dir;
+  const pkg = await crx.downloadAndUnpackCrx(user.extId, getCrxRoot(), (u,opts) => net.fetch(u,opts));
+  try {
+    const oldPermissions = new Set(readManifestMeta(user.dir).permissions);
+    const added = readManifestMeta(pkg.dir).permissions.filter(p => !oldPermissions.has(p));
+    if (added.length && (await dialog.showMessageBox(win, {
+      message:"Обновление запрашивает новые разрешения", detail:added.join("\n"),
+      buttons:["Отмена","Разрешить"], defaultId:0, cancelId:0
+    })).response !== 1) { removeManaged(pkg.dir); return {ok:false, canceled:true}; }
+    await activateVersion(user, {...pkg, hash:treeHash(pkg.dir)});
+    if (obsolete && obsolete !== user.dir && obsolete !== user.previous?.dir) removeManaged(obsolete);
+    return {ok:true, name:user.name, version:user.version};
+  } catch (error) { removeManaged(pkg.dir); throw error; }
+});
+exports.rollbackCws = async (win, id) => exclusive(id, async () => {
+  const user = custom.find(x => x.id === id && x.source === "cws");
+  if (!user?.previous?.hash) throw Error("Предыдущая проверенная версия отсутствует");
+  await activateVersion(user, user.previous);
+  return {ok:true, name:user.name, version:user.version};
+});
 
 let activeExtPopup = null;
 let activeExtPopupId = "";
@@ -427,6 +482,15 @@ exports.openExtensionWindow = async (win, id, kind = "popup", anchor = null) => 
 exports.manage = async (win, { id, op, input, anchor }) => {
   if (op === "cws") return exports.installFromWebStore(win, input || id);
   if (op === "updateCws") return exports.updateCws(win, id);
+  if (op === "rollbackCws") return exports.rollbackCws(win, id);
+  if (op === "move") {
+    const ids = exports.list().filter(x => x.installed).map(x => x.id);
+    const index = ids.indexOf(id), next = index + (input === "up" ? -1 : 1);
+    if (index >= 0 && next >= 0 && next < ids.length) {
+      [ids[index], ids[next]] = [ids[next], ids[index]]; saved._order = ids; save();
+    }
+    return true;
+  }
   if (op === "popup") return exports.openExtensionWindow(win, id, "popup", anchor);
   if (op === "options") return exports.openExtensionWindow(win, id, "options", anchor);
   if (op === "pin") return exports.togglePin(id);
@@ -453,8 +517,9 @@ exports.manage = async (win, { id, op, input, anchor }) => {
       user.enabled = false;
       if (op === "remove") {
         custom = custom.filter((x) => x.id !== id);
-        if (user.source === "cws" && user.dir && fs.existsSync(user.dir)) {
-          fs.rmSync(user.dir, { recursive: true, force: true });
+        if (user.source === "cws") {
+          removeManaged(user.dir);
+          if (user.previous) removeManaged(user.previous.dir);
         }
       }
     } else if (op === "enable") {

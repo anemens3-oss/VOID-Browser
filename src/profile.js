@@ -1,3 +1,4 @@
+const widgetState = require("./widget-state");
 const hotkeys = {
   // Вкладки
   new: "Ctrl+KeyT",
@@ -64,7 +65,7 @@ const defaults = {
   theme: "dark",
   style: "Graphite",
   colorScheme: "default",
-  zen: true,
+  zen: false,
   designProfile: "void",
   collapsed: false,
   width: 236,
@@ -99,6 +100,13 @@ const defaults = {
   gestures: false,
   tracking: true,
   cookies: true,
+  thirdPartyCookies: true,
+  webRtcPolicy: "default_public_interface_only",
+  secureDns: "automatic",
+  proxyMode: "system",
+  proxyAddress: "",
+  blockedHosts: "",
+  gameMode: false,
   clock: true,
   clock24: true,
   date: true,
@@ -116,6 +124,7 @@ const defaults = {
   language: "ru",
   startupMode: "restore",
   verticalTabs: false,
+  braveToolbarHidden: false,
   tabPreview: true,
   bookmarksBar: false,
   adblockEnabled: true,
@@ -142,15 +151,30 @@ const defaults = {
   launchSplash: true,
   launchSound: false,
   launchVolume: 70,
+  voidHomeFont: "system",
+  voidHomeShape: "round",
+  voidHomeScale: 100,
+  voidHomeDensity: 100,
+  voidOutlineWidth: 1,
+  voidOutlineEnabled: false,
+  voidOutlineBright: 70,
+  voidOutlineAngle: 110,
+  voidOutlineMotion: false,
+  voidOutlineSpeed: 6,
+  voidOutlineDirection: "forward",
+  voidHomeLogo: false,
+  voidWeatherVisible: true,
   tabStyle: "standard",
   tabRadius: 8,
+  voidTabWidth: 210,
+  voidTabHeight: 32,
   tabCompact: false,
   tabPosition: "top",
   hideTabSearch: false,
   hideTabSeparators: false,
   tabWheelScroll: true,
   tabRmbWheelScroll: true,
-  tabDoubleClickClose: false,
+  tabDoubleClickClose: true,
   tabRightClickClose: false,
   tabHoverSwitch: false,
   tabAutoSleepMin: 0,
@@ -260,6 +284,8 @@ function clean(p = {}) {
     ["gxRamLimit", 0, 16],
     ["gxNetLimit", 0, 100],
     ["tabRadius", 0, 18],
+    ["voidTabWidth", 110, 320],
+    ["voidTabHeight", 24, 36],
     ["tabAutoSleepMin", 0, 120],
     ["bmMaxWidth", 60, 280],
     ["siteDarkIntensity", 20, 100],
@@ -268,12 +294,21 @@ function clean(p = {}) {
     ["voidLogo", 1, 4],
     ["launchAnim", 1, 4],
     ["launchVolume", 0, 100],
+    ["voidHomeScale", 70, 130],
+    ["voidHomeDensity", 50, 150],
+    ["voidOutlineWidth", 0, 4],
+    ["voidOutlineBright", 0, 100],
+    ["voidOutlineAngle", 0, 360],
+    ["voidOutlineSpeed", 2, 20],
   ])
     obj[k] = Math.max(min, Math.min(max, Math.round(obj[k])));
   for (let [k, allowed] of Object.entries({
     theme: ["system", "light", "dark"],
     designProfile: Object.keys(designProfiles),
     weatherUnit: ["C", "F"],
+    voidHomeFont: ["system", "serif", "mono"],
+    voidHomeShape: ["round", "soft", "square"],
+    voidOutlineDirection: ["forward", "reverse"],
     widgetSize: ["compact", "expanded"],
     widgetOrder: ["clock-first", "weather-first"],
     style: ["Dark", "Light", "Monochrome", "Graphite", "Custom", "Minimal", "Glass", "Loft", "Classic", "Night", "Paper"],
@@ -283,9 +318,12 @@ function clean(p = {}) {
     secret: [...Object.keys(engines), "Custom"],
     language: ["ru", "en"],
     startupMode: ["restore", "home", "blank"],
-    adblockLevel: ["standard", "aggressive"],
+    adblockLevel: ["standard", "aggressive", "maximum"],
+    webRtcPolicy: ["default", "default_public_interface_only", "disable_non_proxied_udp"],
+    secureDns: ["system", "automatic", "secure"],
+    proxyMode: ["system", "direct", "custom"],
     sidebarSide: ["left", "right"],
-    tabStyle: ["standard", "floating"],
+    tabStyle: ["standard", "floating", "square"],
     tabPosition: ["top", "bottom"],
     bmAlign: ["left", "center", "right"],
     dlSound: ["none", "chime", "ping", "soft", "crystal"],
@@ -296,6 +334,8 @@ function clean(p = {}) {
     aiProvider: ["openai", "openrouter", "deepseek", "groq", "ollama", "anthropic", "gemini", "custom"],
   }))
     if (!allowed.includes(obj[k])) obj[k] = defaults[k];
+  obj.proxyAddress = String(obj.proxyAddress || "").slice(0, 250);
+  obj.blockedHosts = String(obj.blockedHosts || "").slice(0, 12000);
   obj.siteDarkExclude = String(obj.siteDarkExclude || "").slice(0, 500);
   obj.dlExternalPath = String(obj.dlExternalPath || "").slice(0, 260);
   obj.chromiumFlags = String(obj.chromiumFlags || "").slice(0, 500);
@@ -370,7 +410,7 @@ const items = (a) =>
           url: safe(t.url),
           title: String(t.title || t.url).slice(0, 300),
           favicon: /^data:image\/(png|svg\+xml|x-icon|jpeg|webp);base64,[A-Za-z0-9+/=]{1,30000}$/.test(t?.favicon || "") ? t.favicon : "",
-          folder: String(t.folder || "").trim().slice(0, 60),
+            folder: String(t.folder || "").trim().slice(0, 300),
         }))
     : [];
 function cleanGradient(g) {
@@ -420,6 +460,7 @@ function profile(data = {}) {
       ? data.favorites.filter(Number.isInteger)
       : [],
     prefs: clean(data.prefs || data),
+    widgets: widgetState.clean(data.widgets),
     spaces,
     space: spaces[data.space] ? Number(data.space) : 0,
     bookmarks: items(data.bookmarks),
@@ -457,6 +498,7 @@ function profile(data = {}) {
         last: !!t?.last,
         pin: !!t?.pin,
         group: String(t?.group || "").slice(0, 30),
+        groupColor: ["#8ab4f8", "#e57373", "#ffb74d", "#81c784", "#ba91e8", "#80cbc4"].includes(t?.groupColor) ? t.groupColor : "",
         active: !!t?.active,
       })),
   };

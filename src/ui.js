@@ -1,5 +1,13 @@
 const $ = (id) => document.getElementById(id),
   cmd = window.void.command;
+let cachedWallName = "", cachedWallRequest;
+function wallpaperData(name) {
+  if (name !== cachedWallName) {
+    cachedWallName = name;
+    cachedWallRequest = cmd("wallData").catch(() => "");
+  }
+  return cachedWallRequest;
+}
 // Skip splash video by default for instant startup; play only when user opts in (prefs.launchSplash)
 const launch = $("launch"), launchVideo = $("launchVideo");
 const finishLaunch = () => { launch?.remove(); };
@@ -126,9 +134,30 @@ let s,
   drag,
   wall = "",
   article,
-  qr,
+  qr = "",
   zenPeeking = false,
   zenHideTimer = null;
+let qrUrl = "", qrRequest = 0;
+function loadPageQr() {
+  const image = $("pageQrImage"), status = $("pageQrStatus");
+  if (!image || !status) return;
+  const url = t?.url || "";
+  const request = ++qrRequest;
+  if (!/^https?:\/\//i.test(url)) { status.textContent = "QR доступен для страниц HTTP и HTTPS."; return; }
+  const display = (data) => {
+    if (request !== qrRequest || $("pageQrImage") !== image || t?.url !== url) return;
+    if (typeof data !== "string" || !data.startsWith("data:image/png;base64,")) {
+      status.textContent = "Не удалось создать QR-код.";
+      return;
+    }
+    qr = data; qrUrl = url;
+    image.src = data; image.hidden = false; status.textContent = "";
+  };
+  if (qrUrl === url && qr) { display(qr); return; }
+  cmd("qr").then(display).catch(() => {
+    if (request === qrRequest) status.textContent = "Не удалось создать QR-код.";
+  });
+}
 const lessons = [
   [
     "tabs",
@@ -209,6 +238,8 @@ function fitStrip() {
   arrows.forEach(el => el.hidden = true);
   const overflow = list.scrollWidth > list.clientWidth + 1;
   arrows.forEach(el => el.hidden = !overflow);
+  list.dataset.overflow = String(overflow);
+  if (!overflow) list.scrollLeft = 0;
   if (overflow) list.querySelector(".active")?.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
 }
 new ResizeObserver(fitStrip).observe($("strip"));
@@ -218,23 +249,31 @@ function tabList() {
   let a = s.tabs
     .filter((x) => x.space === s.space)
     .sort(
-      (a, b) =>
-        Number(!!b.pin) - Number(!!a.pin) ||
-        (a.group || "").localeCompare(b.group || ""),
+      (a, b) => Number(!!b.pin) - Number(!!a.pin),
     );
+  // Keep each group contiguous in its first-seen position.
+  const groupOrder = new Map();
+  a.forEach((x, i) => { if (x.group && !x.pin && !groupOrder.has(x.group)) groupOrder.set(x.group, i); });
+  const originalOrder = new Map(a.map((x, i) => [x.id, i]));
+  a.sort((x, y) => Number(!!y.pin) - Number(!!x.pin) ||
+    (x.pin ? originalOrder.get(x.id) : groupOrder.get(x.group) ?? originalOrder.get(x.id)) -
+    (y.pin ? originalOrder.get(y.id) : groupOrder.get(y.group) ?? originalOrder.get(y.id)) ||
+    originalOrder.get(x.id) - originalOrder.get(y.id));
   let group = "";
   return (
     '<div class="tabs">' +
     a
       .map((x) => {
+        const voidHome = p.designProfile === "void" && !x.url && !x.private;
         const tabIcon = x.loading ? icons["rotate-cw"]
+          : voidHome ? '<span class="newTabGlyph">' + icons.house + '</span>'
           : !x.url ? '<span class="newTabGlyph">' + (icons.compass || icons.globe) + '</span>'
           : x.favicon ? '<img class="favicon" alt="" src="' + esc(x.favicon) + '">'
           : x.private ? icons.glasses : icons.globe;
         let g =
           x.group && x.group !== group
-            ? '<button type="button" class="group" data-act="toggleGroup" data-val="' + esc(x.group) +
-              '" aria-expanded="' + !collapsedGroups.has(x.group) + '" title="Свернуть или развернуть группу">' +
+            ? '<button type="button" draggable="true" class="group" data-drag-group="' + esc(x.group) + '" data-act="toggleGroup" data-val="' + esc(x.group) +
+              '" style="--group-color:' + (["#8ab4f8", "#e57373", "#ffb74d", "#81c784", "#ba91e8", "#80cbc4"].includes(x.groupColor) ? x.groupColor : "#8ab4f8") + '" aria-expanded="' + !collapsedGroups.has(x.group) + '" title="Свернуть или развернуть группу">' +
               (collapsedGroups.has(x.group) ? icons["chevron-right"] : icons["chevron-down"]) +
               '<span class="cut">' + esc(x.group) + '</span></button>'
             : "";
@@ -248,7 +287,7 @@ function tabList() {
           (x.id === t.id ? "active" : "") +
           (x.loading ? " loading" : "") +
           '">' +
-          btn("select", "", x.url || "Новая вкладка", x.title || x.url || "Новая вкладка", x.id)
+          btn("select", "", x.url || (voidHome ? "Главная" : "Новая вкладка"), voidHome ? "Главная" : x.title || x.url || "Новая вкладка", x.id)
             .replace("<button",'<button aria-pressed="'+(x.id===t.id)+'"')
             .replace('<span class="cut">', tabIcon + '<span class="cut">') +
           btn("close", "x", "Закрыть", "", x.id).replace("<button",'<button aria-label="Закрыть вкладку '+esc(x.title||"Новая вкладка")+'"') +
@@ -533,6 +572,12 @@ function openCustomHotkeyModal(editId = "") {
       errEl.textContent = "Назначьте хотя бы одно сочетание клавиш.";
       return;
     }
+    const owners = buildHotkeyOwners(p);
+    if ((shortcut && shortcut === altShortcut) || [shortcut, altShortcut].some(k =>
+      k && (WIN_RESERVED_KEYS[k] || (owners[k] || []).some(id => !ex || ![ "custom:" + ex.id, "custom:" + ex.id + ":alt" ].includes(id))))) {
+      errEl.textContent = "Сочетание занято или зарезервировано. Выберите другое.";
+      return;
+    }
     const nextItem = {
       id: ex?.id || ("ch_" + Date.now().toString(36)),
       label: label || target || actionType,
@@ -632,6 +677,8 @@ function render(next, force = false) {
   const wallBg = sp.wall || "";
   const appBg = $("appBg");
   if (appBg) {
+    const wallChanged = appBg.dataset.wallName !== wallBg;
+    appBg.dataset.wallName = wallBg;
     appBg.style.filter = "";
     if (wallBg === "gradient" && sp.gradient && typeof buildGradientCss === "function") {
       const gCss = buildGradientCss(sp.gradient);
@@ -649,7 +696,9 @@ function render(next, force = false) {
       appBg.style.backgroundColor = wallBg;
     } else if (wallBg.startsWith("wall-")) {
       appBg.style.backgroundColor = "#0b1120";
-      cmd("wallData").then((u) => { if (u) appBg.style.backgroundImage = 'url("' + u + '")'; });
+      if (wallChanged) wallpaperData(wallBg).then((u) => {
+        if (u && s.spaces[s.space].wall === wallBg) appBg.style.backgroundImage = 'url("' + u + '")';
+      });
     } else {
       // Rich default aurora/twilight gradient for Start Page backdrop (desktop shows through Acrylic chrome when Glass is ON)
       appBg.style.backgroundImage =
@@ -666,6 +715,7 @@ function render(next, force = false) {
     isLightStyle ? "" : "dark",
     side ? "vertical" : unifiedDesignProfile(p) ? "unified" : "horizontal",
     "profile-" + p.designProfile,
+    p.designProfile === "void" && (!wallBg || wallBg === "art-0") ? "voidDefaultWall" : "",
     "scheme-" + (p.colorScheme || "default"),
     sp.style,
     isGlass ? "Glass" : "",
@@ -675,23 +725,26 @@ function render(next, force = false) {
     p.designProfile === "zen" && p.collapsed ? "zenCompact" : "",
     p.designProfile === "zen" && p.collapsed && zenPeeking ? "zenPeek" : "",
     p.designProfile === "zen" && t.url && !s.panel && !t.error ? "zenWeb" : "",
-    p.motion && !p.reducedMotion ? "" : "still",
+    p.motion && !p.reducedMotion && !p.gameMode ? "" : "still",
     p.highContrast ? "highContrast" : "",
     String(s.material || "").startsWith("Acrylic") ? "acrylic" : "",
     t.private ? "stealth" : "",
-    p.tabStyle === "floating" ? "tabStyle-floating" : "",
+    p.tabStyle === "floating" ? "tabStyle-floating" : p.tabStyle === "square" ? "tabStyle-square" : "",
     p.tabCompact ? "tabCompact" : "",
     !side && p.tabPosition === "bottom" && p.designProfile === "void" ? "tabPosBottom" : "",
     p.hideTabSearch ? "hideTabSearch" : "",
     p.hideTabSeparators ? "hideTabSeparators" : "",
+    p.designProfile === "brave" && p.braveToolbarHidden ? "braveToolbarHidden" : "",
   ].filter(Boolean).join(" ");
   let css = {
     "--tint": p.tint,
-    "--top-chrome": (side ? 0 : (topChromeMap[p.designProfile] || 76)) + "px",
+    "--top-chrome": (side ? 0 : (p.designProfile === "brave" && p.braveToolbarHidden ? 38 : (topChromeMap[p.designProfile] || 76))) + "px",
     "--side": (p.designProfile === "zen" ? (p.collapsed ? 0 : Math.min(p.width, 188)) : (mini ? 56 : p.width)) + "px",
     "--density": p.density + "px",
     "--r": p.radius + "px",
     "--tab-radius": (p.tabRadius ?? 8) + "px",
+    "--void-tab-width": (p.voidTabWidth ?? 210) + "px",
+    "--void-tab-height": (p.voidTabHeight ?? 32) + "px",
     "--accent": p.accent,
     "--alpha": p.alpha + "%",
     "--grain": String(p.grain / 100),
@@ -704,7 +757,18 @@ function render(next, force = false) {
     "--custom-ink": p.customInk,
     "--custom-line": p.customLine,
     "--custom-accent": p.customAccent,
+    "--void-scale": String(p.voidHomeScale / 100),
+    "--void-density": String(p.voidHomeDensity / 100),
+    "--void-outline-width": p.voidOutlineWidth + "px",
+    "--void-outline-bright": p.voidOutlineBright + "%",
+    "--void-outline-angle": p.voidOutlineAngle + "deg",
+    "--void-outline-speed": p.voidOutlineSpeed + "s",
+    "--void-outline-direction": p.voidOutlineDirection === "reverse" ? "reverse" : "normal",
+    "--void-font": p.voidHomeFont === "serif" ? "Georgia, serif" : p.voidHomeFont === "mono" ? "Consolas, monospace" : '"Segoe UI Variable", "Segoe UI", sans-serif',
+    "--void-home-radius": p.voidHomeShape === "round" ? "999px" : p.voidHomeShape === "soft" ? "12px" : "2px",
   };
+  document.body.classList.toggle("voidOutlineMotion", !!(p.voidOutlineMotion && p.motion && !p.reducedMotion));
+  document.body.classList.toggle("voidOutlineEnabled", !!p.voidOutlineEnabled);
   for (let k in css) document.body.style.setProperty(k, css[k]);
   $("welcome").hidden = s.welcomed;
   if (!s.welcomed) {
@@ -762,6 +826,7 @@ function render(next, force = false) {
     btn("home", "house", "Стартовая");
   const railKey = JSON.stringify([
     p.designProfile,
+    p.braveToolbarHidden,
     p.voidLogo || 1,
     side,
     [...collapsedGroups],
@@ -813,6 +878,9 @@ function render(next, force = false) {
         tabList() +
         btn("scrollTabs", "chevron-right", "Прокрутить вправо", "", "180", "tabScrollBtn") +
         btn("new", "plus", tr("newTab")) +
+        (p.designProfile === "brave"
+          ? btn("toggleBraveToolbar", p.braveToolbarHidden ? "chevron-down" : "arrow-up", p.braveToolbarHidden ? "Показать панель Brave" : "Скрыть панель Brave", "", "", "braveToolbarToggle")
+          : "") +
         btn(
           "panel",
           "folder",
@@ -837,11 +905,13 @@ function render(next, force = false) {
   }
   updateMiniPlayer(side, mini, bar);
   let n = $("nav");
-  let mode = side && !mini ? "side" : "top";
+  // A collapsed vertical rail still needs the side-toolbar layout. Switching to
+  // the horizontal toolbar spreads controls across the page during collapse.
+  let mode = side ? "side" : "top";
   const langKey = p.language || "ru";
   if (n.dataset.mode !== mode + ":" + p.designProfile + ":" + langKey) {
     n.dataset.mode = mode + ":" + p.designProfile + ":" + langKey;
-    const formHtml = '<form><span id="security" class="flex"></span><input id="address" placeholder="' + (p.designProfile === "zen" ? "Search..." : tr("searchPlaceholder")) + '" spellcheck="false" autocomplete="off" aria-controls="suggest"><div id="suggest" class="suggestBox" role="listbox" hidden></div></form>';
+    const formHtml = '<form><span id="security" class="flex"></span><input id="address" placeholder="' + tr("searchPlaceholder") + '" spellcheck="false" autocomplete="off" aria-controls="suggest"><div id="suggest" class="suggestBox" role="listbox" hidden></div></form>';
     const tbHtml = (profileToolbar[p.designProfile] || profileToolbar.void).map((k) => toolbarButton(k, design)).join("");
     if (mode === "side") {
       n.innerHTML =
@@ -854,7 +924,7 @@ function render(next, force = false) {
   }
   const pinnedExts = (s.extensions || []).filter((x) => x.enabled && x.pinned !== false);
   const extSig = pinnedExts.map((x) => x.id + ":" + (x.iconData ? 1 : 0)).join("|");
-  const extMarkup = pinnedExts.slice(0, 6).map((x) =>
+  const extMarkup = pinnedExts.map((x) =>
     '<button type="button" class="extTbBtn" data-act="extToolbarOpen" data-val="' + esc(x.id) + '" data-ext-ctx="' + esc(x.id) + '" title="' + esc(x.name + " · ПКМ — меню") + '" aria-label="' + esc(x.name) + '">' +
     (x.iconData ? '<img src="' + esc(x.iconData) + '" alt="">' : icons.puzzle) +
     '</button>'
@@ -996,11 +1066,12 @@ function render(next, force = false) {
         : t.url
           ? ""
           : renderProfileStartPage(design, s, p, t, catalog) + (typeof tutorialUpdateNoticeHtml === "function" ? tutorialUpdateNoticeHtml(s) : "");
+    if (s.panel === "qr") loadPageQr();
     filterTiles();
     if ($("wall") && wallBg.startsWith("wall-")) {
-      cmd("wallData").then((u) => {
+      wallpaperData(wallBg).then((u) => {
         const wEl = $("wall");
-        if (wEl && u) {
+        if (wEl && u && s.spaces[s.space].wall === wallBg) {
           wEl.style.backgroundSize = p.fit || "cover";
           wEl.style.backgroundPosition = p.position || "center";
           wEl.style.backgroundImage = 'url("' + u + '")';
@@ -1039,13 +1110,6 @@ function render(next, force = false) {
             action("clearSite", "Очистить данные сайта");
       });
     }
-    if ($("wall")) {
-      let el = $("wall");
-      if (sp.wall?.startsWith("wall-"))
-        cmd("wallData").then(
-          (url) => (el.style.backgroundImage = 'url("' + url + '")'),
-        );
-    }
     if ($("weather")) weatherNow();
     if ($("gradCanvas") && typeof initGradientEditor === "function") initGradientEditor();
     if ($("settingsImportList")) loadBrowserImporter($("settingsImportList"));
@@ -1061,6 +1125,7 @@ function render(next, force = false) {
       $("reader").textContent = article?.text || "Текст статьи не найден";
     tick();
   }
+  VoidWidgets.mount();
   tick();
   if (previous !== t.id && !t.url && !s.panel) $("address").focus();
   previous = t.id;
@@ -1081,9 +1146,20 @@ async function weatherNow() {
   el.textContent = "Проверяем погоду…";
   const result = await cmd("weather");
   if (!el.isConnected) return;
-  if (!result || result.error) { el.textContent = result?.error || "Погода недоступна. Проверьте соединение."; return; }
+  if (!result || result.error) {
+    el.textContent = result?.error || "Погода недоступна. Проверьте соединение.";
+    const retry = document.createElement("button");
+    retry.type = "button"; retry.textContent = "Повторить";
+    retry.onclick = () => { void weatherNow(); };
+    el.append(retry); return;
+  }
   const unit = p.weatherUnit === "F" ? "°F" : "°C";
   const icon = result.code === 0 ? "sun" : result.code <= 3 ? "cloud-sun" : result.code <= 48 ? "cloud-fog" : result.code <= 82 ? "cloud-rain" : result.code <= 86 ? "cloud-snow" : "cloud-lightning";
+  if (p.designProfile === "void") {
+    el.innerHTML = '<div class="voidWeatherMain"><strong>' + esc(result.temperature) + unit + '</strong>' + (icons[icon] || icons["cloud-sun"] || "") + '</div><span>' + esc(result.description) + '</span><small>Ощущается ' + esc(result.feels) + unit + (result.stale ? ' · сохранённые данные' : '') + '</small><button type="button" class="voidCity" data-act="weatherSetup">' + esc(result.city) + ' · Изменить</button>' +
+      (result.forecast?.length ? '<div class="voidForecast" aria-label="Ближайшие часы">' + result.forecast.map(n => '<span>' + (icons["cloud"] || "") + esc(n) + unit + '</span>').join("") + '</div>' : "");
+    return;
+  }
   el.innerHTML = '<strong>' + icons[icon] + esc(result.city) + ' · ' + esc(result.temperature) + unit + '</strong><span>' + esc(result.description) + (result.stale ? ' · сохранённые данные' : '') + '</span><small>Ощущается ' + esc(result.feels) + unit + ' · Влажность ' + esc(result.humidity) + '% · Ветер ' + esc(result.wind) + ' км/ч</small>' + (p.widgetSize === "expanded" ? '<small>Ближайшие часы: ' + result.forecast.map(x => esc(x) + unit).join(' · ') + '</small>' : '');
 }
 setInterval(() => {
@@ -1103,9 +1179,8 @@ async function loadBrowserImporter(box) {
     '<label><input type="checkbox" data-imp-cat="bookmarks"' + (importCats.bookmarks ? ' checked' : '') + '><span>Закладки</span></label>' +
     '<label><input type="checkbox" data-imp-cat="history"' + (importCats.history ? ' checked' : '') + '><span>История</span></label>' +
     '<label><input type="checkbox" data-imp-cat="settings"' + (importCats.settings ? ' checked' : '') + '><span>Поисковик и старт</span></label>' +
-    '<label class="impDisabled" title="Пароли зашифрованы ОС (DPAPI/App-Bound Encryption) и не копируются во временные файлы"><input type="checkbox" disabled><span>Пароли (зашифрованы ОС)</span></label>' +
     '</div>' +
-    '<small style="color:var(--muted);display:block;margin:6px 0 8px">Данные добавляются без перезаписи существующих. Пароли и зашифрованные cookie не копируются ради безопасности.</small>' +
+    '<small style="color:var(--muted);display:block;margin:6px 0 8px">Данные добавляются без перезаписи. Для паролей используйте экспорт CSV из исходного браузера.</small>' +
     '<div class="importGrid">' +
     (list || []).map((b) =>
       '<button type="button" class="importBrowserBtn" data-act="doBrowserImport" data-val="' + esc(b.id) + '"' + (b.available ? '' : ' disabled') + ' title="' + esc(b.note || '') + '">' +
@@ -1126,12 +1201,37 @@ async function loadBrowserImporter(box) {
     '</div>' +
     '</div>';
 }
-function rows(a, del = false) {
+function openPasswordVault() {
+  document.querySelector("dialog.passwordVaultDlg")?.remove();
+  const dlg=document.createElement("dialog");dlg.className="aiDlg narrow passwordVaultDlg";
+  dlg.innerHTML='<div class="aiDlgBody"><h3>Пароли VOID</h3><input type="search" placeholder="Поиск сайта или имени"><div class="vaultRows" style="max-height:45vh;overflow:auto"></div><p role="status"></p><button type="button" class="btn">Закрыть</button></div>';
+  const search=dlg.querySelector("input"),rows=dlg.querySelector(".vaultRows"),status=dlg.querySelector("[role=status]");
+  let generation=0,timer;
+  async function refresh(){
+    const n=++generation,res=await cmd("vaultList",search.value);
+    if(n!==generation)return;
+    rows.replaceChildren();
+    if(!res.ok){status.textContent=res.error;return;}
+    status.textContent=res.items.length ? "Показано: "+res.items.length : "Записей нет";
+    for(const item of res.items){
+      const row=document.createElement("div");row.className="row";
+      const label=document.createElement("span");label.className="grow";label.textContent=item.url+" · "+item.username;
+      const copy=document.createElement("button");copy.type="button";copy.className="btn sm";copy.textContent="Копировать";
+      copy.onclick=async()=>{const r=await cmd("vaultCopy",item.id);status.textContent=r.ok?"Пароль скопирован на 30 секунд.":"Не удалось скопировать.";};
+      row.append(label,copy);rows.append(row);
+    }
+  }
+  search.oninput=()=>{clearTimeout(timer);timer=setTimeout(refresh,200);};
+  dlg.querySelector("button").onclick=()=>dlg.close();
+  dlg.onclose=()=>{clearTimeout(timer);dlg.remove();};
+  document.body.append(dlg);dlg.showModal();refresh();
+}
+function rows(a, del = false, searchable = false) {
   return (
     a
       .map(
         (x) =>
-          '<div class="row">' +
+          '<div class="row"' + (searchable ? ' data-history-row data-history-text="' + esc((x.title || "") + " " + (x.url || "")) + '"' : '') + '>' +
           '<button type="button" class="grow rowSiteBtn" data-act="go" data-val="' + esc(x.url) + '" title="' + esc(x.url) + '">' +
           (typeof renderSiteLogo === "function" ? renderSiteLogo(x, "rowSiteLogo") : icons.globe) +
           '<span class="cut">' + esc(x.title || x.url) + '</span></button>' +
@@ -1226,6 +1326,8 @@ function panels() {
         '<div class="actionRow" style="margin-top:10px">' +
         action("import", tr("importHtml"), "folder-open") +
         action("export", tr("exportHtml"), "share") +
+        action("vaultImport", "Импорт паролей CSV", "lock-keyhole") +
+        action("vaultView", "Пароли VOID", "lock-keyhole") +
         panel("bookmarks", "Открыть закладки", "bookmark") +
         '</div>';
       break;
@@ -1253,7 +1355,7 @@ function panels() {
       break;
     case "tabPrefs":
       body =
-        field("tabStyle", "Стиль вкладок", ["standard", "floating"]) +
+        field("tabStyle", "Форма вкладок", p.designProfile === "void" ? ["standard", "floating", "square"] : ["standard", "floating"]) +
         field("tabRadius", "Скругление вкладок, px", [0, 18]) +
         field("tabCompact", "Компактный режим вкладок") +
         field("tabPosition", "Положение полосы вкладок (VOID Classic)", ["top", "bottom"]) +
@@ -1293,11 +1395,9 @@ function panels() {
         '<div class="adblockStatsGrid">' +
         '<div class="adblockStatCard"><b>' + (ab.blockedSession || 0) + '</b><span>За сессию</span></div>' +
         '<div class="adblockStatCard"><b>' + (ab.blockedTotal || 0) + '</b><span>Всего заблокировано</span></div>' +
-        '<div class="adblockStatCard"><b>' + esc(ab.savedText || "0 КБ") + '</b><span>Трафик сэкономлен</span></div>' +
-        '<div class="adblockStatCard"><b>' + esc(ab.timeSavedText || "0 с") + '</b><span>Время сэкономлено</span></div>' +
         '</div>' +
         field("adblockEnabled", "Включить блокировку рекламы и трекеров") +
-        field("adblockLevel", "Уровень фильтрации", ["standard", "aggressive"]) +
+        field("adblockLevel", "Уровень фильтрации", ["standard", "aggressive", "maximum"]) +
         '<h3>Белый список сайтов</h3>' +
         ((ab.whitelist || []).length
           ? (ab.whitelist || []).map((h) => '<span class="ruleTag">' + esc(h) + ' <button type="button" data-act="adblockToggleSite" data-val="' + esc(h) + '" aria-label="Убрать">' + icons.x + '</button></span>').join("")
@@ -1309,9 +1409,14 @@ function panels() {
     }
     case "security":
       body =
-        field("httpsOnly", "Предупреждать о незащищённом HTTP") +
+        field("httpsOnly", "Переходить на HTTPS вместо HTTP") +
         field("blockPopups", "Блокировать всплывающие окна") +
-        field("safeBrowsing", "Безопасный просмотр и проверка адресов") +
+        field("safeBrowsing", "Предупреждать о подозрительных адресах") +
+        field("webRtcPolicy", "WebRTC: доступ к сетевым интерфейсам", ["default", "default_public_interface_only", "disable_non_proxied_udp"]) +
+        field("secureDns", "DNS over HTTPS (после перезапуска)", ["system", "automatic", "secure"]) +
+        field("blockedHosts", "Локальный список опасных доменов через запятую") +
+        field("proxyMode", "Прокси (system учитывает VPN)", ["system", "direct", "custom"]) +
+        field("proxyAddress", "Прокси URL без пароля, например socks5://host:1080") +
         field("doNotTrack", "Отправлять заголовок Do Not Track") +
         field("clearOnExit", "Очищать кэш при выходе") +
         panel("privacy", "Разрешения сайтов и cookie", "shield-check");
@@ -1339,6 +1444,7 @@ function panels() {
     case "perf":
       body =
         '<div id="metrics"></div>' +
+        field("gameMode", "Игровой режим: меньше анимаций, сон фоновых вкладок через 5 минут") +
         field("gxRamLimit", "Лимит RAM (Opera GX Control), ГБ (0 — выкл)", [0, 16]) +
         field("gxCpuLimit", "Лимит CPU (Opera GX Control), % (0 — выкл)", [0, 100]) +
         field("gxNetLimit", "Лимит сети (Opera GX Control), Мб/с (0 — выкл)", [0, 100]) +
@@ -1567,7 +1673,7 @@ function panels() {
       body =
         modeControl() +
         '<h3>Логотип и запуск</h3>' +
-        '<p class="muted">Выбор логотипа автоматически меняет иконку окна, панели задач, боковой панели и привязанную анимацию запуска (1↔1, 2↔2, 3↔3, 4↔4).</p>' +
+        '<p class="muted">Выбор меняет логотип интерфейса и анимацию запуска. Windows использует фирменную иконку VOID Logo 1.</p>' +
         '<div class="brandLogoGrid">' +
         logoChoices.map(([num, title, sub]) =>
           '<button type="button" class="brandLogoCard' + (curLogo === num ? ' on' : '') + '" data-act="setVoidLogo" data-val="' + num + '">' +
@@ -1624,6 +1730,22 @@ function panels() {
         "</div>" +
         field("fit", "Масштаб", ["cover", "contain", "auto"]) +
         "<h3>Стартовая страница</h3>" +
+        '<button type="button" class="btn" data-w-action="settings">Настроить виджеты</button>' +
+        field("voidHomeFont", "Шрифт VOID Original", ["system", "serif", "mono"]) +
+        field("voidTabWidth", "Ширина вкладок VOID Original, px", [110, 320]) +
+        field("voidTabHeight", "Высота вкладок VOID Original, px", [24, 36]) +
+        field("voidHomeShape", "Форма поиска и быстрых кнопок VOID", ["round", "soft", "square"]) +
+        field("voidHomeScale", "Размер элементов VOID, %", [70, 130]) +
+        field("voidHomeDensity", "Плотность фона VOID, %", [50, 150]) +
+        field("voidHomeLogo", "Название VOID на стартовой странице") +
+        field("voidWeatherVisible", "Показывать погоду в VOID Original") +
+        field("voidOutlineEnabled", "Контур поиска VOID") +
+        field("voidOutlineWidth", "Толщина контура VOID, px", [0, 4]) +
+        field("voidOutlineBright", "Яркость контура VOID, %", [0, 100]) +
+        field("voidOutlineAngle", "Угол контура VOID", [0, 360]) +
+        field("voidOutlineMotion", "Анимация контура VOID") +
+        field("voidOutlineSpeed", "Период анимации VOID, с", [2, 20]) +
+        field("voidOutlineDirection", "Направление анимации VOID", ["forward", "reverse"]) +
         field("clock", "Время и дата") +
         field("clock24", "24-часовой формат") +
         field("date", "Показывать дату") +
@@ -1712,12 +1834,15 @@ function panels() {
         '<div id="siteInfo"></div>' +
         field("tracking", "Блокировать известные домены трекеров") +
         field("cookies", "Разрешить HTTP cookies") +
+        field("thirdPartyCookies", "Разрешить сторонние cookies") +
         "<p>За этот запуск заблокировано запросов в обычных вкладках — " +
         s.blocked +
         "</p><h3>Разрешения до выхода (камера/микрофон раздельно)</h3>" +
         (s.allowed
           .map((x) => action("revoke", "Отозвать · " + x, "", x))
           .join("") || "Нет разрешений") +
+        '<h3>Заблокированные уведомления</h3>' +
+        ((s.blockedNotifications || []).map(x => action("unblockNotification", "Сбросить · " + x, "", x)).join("") || "Нет блокировок") +
         '<h3>Локальные данные</h3><div class="flex">' +
         action("clearHistory", "Удалить историю") +
         action("clear", "Очистить данные сайтов") +
@@ -1747,7 +1872,11 @@ function panels() {
       body =
         '<input id="name" placeholder="Название группы" value="' +
         esc(t.group) +
-        '">' +
+        '"><div class="groupPalette" role="radiogroup" aria-label="Цвет группы">' +
+        ["#8ab4f8", "#e57373", "#ffb74d", "#81c784", "#ba91e8", "#80cbc4"].map((color, index) =>
+          '<label title="Цвет ' + (index + 1) + '"><input type="radio" name="groupColor" value="' + color + '"' +
+          (color === (t.groupColor || "#8ab4f8") ? ' checked' : '') +
+          '><span style="background:' + color + '"></span></label>').join("") + '</div>' +
         action("group", "Применить");
       break;
     case "tabs":
@@ -1821,7 +1950,10 @@ function panels() {
       break;
     }
     case "history":
-      body = action("clearHistory", "Очистить") + rows(s.history);
+      body = '<label class="historySearchLabel" for="historyFilter">' + (p.language === "en" ? "Search history" : "Найти в истории") + '</label>' +
+        '<input id="historyFilter" type="search" placeholder="' + (p.language === "en" ? "Title or address" : "Название или адрес") + '" autocomplete="off">' +
+        action("clearHistory", p.language === "en" ? "Clear history" : "Очистить") + rows(s.history, false, true) +
+        '<p id="historyFilterEmpty" class="muted" hidden>' + (p.language === "en" ? "No matching pages" : "Совпадений нет") + '</p>';
       break;
     case "bookmarks": {
       const folders = [...new Set((s.bookmarks || []).map((b) => b.folder || "").filter(Boolean))].sort();
@@ -1851,6 +1983,8 @@ function panels() {
         action("openBrowserImport", tr("importBrowser"), "download") +
         action("import", tr("importHtml"), "folder-open") +
         action("export", tr("exportHtml"), "share") +
+        action("vaultImport", "Импорт паролей CSV", "lock-keyhole") +
+        action("vaultView", "Пароли VOID", "lock-keyhole") +
         '</div>' +
         '<div id="browserImportList"></div>' +
         '<div class="bmCards">' +
@@ -1883,7 +2017,10 @@ function panels() {
         'px"><p id="reader"></p></div>';
       break;
     case "qr":
-      body = '<img src="' + esc(qr) + '">';
+      body = '<div class="pageQr"><img id="pageQrImage" alt="QR-код страницы" hidden><p id="pageQrStatus" role="status">Создание QR-кода…</p>' +
+        '<p class="pageQrUrl">' + esc(t?.url || "") + '</p><div class="actionRow">' +
+        action("qrZoom","Увеличить") + action("qrSave","Сохранить PNG") + action("qrCopy","Копировать ссылку") +
+        '</div><dialog id="pageQrDialog" class="pageQrDialog"><img alt="Увеличенный QR-код"><button type="button" class="btn" data-act="qrClose">Закрыть</button></dialog></div>';
       break;
   }
   if (sections.some((x) => x[0] === s.panel) || ["amo", "adblock", "security", "keys", "search", "startup", "language", "accessibility", "mediaPrefs", "settings", "import"].includes(s.panel))
@@ -1903,9 +2040,28 @@ document.onclick = async (e) => {
   let b = e.target.closest("[data-act]");
   if (!b) return;
   let { act: a, val: v } = b.dataset;
+  if (a === "focus") { $("surface").querySelector(".home .search input")?.focus(); return; }
+  if (a === "weatherSetup") {
+    const dialog = document.createElement("dialog");
+    dialog.className = "quickBmDlg";
+    dialog.innerHTML = '<h3>Погода</h3><form><label for="voidWeatherCity">Город</label><input id="voidWeatherCity" required minlength="2" maxlength="60" placeholder="Например, Берлин" value="' + esc(p.weatherCity || "") + '"><p>Для прогноза название города передаётся Open-Meteo.</p><div class="flex"><button type="button" class="btn">Отмена</button><button type="submit" class="btn">Сохранить</button></div></form>';
+    dialog.querySelector('button[type="button"]').onclick = () => dialog.close();
+    dialog.querySelector("form").onsubmit = async (event) => {
+      event.preventDefault();
+      const city = dialog.querySelector("input").value.trim();
+      if (!/^[\p{L}\p{M} .'-]{2,60}$/u.test(city)) { dialog.querySelector("input").setCustomValidity("Введите название города"); dialog.querySelector("input").reportValidity(); return; }
+      await cmd("prefs", { weather: true, weatherCity: city });
+      dialog.close();
+    };
+    dialog.querySelector("input").oninput = (event) => event.target.setCustomValidity("");
+    dialog.onclose = () => dialog.remove();
+    document.body.append(dialog); dialog.showModal(); return;
+  }
   if (a === "metrics") return updateMetrics();
   if (a === "aiToggleDrawer") { if (typeof toggleAiDrawer === "function") toggleAiDrawer(); return; }
   if (a === "aiOpenSettings") { if (typeof toggleAiDrawer === "function") toggleAiDrawer(false); cmd("panel", "ai"); return; }
+  if (a === "aiVoiceSettings") { if (typeof showAiVoiceSettings === "function") showAiVoiceSettings(); return; }
+  if (a === "aiVoiceStop") { window.voidVoice?.stop(); return; }
   if (a === "aiCloseDrawer") { if (typeof toggleAiDrawer === "function") toggleAiDrawer(false); return; }
   if (a === "aiQuick") { if (typeof sendAiPrompt === "function") sendAiPrompt(v); return; }
   if (a === "aiTaskQuick") {
@@ -2263,6 +2419,12 @@ document.onclick = async (e) => {
     if (box) loadBrowserImporter(box);
     return;
   }
+  if (a === "vaultImport") {
+    const r=await cmd("vaultImport");
+    if(!r.canceled)alert(r.ok ? "Добавлено: "+r.added+". Пропущено: "+r.skipped+"." : r.error || "Ошибка импорта");
+    return;
+  }
+  if (a === "vaultView") { openPasswordVault(); return; }
   if (a === "doBrowserImport") {
     const prog = $("importProg");
     if (prog) { prog.hidden = false; prog.querySelector("i").style.width = "35%"; }
@@ -2343,10 +2505,11 @@ document.onclick = async (e) => {
   if (a === "adblockRemoveRule") { await cmd("adblockRemoveRule", v); render(await cmd("state"), true); return; }
   if (a === "adblockToggleSite") { await cmd("adblockToggleSite", v); render(await cmd("state"), true); return; }
   if (a === "toggleVertical") return cmd("prefs", { verticalTabs: !p.verticalTabs });
+  if (a === "toggleBraveToolbar" && p.designProfile === "brave") return cmd("prefs", { braveToolbarHidden: !p.braveToolbarHidden });
   if (a === "splitToggle") return cmd("split", s.tabs.find((x) => x.space === s.space && x.id !== t.id && x.url)?.id || 0);
   if (a === "panel" && v === "media") {
     const r = b.getBoundingClientRect();
-    return cmd("mediaMenu", { x:r.x, y:r.y, height:r.height });
+    return cmd("mediaMenu", { x:r.x, y:r.y, width:r.width, height:r.height });
   }
   if (a === "panel" && b.closest("#nav,#rail,#strip,#dock") && ["history","bookmarks","downloads","tabs","studio","settings","profile","store"].includes(v)) {
     const r = b.getBoundingClientRect();
@@ -2358,7 +2521,9 @@ document.onclick = async (e) => {
   if (a === "hideMedia") { hiddenMedia.add(+v); $("rail")._key = null; render(s, true); return; }
   if (a === "player") {
     let [id, op, value] = v.split("|");
-    return cmd("mediaAction", { id: +id, op, value: +value });
+    const result = await cmd("mediaAction", { id: +id, op, value: +value });
+    if (op === "pip" && result === false) alert("Картинка в картинке недоступна на этой странице.");
+    return;
   }
   if (a === "panel") {
     colorFilter = "";
@@ -2468,13 +2633,19 @@ document.onclick = async (e) => {
   if (a === "backupTabs") return cmd("backup", true);
   if (a === "backup") return cmd("backup", false);
   if (a === "import") {
-    let raw = await cmd("import");
-    if (!raw) return;
-    let doc = new DOMParser().parseFromString(raw, "text/html");
-    let links = [...doc.querySelectorAll("a[href]")]
-      .filter((a) => /^https?:\/\//i.test(a.getAttribute("href")))
-      .map((a) => ({ url: a.href, title: a.textContent }));
-    await cmd("merge", links);
+    try {
+      const raw = await cmd("import");
+      if (!raw) return;
+      const parsed = parseBookmarkExport(raw);
+      const result = await cmd("importBookmarks", parsed);
+      lastImportMsg = {ok:true,text:"Добавлено: " + result.added + ". Пропущено: " + result.skipped + ". Ошибок: " + result.failed + "."};
+    } catch (e) {
+      lastImportMsg = {ok:false,text:"Не удалось импортировать файл: " + (e.message || "неверный формат")};
+    }
+    render(await cmd("state"), true);
+    const status = document.querySelector(".importStatus");
+    if (status) status.textContent = lastImportMsg.text;
+    else alert(lastImportMsg.text);
     return;
   }
   if (a === "pip") {
@@ -2487,15 +2658,26 @@ document.onclick = async (e) => {
     return cmd("panel", "reader");
   }
   if (a === "qr") {
-    qr = await cmd("qr");
     return cmd("panel", "qr");
+  }
+  if (a === "qrZoom") {
+    const image = $("pageQrImage"), dlg = $("pageQrDialog");
+    if (image?.src && !image.hidden && dlg) { dlg.querySelector("img").src = image.src; dlg.showModal(); }
+    return;
+  }
+  if (a === "qrClose") { $("pageQrDialog")?.close(); return; }
+  if (a === "qrSave" || a === "qrCopy") {
+    const result = await cmd(a);
+    if (!result?.canceled && $("pageQrStatus")) $("pageQrStatus").textContent =
+      result?.ok ? (a === "qrCopy" ? "Ссылка скопирована." : "QR-код сохранён.") : result?.error || "Действие недоступно.";
+    return;
   }
   if (a === "dl") {
     let [id, op] = v.split(" ");
     return cmd("download", { id: +id, op });
   }
   if (a === "group") {
-    await cmd("group", { id: t.id, name: $("name").value });
+    await cmd("group", { id: t.id, name: $("name").value, color: document.querySelector('input[name="groupColor"]:checked')?.value });
     return cmd("panel", "");
   }
   if (["rename", "create"].includes(a)) {
@@ -2589,8 +2771,9 @@ document.onkeydown = (e) => {
   const dup = (owners[key] || []).filter((x) => x !== selfTag);
   const msgs = [];
   if (WIN_RESERVED_KEYS[key]) msgs.push(`Сочетание ${fmtKeyLabel(key)} зарезервировано Windows (${WIN_RESERVED_KEYS[key]}).`);
-  if (dup.length) msgs.push(`Сочетание ${fmtKeyLabel(key)} уже назначено (${dup.length}). Сохранено с предупреждением — очистите или измените дубликат.`);
+  if (dup.length) msgs.push(`Сочетание ${fmtKeyLabel(key)} уже назначено (${dup.length}). Выберите другое.`);
   if ($("keyError")) $("keyError").textContent = msgs.length ? "⚠ " + msgs.join(" ") : "";
+  if (msgs.length) return;
   if (isAlt) {
     cmd("prefs", { altKeys: { ...(p.altKeys || {}), [id]: key } });
   } else {
@@ -2659,6 +2842,7 @@ document.onsubmit = (e) => {
   e.preventDefault();
   let i = e.target.querySelector("input");
   if (e.target.id === "aiForm") {
+    if (typeof aiRecognitionSession !== "undefined" && aiRecognitionSession) return;
     i = $("aiInput");
     const q = i?.value || "";
     if (i) i.value = "";
@@ -2686,6 +2870,17 @@ document.onfocusin = (e) => {
   }
 };
 document.oninput = (e) => {
+  if (e.target.id === "historyFilter") {
+    const query = e.target.value.trim().toLocaleLowerCase(p.language === "en" ? "en" : "ru");
+    let visible = 0;
+    for (const row of document.querySelectorAll("[data-history-row]")) {
+      row.hidden = !row.dataset.historyText.toLocaleLowerCase(p.language === "en" ? "en" : "ru").includes(query);
+      if (!row.hidden) visible++;
+    }
+    const empty = document.querySelector("#historyFilterEmpty");
+    if (empty) empty.hidden = !!visible || !query;
+    return;
+  }
   if (e.target.classList.contains("miniSeek")) {
     const pct = e.target.max > 0 ? Math.round((e.target.value / e.target.max) * 100) : 0;
     e.target.style.setProperty("--pct", pct + "%");
@@ -2776,11 +2971,30 @@ document.oncontextmenu = (e) => {
     cmd("context", { id: tab(e), x: e.clientX, y: e.clientY });
   }
 };
-document.addEventListener("dblclick", (e) => {
-  if (!p?.tabDoubleClickClose) return;
+let lastTabClick = null;
+let tabPointerDown = null;
+document.addEventListener("pointerdown", (e) => {
+  tabPointerDown = e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
+}, true);
+document.addEventListener("pointerup", (e) => {
+  if (!p?.tabDoubleClickClose || e.button !== 0 || e.target.closest('[data-act="close"]')) {
+    lastTabClick = null;
+    return;
+  }
   const tid = tab(e);
-  if (tid) cmd("close", tid);
-});
+  if (!tid || !tabPointerDown || Math.abs(e.clientX - tabPointerDown.x) > 6 ||
+      Math.abs(e.clientY - tabPointerDown.y) > 6) { lastTabClick = null; return; }
+  const now = performance.now();
+  if (lastTabClick && lastTabClick.id === tid && now - lastTabClick.time < 400 &&
+      Math.abs(e.clientX - lastTabClick.x) < 6 && Math.abs(e.clientY - lastTabClick.y) < 6) {
+    lastTabClick = null;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    cmd("close", tid).then(() => cmd("state")).then(next => render(next)).catch(() => {});
+    return;
+  }
+  lastTabClick = { id: tid, time: now, x: e.clientX, y: e.clientY };
+}, true);
 let tabHoverTimer = null;
 document.addEventListener("mouseover", (e) => {
   if (!p?.tabHoverSwitch) return;
@@ -2798,7 +3012,16 @@ let rmbHeld = false;
 document.addEventListener("mousedown", (e) => { if (e.button === 2) rmbHeld = true; });
 document.addEventListener("mouseup", (e) => { if (e.button === 2) rmbHeld = false; });
 let dragDropped = false;
+let draggedGroup = "";
 document.ondragstart = (e) => {
+  const groupEl = e.target.closest("[data-drag-group]");
+  if (groupEl) {
+    draggedGroup = groupEl.dataset.dragGroup;
+    drag = null;
+    dragDropped = false;
+    if (e.dataTransfer) { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", draggedGroup); }
+    return;
+  }
   const bmEl = e.target.closest("[data-bm-url]");
   if (bmEl) {
     dragBmUrl = bmEl.dataset.bmUrl;
@@ -2811,12 +3034,20 @@ document.ondragstart = (e) => {
   if (drag && e.dataTransfer) e.dataTransfer.effectAllowed = "move";
 };
 document.ondragover = (e) => {
+  if (draggedGroup && e.target.closest("#strip .tabs, #rail .tabs")) { e.preventDefault(); return; }
   if (dragBmUrl && e.target.closest("[data-bm-url]")) { e.preventDefault(); return; }
   if (tab(e)) e.preventDefault();
 };
 document.ondrop = (e) => {
   e.preventDefault();
   dragDropped = true;
+  if (draggedGroup) {
+    const groupTarget = e.target.closest("[data-drag-group]")?.dataset.dragGroup;
+    const beforeId = tab(e) || s.tabs.find(x => x.space === s.space && x.group === groupTarget)?.id || null;
+    cmd("moveGroup", { name: draggedGroup, beforeId });
+    draggedGroup = "";
+    return;
+  }
   const targetBm = e.target.closest("[data-bm-url]")?.dataset.bmUrl;
   if (dragBmUrl && targetBm && dragBmUrl !== targetBm) {
     cmd("moveBookmark", [dragBmUrl, targetBm]);
@@ -2828,6 +3059,7 @@ document.ondrop = (e) => {
   drag = null;
 };
 document.ondragend = (e) => {
+  draggedGroup = "";
   const id = drag;
   drag = null;
   if (!id || dragDropped || (s?.tabs?.length || 0) < 2) return;
@@ -2853,7 +3085,7 @@ document.addEventListener("wheel", (e) => {
     }
     return;
   }
-  if (stripTabs && p?.tabWheelScroll !== false && Math.abs(e.deltaY) > 0) {
+  if (stripTabs?.dataset.overflow === "true" && p?.tabWheelScroll !== false && Math.abs(e.deltaY) > 0) {
     e.preventDefault();
     stripTabs.scrollLeft += e.deltaY;
   }

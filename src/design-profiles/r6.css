@@ -1,6 +1,14 @@
 /* Geometry from the supplied Main Window and New Tab captures. Custom backgrounds win. */
 body #strip .tabs .tab button:first-child {gap:8px;align-items:center;padding-inline:5px;line-height:1.3}
 body #strip .tabs .tab button .cut {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body #strip .tabs .tab,body #strip .tabs .tab * {-webkit-app-region:no-drag}
+body #strip .tabs .group {border-left:3px solid var(--group-color,var(--accent));padding-left:6px;color:var(--group-color,var(--ink))}
+body .groupPalette {display:flex;gap:8px;margin:12px 0}
+body .groupPalette label {display:grid;place-items:center;width:34px;height:34px;cursor:pointer}
+body .groupPalette input {position:absolute;width:1px;height:1px;opacity:0}
+body .groupPalette span {width:20px;height:20px;border-radius:50%;border:2px solid #fff4}
+body .groupPalette input:checked+span {outline:2px solid var(--ink);outline-offset:3px}
+body .groupPalette input:focus-visible+span {outline:2px solid var(--accent);outline-offset:4px}
 body #strip .tabs .tab:not([data-pin=true]) [data-act=close] {flex-basis:22px}
 body #strip .tabs .tab button:focus-visible,body #rail .tabs .tab button:focus-visible {outline-offset:-2px;outline:2px solid currentColor}
 body #surface .home button:focus-visible {outline:2px solid currentColor;outline-offset:2px}
@@ -12,18 +20,27 @@ body.profile-chrome #surface #wall[data-default=true]{background:#393939!importa
 body.profile-chrome #surface .chromeSearch {background:#fff!important;color:#333;border:0!important;height:48px;box-shadow:0 1px 5px #0002}
 body.profile-chrome #surface .chromeSearch :is(input,button,svg){color:#242424!important;background:transparent}
 body.profile-chrome #surface .chromeSearch input::placeholder{color:#626262}
-body.profile-chrome #surface .chromeTiles {grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:8px}
+body.profile-chrome #surface .chromeTiles {grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;max-width:640px}
+@media(max-width:850px){body.profile-chrome #surface .chromeTiles {grid-template-columns:repeat(auto-fit,minmax(70px,1fr))}}
 body.profile-firefox #surface #wall[data-default=true]{background:#131217!important}
 body.profile-firefox #surface .start-firefox {max-width:1120px;padding-top:32px}
 body.profile-firefox #surface .ffTopRow {justify-content:flex-start;margin-bottom:32px}
 body.profile-firefox .ffBrand {gap:10px;font:600 24px "Segoe UI";color:white}
 body.profile-firefox .ffBrand img{width:38px;height:38px}
 body.profile-firefox #surface .ffSearch {max-width:680px;border-radius:22px!important}
-body.profile-firefox #strip .tabs .tab.active {outline:1px solid var(--border);outline-offset:-1px}
+/* Firefox: distinct floating active tab and restrained inactive tabs. */
+body.profile-firefox #strip .tabs .tab{height:32px;min-width:132px;max-width:225px;flex:0 1 225px;border:1px solid transparent!important;border-radius:16px!important;margin:0 3px 0 0;background:transparent;box-shadow:none}
+body.profile-firefox #strip .tabs .tab:hover:not(.active){background:transparent;color:#fbfbfe;border-color:#716783!important}
+body.profile-firefox #strip .tabs .tab.active{background:#302c3c;border-color:#ae83e9!important;outline:0;box-shadow:inset 0 0 0 1px #5e477c}
+body.profile-firefox #strip .tabs .tab [data-act=close],body.profile-firefox #strip .tabs .tab [data-act=close]:hover{background:transparent!important;box-shadow:none!important;border:0!important}
 body.profile-edge #strip .tabs .tab {height:34px;border-radius:6px 6px 0 0!important}
 body.profile-edge #surface .edgeTiles button {background:transparent;gap:8px;box-shadow:none;border:0}
 body.profile-edge #surface .edgeSearch {border-radius:24px!important;max-width:740px}
 body.profile-safari #strip .tabs .tab.active {background:color-mix(in srgb,var(--ink) 15%,transparent);box-shadow:0 1px 3px #0002}
+/* Center the Safari address field against the full toolbar, not the space left by buttons. */
+body.profile-safari #nav{position:relative}
+body.profile-safari #nav form{position:absolute;left:50%;transform:translateX(-50%);width:min(38vw,560px);margin:0}
+@media(max-width:850px){body.profile-safari #nav form{position:static;transform:none;width:auto;min-width:120px;flex:1}}
 body.profile-safari #surface .safariStartWrap {width:min(88%,860px);margin-inline:auto}
 body.profile-safari #surface .safariGrid{gap:16px;grid-template-columns:repeat(auto-fit,minmax(80px,1fr))}
 body.profile-opera #strip .tabs .tab.active {border:0;box-shadow:0 1px 4px #0002;border-radius:9px!important}
@@ -33,6 +50,7 @@ body.profile-opera-gx #strip .tabs .tab.active {background:#89142c!important;col
 body.profile-opera-gx #surface .gxDial {gap:10px;grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
 body.profile-opera-gx #surface .gxCard {clip-path:none;border-radius:5px;border:1px solid #ffffff24;background:#1a1820}
 body.profile-brave #strip .tabs .tab {border-radius:8px 8px 0 0!important;height:32px}
+body.profile-brave #strip .tabs .tab.active {background:#30313a!important;border:1px solid #474852!important;box-shadow:none!important}
 body.profile-brave #surface .braveStats {justify-content:flex-start;align-self:start;gap:22px;background:#151515ba;border-radius:10px;padding:14px 18px;flex-wrap:wrap}
 body.profile-brave #surface .braveSearch {max-width:510px;border-radius:10px!important}
 body.profile-vivaldi #strip .tabs .tab.active {background:#e8e8ea!important;color:#161616!important;border-radius:4px!important}
@@ -51,4 +69,81 @@ body.profile-zen #rail .tabs .tab.active {border:0;background:#ffffff20}
 body.profile-void #surface .voidHero {gap:13px}
 body.profile-void #surface .voidSearch {border-radius:14px!important;box-shadow:0 3px 10px #0002}
 body.profile-void #rail .tabs .tab.active {border:0;box-shadow:inset 2px 0 currentColor;border-radius:6px;background:#ffffff1a}
+body.profile-chrome #surface .googleWordmark {font-family:"Segoe UI",sans-serif;font-weight:500;letter-spacing:-.07em}
+body.profile-chrome #surface .googleWordmark span:nth-child(1),
+body.profile-chrome #surface .googleWordmark span:nth-child(4) {color:#4285f4}
+body.profile-chrome #surface .googleWordmark span:nth-child(2),
+body.profile-chrome #surface .googleWordmark span:nth-child(6) {color:#ea4335}
+body.profile-chrome #surface .googleWordmark span:nth-child(3) {color:#fbbc05}
+body.profile-chrome #surface .googleWordmark span:nth-child(5) {color:#34a853}
+/* Chrome is connected to its toolbar; Brave is a detached pill; Opera uses a compact tab island. */
+body.profile-chrome #strip .tabs {gap:0;--tab-width:220px}
+body.profile-chrome #strip .tabs .tab {height:33px;padding-inline:8px;max-width:220px;border-radius:11px 11px 0 0!important}
+body.profile-chrome #strip .tabs .tab.active {background:#353840!important;box-shadow:0 2px #353840!important}
+body.profile-chrome #strip .tabs .tab:not(.active) {color:#bfc3cc}
+body.profile-brave #strip .tabs {gap:2px;--tab-width:205px;align-items:center}
+body.profile-brave #strip .tabs .tab {height:31px;max-width:205px;border:0!important;border-radius:7px!important;margin:0 2px 0 0;padding-inline:7px;background:transparent!important;box-shadow:none!important}
+body.profile-brave #strip .tabs .tab.active {background:#3a3b40!important;border:0!important;box-shadow:0 1px 2px #0003!important}
+body.profile-brave #strip .tabs .tab:not(.active):not(:hover)+.tab:not(.active):not(:hover)::before {top:8px;bottom:8px;background:#ffffff29}
+body.profile-brave #strip .tabs .tab [data-act=close] {border-radius:0!important}
+body.profile-opera #strip {padding-top:2px}
+body.profile-opera #strip .tabs {gap:0;--tab-width:182px;align-items:center}
+body.profile-opera #strip .tabs .tab {height:30px;max-width:182px;border:0!important;border-radius:5px!important;padding-inline:7px;background:transparent!important;box-shadow:none!important}
+body.profile-opera #strip .tabs .tab.active {background:color-mix(in srgb,var(--ink) 15%,var(--bar))!important;border:0!important;box-shadow:0 1px 3px #0002!important}
+body.profile-opera #strip .tabs .tab:not(.active)+.tab:not(.active)::before {content:"";position:absolute;left:0;top:8px;bottom:8px;width:1px;background:var(--border);pointer-events:none}
+body.profile-opera #strip > button[data-act=new] {border-radius:50%!important;width:25px;height:25px;background:color-mix(in srgb,var(--ink) 12%,transparent)}
 @media (prefers-reduced-motion:reduce){body :is(#strip,#rail,#surface) *{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* The selected horizontal tab flows into the navigation toolbar. */
+body.profile-chrome.horizontal { --joined-tab: #353840; }
+body.profile-void.horizontal:not(.Light):not(.Paper) { --joined-tab: #383735; }
+body.profile-void.horizontal:is(.Light,.Paper) { --joined-tab: #e5e1da; }
+body:is(.profile-chrome,.profile-void).horizontal #nav {
+  background: var(--joined-tab, #353840) !important;
+  border-top: 0 !important;
+}
+body.Glass:not(.zeroGlass):not(.stealth):not(.acrylic):is(.profile-chrome,.profile-void).horizontal #nav {
+  background-color: var(--joined-tab, #353840) !important;
+}
+body:is(.profile-chrome,.profile-void).horizontal #strip {
+  border-bottom: 0 !important;
+  padding-bottom: 0;
+  align-items: flex-end;
+}
+body:is(.profile-chrome,.profile-void).horizontal #strip .tabs {
+  align-items: flex-end;
+  padding-inline: 11px;
+  height: 100%;
+}
+body:is(.profile-chrome,.profile-void).horizontal #strip .tabs .tab {
+  position: relative;
+  flex-shrink: 0;
+  margin-bottom: 0;
+}
+body:is(.profile-chrome,.profile-void).horizontal #strip .tabs .tab.active {
+  background: var(--joined-tab, #353840) !important;
+  border: 0 !important;
+  border-radius: 12px 12px 0 0 !important;
+  box-shadow: none !important;
+  z-index: 3;
+}
+body:is(.profile-chrome,.profile-void).horizontal #strip .tabs .tab.active::before,
+body:is(.profile-chrome,.profile-void).horizontal #strip .tabs .tab.active::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 10px;
+  height: 10px;
+  top: auto;
+  pointer-events: none;
+  z-index: 1;
+}
+body:is(.profile-chrome,.profile-void).horizontal #strip .tabs .tab.active::before {
+  left: -10px;
+  background: radial-gradient(circle at 0 0, transparent 9.5px, var(--joined-tab, #353840) 10px);
+}
+body:is(.profile-chrome,.profile-void).horizontal #strip .tabs .tab.active::after {
+  right: -10px;
+  left: auto;
+  background: radial-gradient(circle at 100% 0, transparent 9.5px, var(--joined-tab, #353840) 10px);
+}

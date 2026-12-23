@@ -2,6 +2,11 @@ name: CI
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      cross_platform:
+        description: Build Linux packages for Stage 9 review
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -24,7 +29,32 @@ jobs:
       - run: npm audit --omit=dev --audit-level=high
       - run: node tools/release-test.mjs
       - run: node tools/test-ai-core.js
+      - run: node tools/test-stage6-speech.js
+      - run: node tools/test-stage7-registry.js
+      - run: node tools/test-stage8.js
+      - run: node --check src/media-page.js
+      - name: Prepare verified local speech runtime
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./tools/prepare-windows-speech.ps1
       - run: npx electron-builder --dir
+      - name: Verify Linux release packages
+        if: runner.os == 'Linux' && inputs.cross_platform
+        run: npx electron-builder --linux AppImage deb --x64 --publish never --config.directories.output=linux-review
+      - name: Check Linux package files
+        if: runner.os == 'Linux' && inputs.cross_platform
+        run: |
+          test -s linux-review/*.AppImage
+          test -s linux-review/*.deb
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux' && inputs.cross_platform
+        with:
+          name: VOID-Stage-10-Linux-Review
+          path: |
+            linux-review/*.AppImage
+            linux-review/*.deb
+          if-no-files-found: error
+          retention-days: 30
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -47,6 +77,24 @@ jobs:
         with:
           gradle-version: 9.4.1
       - run: gradle -p android :app:assembleMobileDebug :app:assembleTvDebug
+      - name: Verify review APK signatures
+        if: inputs.cross_platform
+        shell: bash
+        run: |
+          signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          for apk in android/app/build/outputs/apk/{mobile,tv}/debug/*.apk; do
+            test -s "$apk"
+            "$signer" verify "$apk"
+          done
+      - uses: actions/upload-artifact@v4
+        if: inputs.cross_platform
+        with:
+          name: VOID-Stage-10-Android-Debug-Review
+          path: |
+            android/app/build/outputs/apk/mobile/debug/*.apk
+            android/app/build/outputs/apk/tv/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
   ios:
     runs-on: macos-latest
     timeout-minutes: 20

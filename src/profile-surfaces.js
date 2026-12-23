@@ -184,7 +184,7 @@ function renderProfileStartPage(design, s, p, t, catalog) {
     case "chrome":
       return (
         `${wallDiv}<div class="home start-chrome ${bg ? "illustrated" : ""}">` +
-        `<div class="chromeWordmark">VOID</div>` +
+        (/^Google$/i.test(p.engine) ? `<div class="chromeWordmark googleWordmark" aria-label="Google"><span>G</span><span>o</span><span>o</span><span>g</span><span>l</span><span>e</span></div>` : `<div class="chromeWordmark">${esc(p.engine)}</div>`) +
         `<form class="search box chromeSearch">${icons.search}<input aria-label="Поиск" autocomplete="off" placeholder="Поиск в ${esc(p.engine)} или URL"><button class="searchTrail" type="submit" aria-label="Найти">${icons["arrow-right"]}</button></form>` +
         (p.links
           ? `<div class="chromeTiles">` +
@@ -256,7 +256,7 @@ function renderProfileStartPage(design, s, p, t, catalog) {
         `<section class="safariSection"><h2>Отчёт о конфиденциальности</h2>` +
         `<button type="button" class="safariPrivacyCard" data-act="panel" data-val="adblock">` +
         `${icons["shield-check"]}<div class="spCount">${ab.blockedTotal || 0}</div>` +
-        `<div class="spText"><strong>За последние 7 дней Safari заблокировал трекеров и рекламы: ${ab.blockedTotal || 0}</strong><span>Сэкономлено трафика: ${esc(ab.savedText || "0 КБ")} · Правил: ${ab.rulesCount || 0}</span></div>` +
+        `<div class="spText"><strong>Заблокировано трекеров и рекламы: ${ab.blockedTotal || 0}</strong><span>Правил: ${ab.rulesCount || 0}</span></div>` +
         `</button></section>` +
         (s.history?.length ? `<section class="safariSection"><h2>Недавние</h2>${recentBlock}</section>` : "") +
         `</div></div>${customBtn}`
@@ -279,18 +279,18 @@ function renderProfileStartPage(design, s, p, t, catalog) {
     case "opera-gx":
       return (
         `${wallDiv}<div class="home start-opera-gx start-gx ${bg ? "illustrated" : ""}">` +
-        `<form class="search box gxSearch">${icons.search}<input aria-label="Поиск" autocomplete="off" placeholder="GX SEARCH // ${esc(p.engine.toUpperCase())}"><button aria-label="Найти">${icons["arrow-right"]}</button></form>` +
+        `<form class="search box gxSearch">${icons.search}<input aria-label="Поиск" autocomplete="off" placeholder="ПОИСК // ${esc(p.engine.toUpperCase())}"><button aria-label="Найти">${icons["arrow-right"]}</button></form>` +
         `<div class="gxDial">` +
         shortcuts.map((x) =>
           `<button type="button" class="gxCard" data-act="go" data-val="${esc(x.url)}">${renderSiteLogo(x, "gxCardMark")}<span class="cut">${esc(x.title)}</span></button>`
         ).join("") +
-        `<button type="button" class="gxCard gxAdd" data-act="panel" data-val="bookmarks">${icons.plus}<span>ADD</span></button>` +
+        `<button type="button" class="gxCard gxAdd" data-act="panel" data-val="bookmarks">${icons.plus}<span>ДОБАВИТЬ</span></button>` +
         `</div>` +
         `<div class="gxCornerStrip">` +
         `<button type="button" data-act="panel" data-val="perf">${icons.cpu}<span>GX CONTROL</span></button>` +
-        `<button type="button" data-act="panel" data-val="adblock">${icons["shield-check"]}<span>ADBLOCK: ${ab.blockedTotal || 0}</span></button>` +
+        `<button type="button" data-act="panel" data-val="adblock">${icons["shield-check"]}<span>БЛОКИРОВКА: ${ab.blockedTotal || 0}</span></button>` +
         `<button type="button" data-act="panel" data-val="studio">${icons.sparkles}<span>GX MODS</span></button>` +
-        `<button type="button" data-act="panel" data-val="media">${icons["audio-lines"]}<span>GX PLAYER</span></button>` +
+        `<button type="button" data-act="panel" data-val="media">${icons["audio-lines"]}<span>GX ПЛЕЕР</span></button>` +
         `</div>` +
         `</div>${customBtn}`
       );
@@ -308,8 +308,6 @@ function renderProfileStartPage(design, s, p, t, catalog) {
           : "") +
         `<div class="braveStats">` +
         `<div><b>${ab.blockedTotal || 0}</b><span>Трекеры и реклама</span></div>` +
-        `<div><b>${esc(ab.savedText || "0 КБ")}</b><span>Трафик сэкономлен</span></div>` +
-        `<div><b>${esc(ab.timeSavedText || "0 с")}</b><span>Время сэкономлено</span></div>` +
         `</div>` +
         `</div>${customBtn}`
       );
@@ -336,9 +334,9 @@ function renderProfileStartPage(design, s, p, t, catalog) {
       return (
         `${wallDiv}<div class="home start-arc">` +
         `<div class="arcCanvas">` +
-        `<div class="arcSpaceBadge">${esc(sp.name || "Space")}</div>` +
+        `<div class="arcSpaceBadge">${esc(sp.name || "Пространство")}</div>` +
         `<img class="arcMark" src="assets/brands/arc_logo.svg" alt="">` +
-        `<form class="search box arcSearch">${icons.search}<input aria-label="Поиск" autocomplete="off" placeholder="Search or Enter URL…"><button aria-label="Найти">${icons["arrow-right"]}</button></form>` +
+        `<form class="search box arcSearch">${icons.search}<input aria-label="Поиск" autocomplete="off" placeholder="Поиск или адрес…"><button aria-label="Найти">${icons["arrow-right"]}</button></form>` +
         `<div class="arcFavs">` +
         shortcuts.slice(0, 4).map((x) =>
           `<button type="button" data-act="go" data-val="${esc(x.url)}">${renderSiteLogo(x, "arcFavIco")}<small class="cut">${esc(x.title)}</small></button>`
@@ -354,27 +352,22 @@ function renderProfileStartPage(design, s, p, t, catalog) {
         `</div>${btn("panel", "image", "Customize", "", "walls", "customize zenCust")}`
       );
 
-    default: // void — Original bespoke aesthetic with metallic VOID logo & themed widgets
+    case "void":
       return (
-        `${wallDiv}<div class="home start-void ${bg ? "illustrated" : ""}">` +
+        `<div id="wall" class="wall" data-default="${bg === "art-0" || !bg}" style="${bg && bg !== "art-0" ? wStyle : ""}"></div><div class="home start-void">` +
         `<div class="voidHero">` +
-        `<div class="voidBrandLockup"><span class="word brandWord" aria-label="VOID">VOID</span></div>` +
-        `<div class="widgets ${esc(p.widgetSize)} ${esc(p.widgetOrder)}">` +
+        (p.voidHomeLogo ? `<span class="voidHomeName">VOID</span>` : "") +
         (p.clock ? `<div class="clockWidget"><time id="time"></time>${p.date ? `<div class="date" id="date"></div>` : ""}</div>` : "") +
-        (p.weather ? `<div class="weatherWidget" id="weather" aria-live="polite"></div>` : "") +
-        `</div>` +
-        `<form class="search box voidSearch">${icons.search}<input aria-label="Поиск в интернете" autocomplete="off" placeholder="Поиск в ${esc(p.engine)} или адрес сайта"><button aria-label="Перейти">${icons["arrow-right"]}</button></form>` +
+        `<form class="search box voidSearch">${icons.search}<input aria-label="Поиск в интернете" autocomplete="off" placeholder="Поиск в интернете или адрес сайта"><button aria-label="Перейти">${icons["arrow-right"]}</button></form>` +
         (p.links
-          ? `<div class="shortcuts voidShortcuts">` +
-            shortcuts.slice(0, 5).map((x) =>
-              `<button type="button" data-act="go" data-val="${esc(x.url)}">${renderSiteLogo(x, "voidLogoIco")}<span class="cut">${esc(x.title)}</span></button>`
+          ? `<div class="voidQuickActions">` +
+            [["search", "Поиск", "focus", ""], ["code", "Код", "go", "https://github.com"], ["audio-lines", "Музыка", "go", "https://music.youtube.com"], ["cpu", "ИИ", "panel", "ai"], ["palette", "Дизайн", "panel", "studio"], ["settings", "Настройки", "panel", "settings"]].map(([icon, label, act, val]) =>
+              `<button type="button" data-act="${act}" data-val="${esc(val)}"><span class="voidQuickIcon">${icons[icon] || icons["search"]}</span><span>${label}</span></button>`
             ).join("") +
-            `<button type="button" data-act="quickAddBookmark"><span class="voidLogoIco voidBookmarkBtn">${icons.plus}</span><span class="cut">Добавить</span></button>` +
             `</div>`
           : "") +
-        recentBlock +
-        dlPill +
-        `</div></div>${customBtn}`
+        `</div>` +
+        `</div>${customBtn}`
       );
   }
 }

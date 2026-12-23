@@ -48,10 +48,17 @@ async function refresh(ext,session){
   const {WebContentsView}=require("electron");
   const view=new WebContentsView({webPreferences:{session,sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:false}});
   const probe=view.webContents;
+  const bounded = promise => Promise.race([promise, new Promise((_,reject) => {
+    const timer=setTimeout(()=>reject(Error("Тайм-аут загрузки правил")),8000);
+    timer.unref();
+  })]);
   try{
     probe.setWindowOpenHandler(()=>({action:"deny"}));
-    await probe.loadURL("chrome-extension://"+ext.id+"/manifest.json");
-    const {enabled,extra}=await probe.executeJavaScript(`(async()=>{
+    // Chromium blocks direct navigation to manifest.json. Use the extension's
+    // own page to access its declarativeNetRequest API.
+    const page = ext.manifest.action?.default_popup || ext.manifest.browser_action?.default_popup || "popup.html";
+    await bounded(probe.loadURL("chrome-extension://"+ext.id+"/"+String(page).replace(/^[/\\]+/,"")));
+    const {enabled,extra}=await bounded(probe.executeJavaScript(`(async()=>{
       const api=chrome.declarativeNetRequest;
       let enabled=await api.getEnabledRulesets();
       for(let i=0;!enabled.length && i<10;i++){
@@ -60,7 +67,7 @@ async function refresh(ext,session){
       }
       const extra=[...await api.getDynamicRules(),...await api.getSessionRules()];
       return {enabled,extra};
-    })()`);
+    })()`));
     const rules=[];
     for(const entry of ext.manifest.declarative_net_request.rule_resources){
       if(!enabled.includes(entry.id))continue;

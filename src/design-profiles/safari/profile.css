@@ -33,15 +33,19 @@ body.profile-safari #strip {
   padding: 0 10px 3px;
   gap: 4px;
 }
-body.profile-safari #strip .tab {
+body.profile-safari #strip .tabs { flex: 1 1 auto; width: 100%; min-width: 0; justify-content: flex-start; }
+body.profile-safari #strip .tabs .tab {
   height: 24px;
   border-radius: 7px !important;
   border: 1px solid transparent;
   background: transparent;
-  justify-content: center;
+  justify-content: flex-start;
   font-size: 12px;
-  max-width: none;
-  padding: 0 2px;
+  min-width: 156px;
+  max-width: 208px;
+  flex: 0 0 clamp(156px, 18vw, 208px);
+  width: clamp(156px, 18vw, 208px);
+  padding: 0 4px;
 }
 body.profile-safari #strip .tab.active {
   background: var(--card);
