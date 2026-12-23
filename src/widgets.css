@@ -85,6 +85,42 @@ body.profile-void .wItem { border-color: #b69b7559; }
   .wDock[data-position="bottom"] { position: relative; inset: auto; margin: 8px; }
   .wSettingsButton { position: sticky; display: block; bottom: 4px; margin: 8px; }
 }
+
+/* Every start-page widget uses the same borderless surface. The dock never scrolls. */
+#surface.landing > .wDock {
+  overflow: visible !important; max-height: none !important;
+  background: none !important; border: 0 !important;
+  box-shadow: none !important; backdrop-filter: none !important;
+  align-items: start;
+}
+#surface.landing :is(.wDock .wItem, .voidWeather .weatherWidget, .voidWeatherSetup) {
+  box-sizing: border-box;
+  border: 0 !important; box-shadow: none !important; outline: none;
+  border-radius: 10px !important; padding: 8px 10px !important;
+  background: color-mix(in srgb, var(--w-bg, var(--card)) calc(var(--w-opacity, 1) * 100%), transparent) !important;
+  backdrop-filter: none !important; color: var(--ink);
+}
+#surface.landing .wDock.wNoFill .wItem { background: none !important; }
+#surface.landing .voidWeather {
+  width: min(210px, 100%); background: none !important;
+  border: 0 !important; box-shadow: none !important; backdrop-filter: none !important;
+}
+#surface.landing .voidWeather .weatherWidget::before,
+#surface.landing .voidWeatherSetup::before {
+  content: "Погода"; color: var(--muted); font-size: .9em; font-weight: 600;
+}
+#surface.landing :is(.wDock .wItem, .voidWeather) :is(button,input,textarea,.voidForecast,.voidCity) {
+  border: 0 !important; box-shadow: none !important;
+}
+#surface.landing :is(.wDock .wItem, .voidWeather) :is(button,input,textarea):focus-visible {
+  outline: 2px solid var(--accent) !important; outline-offset: 2px;
+}
+#surface.landing .voidWeather .voidCity { padding: 5px 0; }
+#surface.landing .voidWeather .voidForecast { padding-top: 4px; }
+#surface.landing:has(> .wDock) > .wDock.wSingle { grid-template-columns: minmax(0, 210px); width: min(210px, calc(100% - 24px)); }
+#surface.landing > .wDock.wSingle .wItem:not(.wSelected) { display: none; }
+.wPageNav { display: flex; align-items: center; gap: 6px; justify-content: space-between; }
+.wPageNav button { border: 0; border-radius: 6px; background: var(--card); color: var(--ink); padding: 4px 8px; }
 @media (prefers-reduced-motion: reduce) { .wMotion .wItem { animation: none; } }
 
 /* Widgets float above the start page without participating in its layout. */

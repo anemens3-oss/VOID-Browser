@@ -367,10 +367,6 @@ function renderProfileStartPage(design, s, p, t, catalog) {
             `</div>`
           : "") +
         `</div>` +
-        (p.voidWeatherVisible && p.weather ? `<aside class="voidWeather" aria-label="Погода">` +
-        (p.weather ? `<div class="weatherWidget" id="weather" aria-live="polite"></div>` :
-          `<button type="button" class="voidWeatherSetup" data-act="weatherSetup">${icons["cloud-sun"] || icons.search}<strong>Погода</strong><span>Выбрать город</span></button>`) +
-        `</aside>` : "") +
         `</div>${customBtn}`
       );
   }
