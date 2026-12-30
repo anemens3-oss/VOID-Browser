@@ -108,6 +108,8 @@
   const found=new Map(),types=new Set(options.types||["video","audio","image"]);
   for(const node of [...document.querySelectorAll("video,audio,img")].slice(0,500)){
    if(node.mediaKeys)continue;
+   if(node.tagName==="IMG"&&(!node.complete||!node.naturalWidth))continue;
+   if(node.tagName!=="IMG"&&node.readyState<1)continue;
    const type=node.tagName==="VIDEO"?"video":node.tagName==="AUDIO"?"audio":"image";
    if(!types.has(type))continue;
    const url=okUrl(node.currentSrc||node.src);if(!url||/\.(m3u8|mpd)(?:[?#]|$)/i.test(url))continue;

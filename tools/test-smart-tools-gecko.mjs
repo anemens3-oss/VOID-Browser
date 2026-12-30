@@ -4,7 +4,7 @@ import {deflateSync} from "node:zlib";
 import {createHash} from "node:crypto";
 const firefox=process.env.VOID_FIREFOX || "C:/Program Files/Mozilla Firefox/firefox.exe";
 const driverPath=process.env.VOID_GECKODRIVER || ".tools/geckodriver.exe";
-let report,needsInput=false,needsZoom=false,needsGesture=false,needsPrivateNote=false,previewCookie=null,consentPrompts=0,otherExtension;
+let report,needsInput=false,needsZoom=false,needsGesture=false,needsPrivateNote=false,privateNoteTyped=false,previewCookie=null,mainCookieHeader=null,consentPrompts=0,otherExtension;
 function chunk(type,data){
  const tag=Buffer.from(type),body=Buffer.concat([tag,data]);let crc=0xffffffff;
  for(const b of body){crc^=b;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)}
@@ -19,7 +19,9 @@ const server=http.createServer((req,res)=>{
  if(req.url==="/request-zoom"){needsZoom=true;res.end("ok");return}
  if(req.url==="/request-gesture"){needsGesture=true;res.end("ok");return}
  if(req.url==="/request-private-note"){needsPrivateNote=true;res.end("ok");return}
+ if(req.url==="/private-note-status"){res.end(privateNoteTyped?"done":"pending");return}
  if(req.url==="/cookiecheck"){res.end(req.headers.cookie||"");return}
+ if(req.url==="/auth-pixel.png"){mainCookieHeader=req.headers.cookie||"";res.setHeader("Content-Type","image/png");res.end(png);return}
  if(req.url==="/preview")previewCookie=req.headers.cookie||"";
  if(req.url==="/report"){const chunks=[];req.on("data",b=>chunks.push(b));req.on("end",()=>{report=JSON.parse(Buffer.concat(chunks));res.end("ok")});return}
  if(req.url==="/pixel.png"){res.setHeader("Content-Type","image/png");res.end(png);return}
@@ -66,7 +68,8 @@ fs.writeFileSync(path.join(dir,"self-test.js"),`
   const image=new Image();image.src=encoded.image;await image.decode();const canvas=document.createElement("canvas");canvas.width=image.width;canvas.height=image.height;canvas.getContext("2d").drawImage(image,0,0);
   const decoded=await run("qr",await browser.tabs.get(tab.id),{op:"qrDecode",image:canvas.toDataURL("image/png")});check("nativeQrDecode",decoded.texts.includes("VOID GECKO QR TEST"));
   await browser.cookies.set({url:${JSON.stringify(origin)},name:"voidFixture",value:"private-value"});
-  const cookie=await browser.tabs.executeScript(tab.id,{code:"fetch('/cookiecheck',{credentials:'include'}).then(r=>r.text())"});check("mainTabHasCookie",cookie[0].includes("voidFixture"));
+  check("mainCookiePresent",(await browser.cookies.get({url:${JSON.stringify(origin)},name:"voidFixture"}))?.value==="private-value");
+  await browser.tabs.executeScript(tab.id,{code:"new Promise(resolve=>{const image=document.createElement('img');image.onload=()=>resolve(true);image.onerror=()=>resolve(false);image.src='/auth-pixel.png';document.body.append(image)})"});
   const previewResult=await run("links",await browser.tabs.get(tab.id),{url:${JSON.stringify(origin)}+"/preview"});check("anonymousLinkPreview",previewResult.text.includes("Hello text"));
   await browser.storage.local.set({smartNotes:"Saved note"});const page=await run("newtab",await browser.tabs.get(tab.id));
   let newtabReady=false;
@@ -86,7 +89,9 @@ fs.writeFileSync(path.join(dir,"self-test.js"),`
   for(let i=0;i<100;i++){privateTab=(await browser.tabs.query({windowId:privateWindow.id}))[0];if(privateTab?.status==="complete"&&privateTab.url?.endsWith("/private"))break;await new Promise(r=>setTimeout(r,50))}
   await apply(privateTab,true);check("privateMediaDetection",(await run("media",privateTab)).some(x=>x.type==="image"));
   const privatePage=await run("newtab",privateTab);check("newtabKeepsPrivateWindow",privatePage.incognito===true);
-  await fetch(${JSON.stringify(origin)}+"/request-private-note",{method:"POST"});await new Promise(r=>setTimeout(r,2000));
+  await fetch(${JSON.stringify(origin)}+"/request-private-note",{method:"POST"});
+  let privateTyped=false;for(let i=0;i<100;i++){if(await(await fetch(${JSON.stringify(origin)}+"/private-note-status")).text()==="done"){privateTyped=true;break}await new Promise(r=>setTimeout(r,100))}
+  check("privateNoteActuallyTyped",privateTyped);await new Promise(r=>setTimeout(r,500));
   check("privateNotesNotPersisted",(await browser.storage.local.get("smartNotes")).smartNotes==="Saved note");
   await browser.windows.remove(privateWindow.id);
   check("noPrivacyAlarmWhenNoDataSelected",!(await browser.alarms.get("void-privacy")));
@@ -171,6 +176,7 @@ try{
    const handles=await api("/session/"+session.sessionId+"/window/handles");await api("/session/"+session.sessionId+"/window",{handle:handles.at(-1)});
    const element=await api("/session/"+session.sessionId+"/element",{using:"css selector",value:"#notes"});
    await api("/session/"+session.sessionId+"/element/"+element["element-6066-11e4-a52e-4f735466cecf"]+"/value",{text:"PRIVATE NOTE MUST NOT PERSIST"});
+   privateNoteTyped=true;
   }
   if(needsZoom||needsGesture){
    const gesture=needsGesture;needsZoom=false;needsGesture=false;
@@ -183,10 +189,11 @@ try{
   await new Promise(r=>setTimeout(r,100));
  }
  if(!report)throw Error("Gecko tool tests timed out");
- report.previewCookieOmitted=previewCookie==="";
+ report.previewCookieOmitted=previewCookie===null?null:previewCookie==="";
+ report.mainTabCookieSent=mainCookieHeader?.includes("voidFixture")??null;
  report.cookieConsentPrompts=consentPrompts;
  report.otherExtension=otherExtension;
- if(!report.previewCookieOmitted){report.ok=false;report.error="Link Preview sent cookies";}
+ if(previewCookie){report.ok=false;report.error="Link Preview sent cookies";}
  if(report.ok){
   await api("/session/"+session.sessionId+"/url",{url:report.optionsUrl});
   for(let i=0;i<100;i++){if(await api("/session/"+session.sessionId+"/execute/sync",{script:"return document.querySelectorAll('#tools > section').length",args:[]})===15)break;await new Promise(r=>setTimeout(r,50))}

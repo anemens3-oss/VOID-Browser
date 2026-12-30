@@ -34,10 +34,13 @@ async function run(id){
  if(id==="links"){
   const input=el("input");input.type="url";input.placeholder="https://example.com/";workspace.append(input);
   const go=el("button","Предпросмотр без cookies");workspace.append(go);
-  go.onclick=()=>void browser.permissions.request({origins:[new URL(input.value).origin+"/*"]}).then(ok=>{if(!ok)throw Error("Нет разрешения");return execute(id,{url:input.value})}).then(value=>{
+  go.onclick=()=>{
+   const url=safeUrl(input.value);if(!url){fail(Error("Введите HTTP(S) адрес без логина и пароля."));return}
+   void browser.permissions.request({origins:[new URL(url).origin+"/*"]}).then(ok=>{if(!ok)throw Error("Нет разрешения");return execute(id,{url})}).then(value=>{
    const frame=el("iframe");frame.sandbox="";frame.setAttribute("title",value.title||"Link Preview");frame.style.cssText="width:100%;height:300px;border:0";
    const doc=document.implementation.createHTMLDocument("");const meta=doc.createElement("meta");meta.httpEquiv="Content-Security-Policy";meta.content="default-src 'none'; style-src 'unsafe-inline'";doc.head.append(meta);const p=doc.createElement("pre");p.style.cssText="white-space:pre-wrap;font:14px system-ui";p.textContent=value.title+"\n\n"+value.text;doc.body.append(p);frame.srcdoc=doc.documentElement.outerHTML;workspace.append(frame);
-  }).catch(fail);return;
+   }).catch(fail);
+  };return;
  }
  if(id==="privacy"&&!confirm("Удалить выбранные в настройках данные обычного профиля сейчас?"))return;
  const value=await execute(id);
