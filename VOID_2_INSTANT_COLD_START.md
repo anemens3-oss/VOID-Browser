@@ -125,3 +125,12 @@ Runner — Windows 10.0.26100, INTEL XEON PLATINUM 8573C, 4 logical CPUs, око
 Локальный проверочный запуск 11 профилей с временно отключённым backgroundThrottling скрытого UI в большинстве случаев показал ожидание около 2–3 секунд. Этот вариант не принят. Отдельный эксперимент с capturePage перед win.show добавлял существенный readback overhead (обычно сотни миллисекунд) и тоже отклонён. Это exploratory observations, не сравнительная серия из 20 повторов и не доказательство одинакового эффекта на любом устройстве.
 
 В итоговом коде остаются стандартный throttling и два requestAnimationFrame. Принудительный screenshot и временное отключение throttling в production EXE не включены. Запланированный отдельный CI A/B для отклонённых вариантов не запускался. Приложение совпадает с проверенным d7527dd7; последующие изменения касаются документации и benchmark tools.
+
+Локальные EXE скачаны из run 52761864937 и проверены распаковкой artifact, PE header и SHA-256.
+
+| Файл | Байт | SHA-256 |
+|---|---:|---|
+| .tools/instant-start-windows/VOID-Browser-Setup.exe | 293636657 | 9C747FDEBC34E300ABB5B318EF8BBC3D139FBB2387A3D100460EFF1CDBD4F8AB |
+| .tools/instant-start-windows/VOID-Browser-Portable.exe | 584526097 | A082DCCE9CB550AD7078AA95DD7ECCF059BAF4E58B38798CD4AA79911BE459F4 |
+
+Installer и установленное приложение проверены на CI runner. Portable launcher отдельно локально не запускался. Новые ролики, startup helper, preload service или production GitHub Release не создавались. Phase 02 остаётся IN_PROGRESS.
