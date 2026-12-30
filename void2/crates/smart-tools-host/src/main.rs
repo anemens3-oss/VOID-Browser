@@ -39,7 +39,9 @@ fn handle(v:Value)->Result<Value,String>{
   if language.is_empty() || language.split('+').any(|s|!["eng","rus","ukr"].contains(&s)){return Err("Unsupported language".into())}
   let binary=ocr_binary();if !binary.is_file(){return Err("Local Tesseract runtime is not installed".into())}
   let root=std::env::temp_dir().join(format!("void-ocr-{}-{}",std::process::id(),SystemTime::now().duration_since(UNIX_EPOCH).map_err(|e|e.to_string())?.as_nanos()));
-  std::fs::create_dir(&root).map_err(|e|e.to_string())?;let scratch=Scratch(root);
+  let mut builder=std::fs::DirBuilder::new();
+  #[cfg(unix)] {use std::os::unix::fs::DirBuilderExt;builder.mode(0o700);}
+  builder.create(&root).map_err(|e|e.to_string())?;let scratch=Scratch(root);
   let input=scratch.0.join("image.png");image.save(&input).map_err(|e|e.to_string())?;
   let output=scratch.0.join("text");
   let mut cmd=Command::new(binary);

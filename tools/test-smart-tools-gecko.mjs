@@ -1,9 +1,10 @@
 import {spawn,spawnSync} from "node:child_process";
 import fs from "node:fs";import path from "node:path";import http from "node:http";
 import {deflateSync} from "node:zlib";
+import {createHash} from "node:crypto";
 const firefox=process.env.VOID_FIREFOX || "C:/Program Files/Mozilla Firefox/firefox.exe";
 const driverPath=process.env.VOID_GECKODRIVER || ".tools/geckodriver.exe";
-let report,needsInput=false,needsZoom=false,needsGesture=false,needsPrivateNote=false,previewCookie=null,consentPrompts=0;
+let report,needsInput=false,needsZoom=false,needsGesture=false,needsPrivateNote=false,previewCookie=null,consentPrompts=0,otherExtension;
 function chunk(type,data){
  const tag=Buffer.from(type),body=Buffer.concat([tag,data]);let crc=0xffffffff;
  for(const b of body){crc^=b;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)}
@@ -100,14 +101,37 @@ fs.writeFileSync(path.join(dir,"self-test.js"),`
   await apply(await browser.tabs.get(tab.id),true);await fetch(${JSON.stringify(origin)}+"/request-gesture",{method:"POST"});
   let navigated=false;for(let i=0;i<100;i++){if((await browser.tabs.get(tab.id)).url?.endsWith("/gesture-before")){navigated=true;break}await new Promise(r=>setTimeout(r,100))}
   check("mouseGestureTrustedBack",navigated);
+  results.realSites={};
+  c.font.enabled=true;await save(c);
+  for(const [name,url]of [["wikipedia","https://www.wikipedia.org/"],["youtube","https://www.youtube.com/"]]){
+   let live;
+   try{
+    live=await browser.tabs.create({url,active:true});let ready=false;
+    for(let i=0;i<150;i++){const value=await browser.tabs.get(live.id);if(value.status==="complete"&&value.url?.startsWith("https://")){ready=true;break}await new Promise(r=>setTimeout(r,100))}
+    if(!ready)throw Error("Live site load deadline exceeded");
+    const target=await browser.tabs.get(live.id);await apply(target,true);
+    if(name==="wikipedia"){
+     const media=await run("media",target);
+     const font=await browser.tabs.executeScript(target.id,{code:"(()=>{const p=document.createElement('p');p.textContent='VOID font probe';document.body.append(p);const value=getComputedStyle(p).fontFamily;p.remove();return value})()"});
+     results.realSites[name]={status:"loaded",mediaCount:media.length,fontApplied:font[0].includes("Courier New")};
+    }else{
+     const shorts=await browser.tabs.executeScript(target.id,{code:"[...document.querySelectorAll('ytd-reel-shelf-renderer,ytd-rich-shelf-renderer[is-shorts]')].map(e=>getComputedStyle(e).display)"});
+     results.realSites[name]={status:"loaded",shortsObserved:shorts[0].length,allObservedShortsHidden:shorts[0].length>0&&shorts[0].every(s=>s==='none')};
+    }
+   }catch(error){results.realSites[name]={status:"unverified",error:error.message}}
+   finally{if(live)await browser.tabs.remove(live.id)}
+  }
   await save(defaults());
   results.optionsUrl=browser.runtime.getURL("options.html");
   results.panelUrl=browser.runtime.getURL("panel.html");
   results.ok=true;
- }catch(error){results.ok=false;results.error=error.message+"\n"+(error.stack||"")}
+ }catch(error){results.ok=false;results.error=error.message+" | "+(error.stack||"")}
  await fetch(${JSON.stringify(origin)}+"/report",{method:"POST",body:JSON.stringify(results)});
 })()
 `);
+const syntax=spawnSync(process.execPath,["--check",path.join(dir,"self-test.js")],{stdio:"inherit"});
+if(syntax.status!==0)throw Error("Generated Gecko test script is invalid");
+if(process.env.VOID_PREPARE_ONLY){server.close();console.log("Generated Gecko test syntax passed");process.exit(0)}
 const zip=dir+".zip",xpi=dir+".xpi";
 const packed=spawnSync("pwsh",["-NoProfile","-Command","Compress-Archive -Path (Join-Path $env:VOID_TEST_DIR '*') -DestinationPath $env:VOID_TEST_ZIP -Force"],{env:{...process.env,VOID_TEST_DIR:dir,VOID_TEST_ZIP:zip},stdio:"inherit",windowsHide:true});
 if(packed.status!==0)throw Error("Test addon packaging failed");
@@ -121,6 +145,18 @@ async function api(route,body){
 try{
  for(let i=0;i<100;i++){try{await api("/status");break}catch{await new Promise(r=>setTimeout(r,100))}}
  session=await api("/session",{capabilities:{alwaysMatch:{"browserName":"firefox",unhandledPromptBehavior:"ignore","moz:firefoxOptions":{binary:path.resolve(firefox),args:["-headless"],prefs:{"network.dns.localDomains":"google.test","privacy.userContext.enabled":true}}}}});
+ try{
+  const response=await fetch("https://addons.mozilla.org/api/v5/addons/addon/ublock-origin/",{signal:AbortSignal.timeout(15000)});
+  if(!response.ok)throw Error("AMO HTTP "+response.status);
+  const addon=await response.json(),file=addon.current_version.file,url=new URL(file.url);
+  if(url.hostname!=="addons.mozilla.org"&&url.hostname!=="addons.mozilla.net")throw Error("Unexpected AMO host");
+  const download=await fetch(url,{signal:AbortSignal.timeout(15000)});if(!download.ok)throw Error("XPI HTTP "+download.status);
+  const bytes=Buffer.from(await download.arrayBuffer());if(bytes.length>10*1024*1024)throw Error("XPI too large");
+  if(file.hash&&file.hash!=="sha256:"+createHash("sha256").update(bytes).digest("hex"))throw Error("AMO checksum mismatch");
+  fs.writeFileSync(".tools/ublock-signed.xpi",bytes);
+  const id=await api("/session/"+session.sessionId+"/moz/addon/install",{path:path.resolve(".tools/ublock-signed.xpi"),temporary:false});
+  otherExtension={name:"uBlock Origin",version:addon.current_version.version,id,status:"signed-addon-installed"};
+ }catch(error){otherExtension={name:"uBlock Origin",status:"unverified",error:error.message}}
  await api("/session/"+session.sessionId+"/moz/addon/install",{path:path.resolve(process.env.VOID_SMART_TEST_XPI || ".tools/smart-gecko-test.xpi"),temporary:true,allowPrivateBrowsing:true});
  for(let i=0;i<600&&!report;i++){
   if(needsInput){
@@ -149,6 +185,7 @@ try{
  if(!report)throw Error("Gecko tool tests timed out");
  report.previewCookieOmitted=previewCookie==="";
  report.cookieConsentPrompts=consentPrompts;
+ report.otherExtension=otherExtension;
  if(!report.previewCookieOmitted){report.ok=false;report.error="Link Preview sent cookies";}
  if(report.ok){
   await api("/session/"+session.sessionId+"/url",{url:report.optionsUrl});

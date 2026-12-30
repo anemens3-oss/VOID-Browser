@@ -17,7 +17,8 @@ function optionsForm(parent,source){
    const box=el("div");label.append(box);const rows=[];
    function add(item={}){
     const row=el("div");row.className="actions";
-    const a=el("input"),b=el("input"),remove=el("button","Удалить");remove.type="button";
+    const a=el("input"),b=el(key==="snippets"?"textarea":"input"),remove=el("button","Удалить");remove.type="button";
+    a.maxLength=key==="snippets"?40:80;b.maxLength=key==="snippets"?4096:2048;
     const [first,second]=key==="snippets"?["trigger","text"]:["title","url"];
     a.placeholder=key==="snippets"?";сокращение":"Название";b.placeholder=key==="snippets"?"Текст подстановки":"https://example.com";
     a.value=item[first]||"";b.value=item[second]||"";row.append(a,b,remove);box.append(row);
@@ -25,7 +26,11 @@ function optionsForm(parent,source){
    }
    for(const item of Array.isArray(value)?value:[])add(item);
    const more=el("button","Добавить");more.type="button";label.append(more);more.onclick=()=>{if(rows.length<32)add()};
-   readers[key]=()=>rows.map(r=>({[r.first]:r.a.value,[r.second]:r.b.value}));continue;
+   readers[key]=()=>rows.map(r=>{
+    if(!r.a.value.trim())throw Error("Укажите название или сокращение.");
+    if(key==="apps"&&!safeUrl(r.b.value))throw Error("Приложению нужен HTTP(S) адрес.");
+    return {[r.first]:r.a.value,[r.second]:r.b.value};
+   });continue;
   }
   if(key==="types"){
    const choices=["video","audio","image"].map(type=>{const row=el("label",type),input=el("input");input.type="checkbox";input.checked=value.includes(type);row.prepend(input);label.append(row);return {type,input}});
