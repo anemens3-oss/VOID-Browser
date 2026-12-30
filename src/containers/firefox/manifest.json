@@ -1,0 +1,11 @@
+{
+ "manifest_version":2,"name":"VOID Containers","version":"0.1.0",
+ "description":"Изолированные сессии Gecko и правила открытия сайтов VOID.",
+ "browser_specific_settings":{"gecko":{"id":"containers@voidbrowser.space","strict_min_version":"128.0"}},
+ "permissions":["storage","menus","activeTab","contextualIdentities"],
+ "optional_permissions":["cookies","tabs","nativeMessaging","webRequest","webRequestBlocking","<all_urls>","bookmarks"],
+ "background":{"scripts":["background.js"],"persistent":false},
+ "browser_action":{"default_title":"VOID Containers","default_popup":"containers.html"},
+ "page_action":{"default_title":"Контейнер вкладки","default_popup":"containers.html"},
+ "options_ui":{"page":"containers.html","open_in_tab":true}
+}

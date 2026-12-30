@@ -112,13 +112,13 @@ jobs:
           path: .tools/performance-phase02-packaged/results.json
           if-no-files-found: error
       - name: Test Windows installation and upgrade
-        if: inputs.stage == '8' || inputs.stage == '9' || inputs.stage == '10' || inputs.stage == '11' || inputs.stage == '12' || inputs.stage == '13' || inputs.stage == '14' || inputs.stage == '15' || inputs.stage == '16' || inputs.stage == '202' || inputs.stage == '203' || inputs.stage == '303'
+        if: inputs.stage == '8' || inputs.stage == '9' || inputs.stage == '10' || inputs.stage == '11' || inputs.stage == '12' || inputs.stage == '13' || inputs.stage == '14' || inputs.stage == '15' || inputs.stage == '16' || inputs.stage == '202' || inputs.stage == '203' || (inputs.stage == '303' || inputs.stage == '404')
         shell: pwsh
         env:
-          TEST_PACKAGED_UI: ${{ (inputs.stage == '9' || inputs.stage == '10' || inputs.stage == '11' || inputs.stage == '12' || inputs.stage == '13' || inputs.stage == '14' || inputs.stage == '15' || inputs.stage == '16' || inputs.stage == '202' || inputs.stage == '203' || inputs.stage == '303') && 'true' || 'false' }}
+          TEST_PACKAGED_UI: ${{ (inputs.stage == '9' || inputs.stage == '10' || inputs.stage == '11' || inputs.stage == '12' || inputs.stage == '13' || inputs.stage == '14' || inputs.stage == '15' || inputs.stage == '16' || inputs.stage == '202' || inputs.stage == '203' || (inputs.stage == '303' || inputs.stage == '404')) && 'true' || 'false' }}
         run: ./tools/test-windows-install.ps1
       - uses: actions/upload-artifact@v4
-        if: inputs.stage == '8' || inputs.stage == '9' || inputs.stage == '10' || inputs.stage == '11' || inputs.stage == '12' || inputs.stage == '13' || inputs.stage == '14' || inputs.stage == '15' || inputs.stage == '16' || inputs.stage == '202' || inputs.stage == '203' || inputs.stage == '303'
+        if: inputs.stage == '8' || inputs.stage == '9' || inputs.stage == '10' || inputs.stage == '11' || inputs.stage == '12' || inputs.stage == '13' || inputs.stage == '14' || inputs.stage == '15' || inputs.stage == '16' || inputs.stage == '202' || inputs.stage == '203' || (inputs.stage == '303' || inputs.stage == '404')
         with:
           name: VOID-Stage-${{ inputs.stage }}-Windows-Evidence
           path: stage8-evidence/
@@ -193,13 +193,14 @@ jobs:
           retention-days: 14
 
   smart-native:
-    if: inputs.stage == '303'
+    if: (inputs.stage == '303' || inputs.stage == '404')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-rus tesseract-ocr-ukr python3-pil fonts-dejavu-core librsvg2-bin
       - run: cargo build --locked --release --manifest-path void2/Cargo.toml -p void-smart-tools-host
+      - run: cargo test --locked --manifest-path void2/Cargo.toml -p void-containers-core
       - run: /usr/bin/python3 tools/test-smart-host.py void2/target/release/void-smart-tools-host
       - uses: actions/upload-artifact@v4
         with:
@@ -210,7 +211,7 @@ jobs:
             void2/Cargo.lock
           if-no-files-found: error
   smart-gecko:
-    if: inputs.stage == '303'
+    if: (inputs.stage == '303' || inputs.stage == '404')
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
@@ -242,6 +243,32 @@ jobs:
         env:
           VOID_GECKODRIVER: .tools/driver/geckodriver.exe
         run: node tools/test-smart-tools-gecko.mjs
+      - name: Test Gecko container storage and browser restart
+        if: inputs.stage == '404'
+        env:
+          VOID_GECKODRIVER: .tools/driver/geckodriver.exe
+        run: node tools/test-containers-gecko.mjs
+      - name: Package Containers component
+        if: inputs.stage == '404'
+        shell: pwsh
+        run: |
+          Compress-Archive -Path src/containers/firefox/* -DestinationPath .tools/void-containers.zip
+          Copy-Item .tools/void-containers.zip .tools/void-containers.xpi
+      - uses: actions/upload-artifact@v4
+        if: always() && inputs.stage == '404'
+        with:
+          name: VOID-Containers-Gecko-Evidence
+          include-hidden-files: true
+          path: .tools/container-evidence/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: inputs.stage == '404'
+        with:
+          name: VOID-Containers-Prototype
+          include-hidden-files: true
+          path: |
+            .tools/void-containers.xpi
+          if-no-files-found: error
       - name: Package production addon
         shell: pwsh
         run: |

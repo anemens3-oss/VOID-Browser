@@ -17,6 +17,10 @@ fn ocr_binary()->PathBuf{
 }
 fn handle(v:Value)->Result<Value,String>{
  match v["op"].as_str().unwrap_or(""){
+ "containersCompile"=>{
+  if v["policy"].to_string().len()>1024*1024{return Err("Container policy exceeds 1 MiB".into())}
+  Ok(void_containers_core::Policy::compile(v["policy"].clone())?.compiled())
+ },
  "status"=>Ok(json!({"qr":true,"ocr":ocr_binary().is_file(),"supportedLanguages":["eng","rus","ukr"]})),
  "qrEncode"=>{
   let text=v["text"].as_str().ok_or("Text required")?;

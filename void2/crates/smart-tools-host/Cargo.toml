@@ -6,6 +6,7 @@ publish = false
 
 [dependencies]
 serde_json = "1"
+void-containers-core = { path = "../containers-core" }
 base64 = "0.22"
 image = { version = "0.25.8", default-features = false, features = ["png", "jpeg"] }
 rqrr = "0.8"
