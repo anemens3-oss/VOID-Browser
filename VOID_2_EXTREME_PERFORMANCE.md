@@ -75,3 +75,13 @@ VOID в этом сценарии медленнее. Сопоставление
 40 локальных запусков с проверкой реального ввода выполнены. Все три доступных браузера прошли по 20 page navigations. Node syntax check main.js прошёл. AI core — 15/15, Stage 8 signature/integrity/vault/shortcut tests прошли. Новая Windows-сборка проверяется workflow на точном коммите отдельно.
 
 Проект и Phase 02 остаются IN_PROGRESS. Цель ≤1,5 сек полной готовности Gecko, сравнение всех конкурентов, холодный запуск, долгие RAM/CPU замеры и 60/120 FPS пока не приняты.
+
+## Windows production build verification
+
+Собранный коммит — 91129a2d, версия 0.8.0-alpha.2. [Windows Actions](https://github.com/anemens3-oss/VOID-Browser/actions/runs/52758682948) выполнил 20 запусков упакованного EXE. Median observed input readiness — 504,20 мс, P95 — 532,46 мс. Raw data сохранены в research/phase02/startup-packaged-runner.json.
+
+Runner — Windows 10.0.26100, AMD EPYC 9V45, 4 logical CPUs, около 16 GB RAM. Эти значения нельзя сравнивать с локальным Intel стендом как before/after. Gecko не используется. Измерение не доказывает ≤1,5 сек для полной Gecko-ready версии.
+
+Workflow завершился SUCCESS. На runner прошли установка, запуск, packaged smoke test, повторная установка/обновление и удаление. Тестовый sentinel профиля сохранился после обновления и удаления. Доказательства ярлыков/иконок скачаны в .tools/phase02-install-evidence. Это проверка тестового профиля, не полный тест миграции реальных пользовательских данных.
+
+Дополнительно локальный tools/test-phase02-fallback.mjs подтвердил загрузку default profile при отсутствующем и повреждённом state.json.
