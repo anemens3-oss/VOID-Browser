@@ -7,7 +7,7 @@
   await loaded(tab);await browser.tabs.executeScript(tab.id,{code:"delete document.documentElement.dataset.result;document.documentElement.dataset.request="+JSON.stringify(JSON.stringify({action,value}))});
   for(let i=0;i<150;i++){const r=await browser.tabs.executeScript(tab.id,{code:"document.documentElement.dataset.result||null"});if(r[0]){const value=JSON.parse(r[0]);if(value.error)throw Error(value.error);return value}await pause(50)}throw Error("Page storage request timed out");
  };
- const pendingFor=async tab=>{for(let i=0;i<100;i++){const pair=Object.entries(VoidContainers.pending()).find(([,x])=>x.tabId===tab.id&&x.choiceTab);if(pair)return pair;await pause(50)}throw Error("Missing container confirmation")};
+ const pendingFor=async tab=>{for(let i=0;i<100;i++){const pair=Object.entries(VoidContainers.pending()).find(([,x])=>x.tabId===tab.id&&x.choiceTab);if(pair)return pair;await pause(50)}throw Error("Missing container confirmation: "+JSON.stringify(VoidContainers.pending()))};
  try{
   await VoidContainers.ready;
   const seed=(await browser.storage.local.get("containerTestSeed")).containerTestSeed;
@@ -45,7 +45,9 @@
    await VoidContainers.settings({enabled:true,automatic:true,askFirst:true,defaultId:null});const unknown=await browser.tabs.create({url:"about:blank"});await browser.tabs.update(unknown.id,{url:ORIGIN.replace("127.0.0.1","localhost")+"/first-visit"});const [unknownToken]=await pendingFor(unknown);check("firstVisitChooser",!!unknownToken);await VoidContainers.choose(unknownToken,null,false);
    await VoidContainers.settings({enabled:true,automatic:false,askFirst:false,defaultId:a.id});
    const ui=await browser.tabs.create({url:browser.runtime.getURL("containers.html")});let view;for(let i=0;i<100;i++){view=browser.extension.getViews({type:"tab"}).find(w=>w.location.pathname.endsWith("containers.html"));if(view?.document.querySelectorAll("#containers>section").length===6)break;await pause(50)}check("managerUi",view?.document.querySelectorAll("#containers>section").length===6);
-   await fetch(ORIGIN+"/screenshot",{method:"POST",body:await browser.tabs.captureVisibleTab(ui.windowId,{format:"png"})});await browser.tabs.remove(ui.id);
+   await fetch(ORIGIN+"/screenshot",{method:"POST",body:await browser.tabs.captureVisibleTab(ui.windowId,{format:"png"})});
+   view.document.getElementById("containers").scrollIntoView();await pause(100);await fetch(ORIGIN+"/screenshot-cards",{method:"POST",body:await browser.tabs.captureVisibleTab(ui.windowId,{format:"png"})});
+   await browser.windows.update(ui.windowId,{width:500,height:760});await pause(150);check("managerNarrowNoOverflow",view.document.documentElement.scrollWidth<=view.innerWidth);results.managerNarrowWidth=view.innerWidth;await fetch(ORIGIN+"/screenshot-narrow",{method:"POST",body:await browser.tabs.captureVisibleTab(ui.windowId,{format:"png"})});await browser.tabs.remove(ui.id);
    await browser.storage.local.set({containerTestSeed:{a,b,temporaryStore:temporary.storeId}});results.phase=1;
   }else{
    results.phase=2;const p=VoidContainers.state();check("metadataSurvivesRestart",p.items.some(x=>x.id===seed.a.id&&x.name==="Личное VOID")&&p.defaultId===seed.a.id);

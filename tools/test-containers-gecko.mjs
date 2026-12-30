@@ -8,7 +8,7 @@ const server=http.createServer((req,res)=>{
   const chunks=[];req.on('data',b=>chunks.push(b));req.on('end',()=>{const value=JSON.parse(Buffer.concat(chunks));if(u.pathname==='/report')report=value;else{console.log('Container step',value.name);fs.appendFileSync(path.join(out,'progress.jsonl'),JSON.stringify(value)+'\n')}res.end('ok')});return;
  }
  if(u.pathname==='/popup-request'){needPopup=true;res.end('ok');return}
- if(u.pathname==='/screenshot'){const chunks=[];req.on('data',b=>chunks.push(b));req.on('end',()=>{const image=Buffer.concat(chunks).toString();if(image.startsWith('data:image/png;base64,')&&image.length<16000000)fs.writeFileSync(path.join(out,'manager.png'),Buffer.from(image.split(',')[1],'base64'));res.end('ok')});return}
+ if(['/screenshot','/screenshot-cards','/screenshot-narrow'].includes(u.pathname)){const chunks=[];req.on('data',b=>chunks.push(b));req.on('end',()=>{const image=Buffer.concat(chunks).toString();if(image.startsWith('data:image/png;base64,')&&image.length<16000000)fs.writeFileSync(path.join(out,u.pathname==='/screenshot'?'manager.png':u.pathname.slice(1)+'.png'),Buffer.from(image.split(',')[1],'base64'));res.end('ok')});return}
  if(u.pathname==='/hits'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify(hits));return}
  hits.push({path:u.pathname,cookie:req.headers.cookie||''});res.setHeader('Cache-Control','no-store');
  if(u.pathname==='/containers/page.js'){res.setHeader('Content-Type','text/javascript');res.end(pageScript);return}

@@ -3,7 +3,7 @@ const VoidContainers=(()=>{
  const required=["contextualIdentities","cookies","tabs","nativeMessaging"],key="voidContainers";
  const palette={blue:"#4594e8",turquoise:"#29b9c4",green:"#4ba975",yellow:"#d8b63e",orange:"#df893e",red:"#d85c62",pink:"#d46ea8",purple:"#9874ce"};
  let policy={version:1,enabled:false,automatic:false,askFirst:false,confirmCross:true,defaultId:null,items:[]},rules=[],queue=Promise.resolve();
- let pending={},exempt={},seen=[],registered=false,routingError="";
+ let pending={},exempt={},seen=[],registered=false,routingError="";const opening=new Set();
  const guarded=details=>before(details).catch(()=>{routingError="Запрос остановлен из-за ошибки правил контейнеров. Проверьте настройки.";return {cancel:true}});
  const allowed=()=>browser.permissions.contains({permissions:required});
  const item=id=>policy.items.find(x=>x.id===id);
@@ -96,9 +96,14 @@ const VoidContainers=(()=>{
   cleanSession();if(Object.keys(pending).length>=100)return {cancel:true};
   const old=Object.entries(pending).find(([,x])=>x.tabId===details.tabId&&x.url===details.url);if(old)return {cancel:true};
   const token=crypto.randomUUID();pending[token]={tabId:details.tabId,url:details.url,method:details.method,target,reason,created:Date.now()};await sessionSave();
-  const source=await browser.tabs.get(details.tabId);
-  const choice=await browser.tabs.create({url:browser.runtime.getURL("choice.html")+"#"+token,windowId:source.windowId,index:source.index+1});
-  if(pending[token]){pending[token].choiceTab=choice.id;await sessionSave()}else await browser.tabs.remove(choice.id).catch(()=>{});return {cancel:true};
+  // Return the network cancellation before UI creation. A form navigation must
+  // not wait for a tab-creation operation that itself waits for that navigation.
+  setTimeout(()=>void(async()=>{
+   const source=await browser.tabs.get(details.tabId);
+   const choice=await browser.tabs.create({url:browser.runtime.getURL("choice.html")+"#"+token,windowId:source.windowId,index:source.index+1});
+   if(pending[token]){pending[token].choiceTab=choice.id;await sessionSave()}else await browser.tabs.remove(choice.id).catch(()=>{});
+  })().catch(()=>{delete pending[token];routingError="Переход остановлен, но окно выбора недоступно. Повторите переход.";void sessionSave()}),0);
+  return {cancel:true};
  }
  async function before(details){
   await ready;if(!policy.enabled||!policy.automatic||!safe(details.url)||details.incognito)return {};
@@ -115,7 +120,8 @@ const VoidContainers=(()=>{
   const target=route(url.hostname)||(source.cookieStoreId==="firefox-default"?policy.defaultId:null);
   if(target&&item(target)?.storeId!==source.cookieStoreId){
    if(current||details.method!=="GET")return requestChoice(details,target,"cross-container");
-   await open(target,details.url,source);return {cancel:true};
+   const request=source.id+"|"+details.url;
+   if(!opening.has(request)&&opening.size<100){opening.add(request);setTimeout(()=>void open(target,details.url,source).catch(()=>{routingError="Переход остановлен: контейнер недоступен."}).finally(()=>opening.delete(request)),0)}return {cancel:true};
   }
   if(!target&&policy.askFirst&&!current&&!seen.includes(url.hostname))return requestChoice(details,null,"first-visit");
   return {};
