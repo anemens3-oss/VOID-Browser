@@ -1,4 +1,4 @@
-use std::{io::{self, Read, Write, Cursor}, path::PathBuf, process::{Command, Stdio}, time::{Duration, Instant, SystemTime, UNIX_EPOCH}, thread};
+use std::{io::{self, Read, Write, Cursor}, path::PathBuf, process::{Command, Stdio}, time::{Duration, Instant}, thread};
 use serde_json::{Value,json};
 use base64::{Engine as _,engine::general_purpose::STANDARD};
 fn image_data(v:&Value)->Result<image::DynamicImage,String>{
@@ -15,8 +15,6 @@ fn ocr_binary()->PathBuf{
  if cfg!(windows){std::env::current_exe().unwrap_or_default().parent().unwrap_or(std::path::Path::new(".")).join("ocr/tesseract.exe")}
  else{PathBuf::from("/usr/bin/tesseract")}
 }
-struct Scratch(PathBuf);
-impl Drop for Scratch{fn drop(&mut self){let _=std::fs::remove_dir_all(&self.0);}}
 fn handle(v:Value)->Result<Value,String>{
  match v["op"].as_str().unwrap_or(""){
  "status"=>Ok(json!({"qr":true,"ocr":ocr_binary().is_file(),"supportedLanguages":["eng","rus","ukr"]})),
@@ -38,24 +36,25 @@ fn handle(v:Value)->Result<Value,String>{
   let language=v["language"].as_str().unwrap_or("eng");
   if language.is_empty() || language.split('+').any(|s|!["eng","rus","ukr"].contains(&s)){return Err("Unsupported language".into())}
   let binary=ocr_binary();if !binary.is_file(){return Err("Local Tesseract runtime is not installed".into())}
-  let root=std::env::temp_dir().join(format!("void-ocr-{}-{}",std::process::id(),SystemTime::now().duration_since(UNIX_EPOCH).map_err(|e|e.to_string())?.as_nanos()));
-  let mut builder=std::fs::DirBuilder::new();
-  #[cfg(unix)] {use std::os::unix::fs::DirBuilderExt;builder.mode(0o700);}
-  builder.create(&root).map_err(|e|e.to_string())?;let scratch=Scratch(root);
-  let input=scratch.0.join("image.png");image.save(&input).map_err(|e|e.to_string())?;
-  let output=scratch.0.join("text");
+  let mut png=Cursor::new(Vec::new());
+  image.write_to(&mut png,image::ImageFormat::Png).map_err(|e|e.to_string())?;
   let mut cmd=Command::new(binary);
-  cmd.arg(&input).arg(&output).arg("-l").arg(language).arg("--psm").arg("6").env("OMP_THREAD_LIMIT","1").env("OMP_NUM_THREADS","1").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+  cmd.arg("stdin").arg("stdout").arg("-l").arg(language).arg("--psm").arg("6").env("OMP_THREAD_LIMIT","1").env("OMP_NUM_THREADS","1").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
   #[cfg(windows)] {use std::os::windows::process::CommandExt;cmd.creation_flags(0x08000000);}
   let mut child=cmd.spawn().map_err(|e|e.to_string())?;let start=Instant::now();
+  let mut input=child.stdin.take().ok_or("OCR stdin unavailable")?;
+  let output=child.stdout.take().ok_or("OCR stdout unavailable")?;
+  let writer=thread::spawn(move||input.write_all(png.get_ref()));
+  let reader=thread::spawn(move||{let mut bytes=Vec::new();output.take(256*1024+1).read_to_end(&mut bytes).map(|_|bytes)});
   loop{
    if let Some(status)=child.try_wait().map_err(|e|e.to_string())?{if !status.success(){return Err("OCR failed. Check installed language models".into())}break}
    if start.elapsed()>Duration::from_secs(30){let _=child.kill();let _=child.wait();return Err("OCR timed out".into())}
    thread::sleep(Duration::from_millis(25));
   }
-  let file=output.with_extension("txt");
-  if std::fs::metadata(&file).map_err(|e|e.to_string())?.len()>256*1024{return Err("OCR text exceeds limit".into())}
-  Ok(json!({"text":std::fs::read_to_string(file).map_err(|e|e.to_string())?}))
+  writer.join().map_err(|_|"OCR input thread failed")?.map_err(|e|e.to_string())?;
+  let bytes=reader.join().map_err(|_|"OCR output thread failed")?.map_err(|e|e.to_string())?;
+  if bytes.len()>256*1024{return Err("OCR text exceeds limit".into())}
+  Ok(json!({"text":String::from_utf8(bytes).map_err(|e|e.to_string())?}))
  },
  _=>Err("Unknown operation".into())
  }

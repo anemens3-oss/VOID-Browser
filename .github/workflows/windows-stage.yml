@@ -204,6 +204,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: VOID-SmartTools-Native-OCR-Evidence
+          include-hidden-files: true
           path: |
             .tools/smart-host-evidence/
             void2/Cargo.lock
@@ -248,6 +249,7 @@ jobs:
         if: always()
         with:
           name: VOID-SmartTools-Gecko-Evidence
+          include-hidden-files: true
           path: |
             .tools/smart-gecko-results.json
             .tools/smart-gecko-progress.json
@@ -256,6 +258,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: VOID-SmartTools-Prototype-Windows
+          include-hidden-files: true
           path: |
             void2/target/release/void-smart-tools-host.exe
             .tools/void-smart-tools.xpi
