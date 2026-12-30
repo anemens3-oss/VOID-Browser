@@ -1,0 +1,93 @@
+{
+  "manifest_version": 2,
+  "name": "VOID Smart Tools",
+  "version": "0.1.0",
+  "description": "Встроенные инструменты VOID. Все модули изначально выключены.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "smart-tools@voidbrowser.space",
+      "strict_min_version": "128.0"
+    }
+  },
+  "permissions": [
+    "storage",
+    "activeTab",
+    "alarms",
+    "menus"
+  ],
+  "optional_permissions": [
+    "<all_urls>",
+    "downloads",
+    "browsingData",
+    "tabs",
+    "bookmarks",
+    "nativeMessaging"
+  ],
+  "background": {
+    "scripts": [
+      "catalog.js",
+      "background.js"
+    ],
+    "persistent": false
+  },
+  "browser_action": {
+    "default_title": "VOID Smart Tools",
+    "default_popup": "panel.html",
+    "default_icon": "icon.png"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "commands": {
+    "media": {
+      "description": "Media Catcher"
+    },
+    "search": {
+      "description": "Search Filter"
+    },
+    "cookies": {
+      "description": "Cookie Cleaner"
+    },
+    "qr": {
+      "description": "QR Studio"
+    },
+    "privacy": {
+      "description": "Auto Privacy Cleaner"
+    },
+    "youtube": {
+      "description": "YouTube Focus"
+    },
+    "images": {
+      "description": "Image Preview"
+    },
+    "gestures": {
+      "description": "Mouse Gestures"
+    },
+    "ocr": {
+      "description": "Smart OCR"
+    },
+    "text": {
+      "description": "Quick Text"
+    },
+    "newtab": {
+      "description": "Smart New Tab"
+    },
+    "dividers": {
+      "description": "Bookmark Dividers"
+    },
+    "zoom": {
+      "description": "Area Zoom"
+    },
+    "links": {
+      "description": "Link Preview"
+    },
+    "font": {
+      "description": "Font Control"
+    }
+  },
+  "icons": {
+    "48": "icon.png",
+    "96": "icon.png"
+  }
+}

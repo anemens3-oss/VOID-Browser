@@ -191,3 +191,74 @@ jobs:
           path: probe-evidence/gecko.png
           if-no-files-found: error
           retention-days: 14
+
+  smart-native:
+    if: inputs.stage == '303'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-rus tesseract-ocr-ukr python3-pil fonts-dejavu-core librsvg2-bin
+      - run: cargo build --release --manifest-path void2/Cargo.toml -p void-smart-tools-host
+      - run: /usr/bin/python3 tools/test-smart-host.py void2/target/release/void-smart-tools-host
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VOID-SmartTools-Native-OCR-Evidence
+          path: |
+            .tools/smart-host-evidence/
+            void2/Cargo.lock
+          if-no-files-found: error
+  smart-gecko:
+    if: inputs.stage == '303'
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: cargo build --release --manifest-path void2/Cargo.toml -p void-smart-tools-host
+      - name: Register native host on disposable runner
+        shell: pwsh
+        run: ./tools/register-smart-tools-host.ps1 -Executable void2/target/release/void-smart-tools-host.exe -OutputDirectory .tools/native-host -Register
+      - name: Install official Gecko and test driver
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force .tools/driver | Out-Null
+          Invoke-WebRequest 'https://download.mozilla.org/?product=firefox-latest-ssl&os=win64&lang=en-US' -OutFile .tools/firefox-setup.exe
+          $sig = Get-AuthenticodeSignature .tools/firefox-setup.exe
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Mozilla Corporation') { throw 'Untrusted installer' }
+          Start-Process -FilePath .tools/firefox-setup.exe -ArgumentList '/S' -Wait -WindowStyle Hidden
+          $release = Invoke-RestMethod 'https://api.github.com/repos/mozilla/geckodriver/releases/latest'
+          $asset = $release.assets | Where-Object name -match '-win64.zip$' | Select-Object -First 1
+          if (!$asset) { throw 'Driver asset missing' }
+          Invoke-WebRequest $asset.browser_download_url -OutFile .tools/geckodriver.zip
+          $hash = (Get-FileHash .tools/geckodriver.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($asset.digest -and $asset.digest -ne "sha256:$hash") { throw 'Driver checksum mismatch' }
+          Write-Output "Geckodriver $($release.tag_name) SHA256 $hash"
+          Expand-Archive .tools/geckodriver.zip .tools/driver
+      - name: Test real Firefox WebExtensions and native messaging
+        env:
+          VOID_GECKODRIVER: .tools/driver/geckodriver.exe
+        run: node tools/test-smart-tools-gecko.mjs
+      - name: Package production addon
+        shell: pwsh
+        run: |
+          Compress-Archive -Path src/smart-tools/firefox/* -DestinationPath .tools/void-smart-tools.zip
+          Copy-Item .tools/void-smart-tools.zip .tools/void-smart-tools.xpi
+          Get-FileHash .tools/void-smart-tools.xpi -Algorithm SHA256
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: VOID-SmartTools-Gecko-Evidence
+          path: |
+            .tools/smart-gecko-results.json
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VOID-SmartTools-Prototype-Windows
+          path: |
+            void2/target/release/void-smart-tools-host.exe
+            .tools/void-smart-tools.xpi
+            void2/Cargo.lock
+          if-no-files-found: error
