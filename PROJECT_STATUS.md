@@ -30,3 +30,6 @@
 - Stage 8: обновлены значки Windows, импорт паролей через защищённое хранилище, проверка конфликтов клавиш и проверка обновлений. Локальная сборка NSIS и тесты подписи прошли. Проверка установки выполняется в Windows workflow. Ограничения описаны в VOID_STAGE8_SYSTEM_INTEGRATION.md.
 
 - Stage 9: Android Mobile и TV собраны в debug, улучшено меню TV и обработка загрузок. Добавлены проверка упакованного Windows UI и проверка Linux-пакетов в CI. Ограничения в VOID_STAGE9_CROSS_PLATFORM.md.
+
+- VOID 2.0 Phase 01 — архитектурное исследование перенесено в codex/void2-rust-gecko-phase01. Документ VOID_2_RUST_GECKO_ARCHITECTURE.md содержит карту компонентов и критерии Gecko/native UI. Desktop embedding ещё не подтверждён. Rust process probe тестируется отдельно, действующий Electron продукт не заменяется. Незавершённые правки виджетов сохранены вне архитектурного коммита.
+- VOID 2.0 process/render probe прошёл в Windows Actions 52757299355 (6567fb93). Снимок Gecko 800×600 скачан и визуально проверен: VOID Gecko: 42. Это подтверждает внешний запуск движка Rust-программой, не desktop embedding.

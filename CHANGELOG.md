@@ -82,3 +82,9 @@
 - Stage 6 — локальная диктовка, управление системной озвучкой и подтверждение действий AI с формами.
 
 - Stage 7 — обновлена медиапанель, управление источниками и действия со страницами.
+
+## VOID 2.0 Phase 01 — architecture research
+
+- Added Rust + Gecko migration architecture, component compatibility map, platform and licensing constraints.
+- Added isolated Rust Gecko process/rendering probe and manual Windows workflow path.
+- Existing browser and in-progress widget edits remain separate. Desktop embedding and native UI are not yet implemented.

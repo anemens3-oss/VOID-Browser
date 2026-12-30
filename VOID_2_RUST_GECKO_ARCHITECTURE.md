@@ -174,3 +174,12 @@ cargo run --manifest-path void2/Cargo.toml -p void-gecko-probe
 - [Mozilla trademark distribution policy](https://www.mozilla.org/en-US/foundation/trademarks/distribution-policy/)
 
 Документация текущего GeckoView development channel не доказывает наличие каждого API в закреплённом AAR. Проверка должна выполняться против его точной версии.
+
+## 11. Результат эксперимента на Windows runner
+
+- [Первый запуск](https://github.com/anemens3-oss/VOID-Browser/actions/runs/52756919274) — cargo check и компиляция прошли; PNG не создан. Исправлены verbatim Windows paths и file URL тестовой страницы.
+- [Повторный запуск](https://github.com/anemens3-oss/VOID-Browser/actions/runs/52757299355) — SUCCESS на коммите 6567fb93. Rust скомпилирован, официальный Mozilla installer прошёл Authenticode validation, Gecko создал PNG 800×600.
+- Снимок скачан из artifact VOID-2-Phase-01-Gecko-probe и открыт локально. Видно «VOID Gecko: 42», что подтверждает HTML/CSS rendering и исполнение JavaScript fixture.
+- Локальная копия доказательства — .tools/void2-probe-evidence/gecko.png. Это генерируемый файл, в Git не включён.
+- CI использует latest Firefox только для разведочного эксперимента и записывает binary version/SHA-256 в лог. Такой эксперимент не является reproducible pinned engine build.
+- Подтверждён только внешний process/render probe. Встраивание Gecko, Rust XPCOM в собственной Mozilla-сборке, native surface, private sessions и XPI в VOID на Windows не проверены. Phase 01 остаётся исследовательским этапом, desktop engine gate не пройден.
