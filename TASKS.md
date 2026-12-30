@@ -1,6 +1,6 @@
 # Следующие задачи VOID Browser
 
-- VOID 2.0 Phase 03, `codex/void2-smart-tools` — завершить расширенную серию после UI правок, скачать и проверить stage 303 EXE и prototype artifacts. Затем реализовать настоящий desktop Gecko host перед подключением инструментов к 11 интерфейсам. Остаются production установка XPI/native host, Windows OCR runtime/models, restart/permissions lifecycle, реальные сайты каждого инструмента и длительные CPU/RAM тесты. Продолжение в `VOID_SMART_TOOLS.md`. Сохранять отдельные незакоммиченные правки виджетов.
+- VOID 2.0 Phase 03, `codex/void2-smart-tools` — ee1647be проверен и собран, Actions 52784484244 SUCCESS, EXE и prototype сохранены в `.tools/phase03-ee1647be/`. Следующий обязательный блок — настоящий desktop Gecko host перед подключением Smart Tools к 11 интерфейсам. Затем production установка XPI/native host и лицензионная проверка OCR dependencies, Firefox restart/permissions lifecycle, реальные сайты каждого инструмента и длительные CPU/RAM тесты. Windows OCR runtime/models и дефект onboarding первого запуска уже исправлены; их аудит не повторять. Продолжение в `VOID_SMART_TOOLS.md`. Сохранять отдельные незакоммиченные правки виджетов.
 
 - Stage 3: продолжить визуальную сверку меню и панелей профилей с оригинальными браузерами. Скриншоты Electron доступны в `.tools/visual-captures/stage3/`. Проверить погодный виджет с реальным городом и сохранение пользовательских обоев после перезапуска.
 

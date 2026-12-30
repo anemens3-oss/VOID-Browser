@@ -2,13 +2,30 @@
 
 Статус — IN_PROGRESS. Созданы исполняемые модули для целевого Gecko и Rust native host. Это ещё не интеграция в текущий Electron frontend VOID. Не считать 15 инструментов готовыми по наличию настроек.
 
+Последняя проверенная сборка — `ee1647be681051229a85d113a8d998fca8069671`, ветка `codex/void2-smart-tools`, приложение `0.8.0-alpha.2`, XPI `0.1.0`. [Actions 52784484244 — SUCCESS](https://github.com/anemens3-oss/VOID-Browser/actions/runs/52784484244). Windows installer, Firefox/native messaging и Linux QR/OCR jobs прошли. Новая проверка подтверждает видимость окна обучения до вмешательства теста.
+
+## Готовые файлы текущего проверенного блока
+
+| Файл | Размер в байтах | Локальный путь |
+|---|---:|---|
+| Windows NSIS installer | 293661830 | `.tools/phase03-ee1647be/windows/VOID-Browser-Setup.exe` |
+| Windows portable | 584598740 | `.tools/phase03-ee1647be/windows/VOID-Browser-Portable.exe` |
+| Rust native host | 1721344 | `.tools/phase03-ee1647be/prototype/void2/target/release/void-smart-tools-host.exe` |
+| Firefox developer XPI | 38817 | `.tools/phase03-ee1647be/prototype/.tools/void-smart-tools.xpi` |
+
+[Windows EXE artifact](https://github.com/anemens3-oss/VOID-Browser/actions/runs/52784484244/artifacts/18255750897), [Rust/XPI/OCR prototype artifact](https://github.com/anemens3-oss/VOID-Browser/actions/runs/52784484244/artifacts/18255450687), [Firefox evidence](https://github.com/anemens3-oss/VOID-Browser/actions/runs/52784484244/artifacts/18253898557).
+
+Артефакты скачаны, общий SHA-256 проверен по GitHub metadata. Оба EXE отдельно сверены с SHA-256 файлами из CI, проверены PE headers и целостность NSIS. Установка, запуск, навигация, вкладки, AI panel, restart persistence, обновление и удаление проверены на одноразовом Windows runner. Profile sentinel сохранён. Локальный запуск неизменённого portable ee1647be в свежей отдельной папке прошёл — настоящий HWND появился, профиль создан, тестовый процесс закрыт. Реальные пользовательские профили не использовались.
+
+Локальные receipts — `.tools/phase03-ee1647be/verification.json`, `portable-smoke.json`, `native-local.json`, `SHA256SUMS.txt`. Снимки обычного и узкого Smart Tools UI из финального Firefox run скачаны и просмотрены. Production GitHub Release не создан.
+
 ## Архитектура
 
 - src/smart-tools/firefox — единый WebExtension, MV2 event page, все 15 модулей выключены по умолчанию.
 - Системные QR/OCR операции — void2/crates/smart-tools-host в существующем Rust workspace.
 - Участие страницы — Firefox isolated content scripts, только после activeTab/user action или явного разрешения origin. Удаление listeners/styles при отключении.
 - Native host принимает только framed JSON с whitelist операций. Нет произвольных команд ОС, путей или сетевых запросов. Лимит сообщения 8 MiB, изображения до 4096×4096/16 MP, один запрос на процесс.
-- OCR вызывает локальный Tesseract с whitelist eng/rus/ukr и timeout 30 секунд. PNG передаётся через stdin, результат читается через stdout, временные изображения и текстовые файлы не создаются. Windows binary ожидается рядом с host в ocr/tesseract.exe; модели должны быть установлены отдельно. Без runtime переключатель OCR не включается.
+- OCR вызывает локальный Tesseract с whitelist eng/rus/ukr и timeout 30 секунд. PNG передаётся через stdin, результат читается через stdout, временные изображения и текстовые файлы не создаются. Windows binary и три модели теперь упакованы рядом с host в prototype artifact. Без runtime переключатель OCR не включается.
 - QR использует локальные Rust qrcode/rqrr. Генерация SVG и чтение PNG/JPEG. Никакого внешнего QR API.
 - Clipboard/DOM text выводятся как текст, не исполняемый HTML. Предпросмотр ссылок проходит credentials:omit/cache:no-store/redirect:error, затем показывается в sandbox iframe без scripts/network.
 - Существующие Electron QR, виджеты, downloads, настройки и расширения не заменены. Их поддерживаемый перенос в Gecko остаётся отдельной интеграционной зависимостью.
@@ -78,7 +95,7 @@ Wikipedia загрузилась, Media Catcher обнаружил один ре
 
 WebDriver не получает доступ к privileged DOM страницы расширения. Диагностика приватных заметок добавляется только в временную копию XPI и вызывает реальный input handler с синтетическим событием. Её нельзя выдавать за тест настоящего набора текста человеком. UI screenshot использует официальный [tabs.captureVisibleTab](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/tabs/captureVisibleTab), с разрешением только в тестовом manifest. Production manifest не получает all_urls или диагностические scripts.
 
-Обязательные открытые проверки — новая серия после UI правок, реальные пользовательские сценарии каждого инструмента на нескольких сайтах, полный перезапуск Firefox, отзыв разрешений, все 11 VOID интерфейсов, длительные ресурсные замеры и installer lifecycle native host. Не заявлять Phase 03 завершённым.
+Обязательные открытые проверки — реальные пользовательские сценарии каждого инструмента на нескольких сайтах, полный перезапуск Firefox, отзыв разрешений, все 11 VOID интерфейсов, длительные ресурсные замеры и installer lifecycle native host. Не заявлять Phase 03 завершённым.
 
 ## Что не входит в подтверждённый результат
 
@@ -97,7 +114,7 @@ WebDriver не получает доступ к privileged DOM страницы 
 
 Runtime взят из [официального Tesseract 5.5.6](https://github.com/tesseract-ocr/tesseract/releases/tag/5.5.6), installer SHA-256 `094084a2c183be3b2d834ae5e15a942ebb85695ea164b1364e50d650c931d7e8`. Модели закреплены на tessdata_fast commit `88169441a5a6de8aa40939d709b3db1ab4270774`, у каждой свой SHA-256. В artifact сохраняются AUTHORS, LICENSE, README, SBOM, модельная LICENSE и ссылки на исходники. Installer upstream не подписан, проверка SHA-256 не выдаётся за цифровую подпись. Перед production распространением требуется завершить проверку обязательств всех зависимостей.
 
-Rust Windows вызов теперь указывает свой `--tessdata-dir`, чтобы переменная TESSDATA_PREFIX пользователя не подменяла закреплённые модели. Новый Windows Firefox прогон дополнительно проверяет OCR трёх языков через native messaging. Пока этот прогон не завершён, его результат не засчитывается.
+Rust Windows вызов указывает свой `--tessdata-dir`, чтобы переменная TESSDATA_PREFIX пользователя не подменяла закреплённые модели. Финальный Windows Firefox прогон проверил OCR трёх языков через native messaging. В ee1647be получены HELLO VOID, ПРИВЕТ МИР и ПРИВІТ СВІТ за 178/101/103 мс соответственно. Тот же скачанный native EXE локально распознал три фразы за 215/113/114 мс. Это одиночные wall times в разных условиях, сравнение скорости между средами не проводится.
 
 ## Контекст скачивания и безопасная очистка cookies
 
@@ -105,7 +122,7 @@ Rust Windows вызов теперь указывает свой `--tessdata-dir
 
 Массовый `browsingData.remove({cookies:true})` заменён адресным cookies API. [Mozilla предупреждает](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/browsingData/removeCookies), что массовая операция способна очищать localStorage других расширений. Новый вариант удаляет только доступные по предоставленным host permissions cookies, сохраняет partitionKey/firstPartyDomain и пропускает firefox-private. История, кэш и формы остаются глобальными категориями и отдельно описаны в подтверждении. При большом количестве cookies выполняется до 2000 удалений на store за запуск; UI показывает фактический счётчик и ограничение, остаток обрабатывается в следующий запуск.
 
-Добавлены настоящие HTTP download тесты обычных контейнерных и приватных cookies, сохранение extension localStorage canary и приватного cookie после auto cleanup. Эти новые проверки засчитываются только после успешного Firefox прогона.
+Настоящие HTTP download тесты контейнерных и приватных cookies прошли в 249621f0 и повторно в ee1647be. Сохранение extension localStorage canary и приватного cookie после auto cleanup тоже подтверждено.
 
 ## Проверка готовых EXE и найденная регрессия первого запуска
 
@@ -113,7 +130,7 @@ Actions 52781633940, исходники 249621f0 — Firefox, Linux native и Wi
 
 Обычный локальный запуск portable обнаружил регрессию Phase 02. Новый профиль имеет welcomed=false. В render() ветка onboarding вызывала welcome() и делала return до signalStartupPaint(), поэтому главное окно оставалось скрытым. Это не проблема Gecko и не ошибка Smart Tools. Исправление добавляет настоящий paint handshake перед выходом из этой ветки, без таймеров, отключения защиты или показа пустого окна.
 
-tools/test-stage9-packaged.mjs теперь проверяет видимость настоящего ui.html окна до программного пропуска обучения. Старый тест нажимал skip через API скрытой страницы и мог маскировать эту регрессию. Сборка 249621f0 не считается успешно запущенной portable на локальном ПК. Требуется новая сборка с исправлением и повторная проверка.
+tools/test-stage9-packaged.mjs теперь проверяет видимость настоящего ui.html окна до программного пропуска обучения. Старый тест нажимал skip через API скрытой страницы и мог маскировать эту регрессию. Сборка 249621f0 не считается успешно запущенной portable на локальном ПК. Исправленная ee1647be прошла новый CI тест и обычный локальный portable запуск с новым профилем.
 
 ## Первичные API источники
 

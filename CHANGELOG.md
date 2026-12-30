@@ -1,5 +1,7 @@
 # Текущая разработка
 
+- Phase 03 проверенный блок ee1647be — переносимый Windows OCR eng/rus/ukr, адресная очистка cookies без удаления extension localStorage, скачивание с cookieStoreId/incognito исходной вкладки, безопасные private notes и адаптация utility UI. Исправлен невидимый экран обучения при первом запуске. Actions 52784484244 SUCCESS; NSIS и portable проверены, локальные файлы `.tools/phase03-ee1647be/`. Основной продукт остаётся Electron, Gecko-интеграция IN_PROGRESS.
+
 - VOID 2.0 Phase 03 — Firefox Smart Tools и Rust QR/OCR host. Исправлены собственные extension tabs, приватные заметки и выбор языка OCR. OCR работает через stdin/stdout без временных изображений. Настройки и utility newtab получили корректные отступы и поисковое поле. Подтверждённая Firefox серия df7e2264 и Linux OCR описаны в VOID_SMART_TOOLS.md. Desktop Gecko интеграция остаётся IN_PROGRESS.
 
 - Исправлено отображение QR-кода страницы из всплывающего меню и при смене вкладки.
