@@ -21,7 +21,9 @@ async function active(){return(await browser.tabs.query({active:true,currentWind
 async function cleanup(){
  const p=config.privacy;if(!p.enabled)return;
  const chosen=Object.fromEntries(["history","cache","cookies","formData"].filter(k=>p.options[k]===true).map(k=>[k,true]));
- if(Object.keys(chosen).length)await browser.browsingData.remove({since:0},chosen);
+ if(!Object.keys(chosen).length)return {skipped:true};
+ await browser.browsingData.remove({since:0},chosen);
+ return {categories:Object.keys(chosen)};
 }
 async function schedule(){
  await browser.alarms.clear("void-privacy");
@@ -58,7 +60,7 @@ async function run(id,tab,payload={}){
   if(!(id==="qr"?["qrEncode","qrDecode"]:["ocr"]).includes(payload.op))throw Error("Invalid operation for tool");
   return native(payload);
  }
- if(id==="newtab")return browser.tabs.create({url:browser.runtime.getURL("newtab.html")});
+ if(id==="newtab")return browser.tabs.create({url:browser.runtime.getURL("newtab.html"),...(tab?.windowId?{windowId:tab.windowId}:{})});
  if(id==="dividers")return browser.bookmarks.create({parentId:"toolbar_____",type:"separator"});
  if(id==="links")return preview(payload.url||tab.url);
  if(!safeUrl(tab?.url))throw Error("Откройте HTTP(S) страницу.");
@@ -93,8 +95,12 @@ browser.runtime.onMessage.addListener(async(msg,sender)=>{
 });
 browser.tabs.onUpdated.addListener((id,change,tab)=>{if(change.status==="complete")void apply(tab).catch(()=>{})});
 browser.permissions.onRemoved.addListener(removed=>{
- if(!removed.origins?.length)return;
- void browser.tabs.query({}).then(tabs=>Promise.allSettled(tabs.map(tab=>browser.tabs.sendMessage(tab.id,{type:"permissionRevoked",origins:removed.origins})))).catch(()=>{});
+ if(removed.origins?.length)
+  void browser.tabs.query({}).then(tabs=>Promise.allSettled(tabs.map(tab=>browser.tabs.sendMessage(tab.id,{type:"permissionRevoked",origins:removed.origins})))).catch(()=>{});
+ if(removed.permissions?.length)void loaded.then(async()=>{
+  for(const [id,permissions]of Object.entries(PERMISSIONS))if(permissions.some(p=>removed.permissions.includes(p)))config[id].enabled=false;
+  await save(config);
+ }).catch(()=>{});
 });
 browser.tabs.onCreated.addListener(tab=>{
  void loaded.then(async()=>{

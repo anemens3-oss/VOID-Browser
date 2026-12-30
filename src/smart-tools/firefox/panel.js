@@ -5,7 +5,7 @@ const fail=e=>{status.textContent=e.message||String(e)};
 const execute=(id,payload)=>call({type:"run",id,payload});
 document.getElementById("settings").onclick=()=>browser.runtime.openOptionsPage();
 function display(value){
- const pre=el("pre",typeof value==="string"?value:JSON.stringify(value??"Готово",null,2));workspace.append(pre);
+ const pre=el("pre",Array.isArray(value)?value.join("\n"):String(value??"Готово"));workspace.append(pre);
 }
 function fileData(file){return new Promise((resolve,reject)=>{
  if(!file||file.size>5*1024*1024||!["image/png","image/jpeg"].includes(file.type))return reject(Error("Выберите PNG/JPEG до 5 MiB."));
@@ -52,7 +52,21 @@ async function run(id){
    }
    if(!value.length)results.textContent="Прямые доступные медиа не найдены. DRM, blob и потоковые manifest не скачиваются.";
   };select.onchange=render;render();
- }else display(value);
+ }else{
+  const messages={
+   search:"Обработано результатов: "+(value?.marked||0),
+   cookies:value?.message||(value?.clicked?"Необязательные cookies отклонены.":"Решение о cookies не изменено."),
+   youtube:value?.applied?"YouTube Shorts скрыты.":"Откройте страницу YouTube.",
+   images:"Наведите указатель на изображение. Escape закроет предпросмотр.",
+   gestures:"Alt + перетаскивание: влево — назад, вправо — вперёд, вниз — обновить.",
+   text:"Сниппеты активны. Введите сокращение и пробел в текстовом поле.",
+   font:"Применён шрифт "+(value?.family||""),
+   dividers:"Разделитель добавлен на панель закладок.",
+   zoom:"Выделите область мышью. Клик по результату или Escape закроет увеличение.",
+   privacy:value?.skipped?"Категории не выбраны. Данные не удалялись.":"Выбранные данные обработаны.",
+   newtab:"Стартовая страница открыта."
+  };display(messages[id]||"Готово");
+ }
 }
 async function init(){
  const state=await call({type:"state"}),list=document.getElementById("tools");

@@ -112,13 +112,13 @@ jobs:
           path: .tools/performance-phase02-packaged/results.json
           if-no-files-found: error
       - name: Test Windows installation and upgrade
-        if: inputs.stage == '8' || inputs.stage == '9' || inputs.stage == '10' || inputs.stage == '11' || inputs.stage == '12' || inputs.stage == '13' || inputs.stage == '14' || inputs.stage == '15' || inputs.stage == '16' || inputs.stage == '202' || inputs.stage == '203'
+        if: inputs.stage == '8' || inputs.stage == '9' || inputs.stage == '10' || inputs.stage == '11' || inputs.stage == '12' || inputs.stage == '13' || inputs.stage == '14' || inputs.stage == '15' || inputs.stage == '16' || inputs.stage == '202' || inputs.stage == '203' || inputs.stage == '303'
         shell: pwsh
         env:
-          TEST_PACKAGED_UI: ${{ (inputs.stage == '9' || inputs.stage == '10' || inputs.stage == '11' || inputs.stage == '12' || inputs.stage == '13' || inputs.stage == '14' || inputs.stage == '15' || inputs.stage == '16' || inputs.stage == '202' || inputs.stage == '203') && 'true' || 'false' }}
+          TEST_PACKAGED_UI: ${{ (inputs.stage == '9' || inputs.stage == '10' || inputs.stage == '11' || inputs.stage == '12' || inputs.stage == '13' || inputs.stage == '14' || inputs.stage == '15' || inputs.stage == '16' || inputs.stage == '202' || inputs.stage == '203' || inputs.stage == '303') && 'true' || 'false' }}
         run: ./tools/test-windows-install.ps1
       - uses: actions/upload-artifact@v4
-        if: inputs.stage == '8' || inputs.stage == '9' || inputs.stage == '10' || inputs.stage == '11' || inputs.stage == '12' || inputs.stage == '13' || inputs.stage == '14' || inputs.stage == '15' || inputs.stage == '16' || inputs.stage == '202' || inputs.stage == '203'
+        if: inputs.stage == '8' || inputs.stage == '9' || inputs.stage == '10' || inputs.stage == '11' || inputs.stage == '12' || inputs.stage == '13' || inputs.stage == '14' || inputs.stage == '15' || inputs.stage == '16' || inputs.stage == '202' || inputs.stage == '203' || inputs.stage == '303'
         with:
           name: VOID-Stage-${{ inputs.stage }}-Windows-Evidence
           path: stage8-evidence/
@@ -199,7 +199,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-rus tesseract-ocr-ukr python3-pil fonts-dejavu-core librsvg2-bin
-      - run: cargo build --release --manifest-path void2/Cargo.toml -p void-smart-tools-host
+      - run: cargo build --locked --release --manifest-path void2/Cargo.toml -p void-smart-tools-host
       - run: /usr/bin/python3 tools/test-smart-host.py void2/target/release/void-smart-tools-host
       - uses: actions/upload-artifact@v4
         with:
@@ -217,7 +217,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: cargo build --release --manifest-path void2/Cargo.toml -p void-smart-tools-host
+      - run: cargo build --locked --release --manifest-path void2/Cargo.toml -p void-smart-tools-host
       - name: Register native host on disposable runner
         shell: pwsh
         run: ./tools/register-smart-tools-host.ps1 -Executable void2/target/release/void-smart-tools-host.exe -OutputDirectory .tools/native-host -Register
@@ -253,6 +253,7 @@ jobs:
           name: VOID-SmartTools-Gecko-Evidence
           path: |
             .tools/smart-gecko-results.json
+            .tools/smart-gecko-*.png
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         with:
