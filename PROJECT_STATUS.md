@@ -33,3 +33,5 @@
 
 - VOID 2.0 Phase 01 — архитектурное исследование перенесено в codex/void2-rust-gecko-phase01. Документ VOID_2_RUST_GECKO_ARCHITECTURE.md содержит карту компонентов и критерии Gecko/native UI. Desktop embedding ещё не подтверждён. Rust process probe тестируется отдельно, действующий Electron продукт не заменяется. Незавершённые правки виджетов сохранены вне архитектурного коммита.
 - VOID 2.0 process/render probe прошёл в Windows Actions 52757299355 (6567fb93). Снимок Gecko 800×600 скачан и визуально проверен: VOID Gecko: 42. Это подтверждает внешний запуск движка Rust-программой, не desktop embedding.
+
+- VOID 2.0 Phase 02 — устранён повторный startup parse профиля. 20 локальных запусков до/после и 20 page loads VOID/Chrome/Brave сохранены в research/phase02. Полная готовность Gecko, Firefox comparison, cold startup и длительные traces не проверены. См. VOID_2_EXTREME_PERFORMANCE.md. Статус IN_PROGRESS.

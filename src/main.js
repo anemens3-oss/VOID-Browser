@@ -71,8 +71,10 @@ app.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion");
 app.commandLine.appendSwitch("enable-features", "BackForwardCache,CanvasOopRasterization,ParallelDownloading");
 app.commandLine.appendSwitch("enable-tcp-fast-open");
 const FORBIDDEN_FLAGS = /^(?:--no-sandbox|--disable-web-security|--disable-site-isolation-trials|--allow-running-insecure-content|--ignore-certificate-errors|--remote-debugging-port)/i;
+let startupSavedState;
 try {
   const early = JSON.parse(fs.readFileSync(path.join(app.getPath("userData"), "state.json"), "utf8"));
+  startupSavedState = early;
   const rawFlags = [early?.prefs?.chromiumFlags || "", early?.prefs?.launchArgs || ""].join(" ");
   for (const tok of rawFlags.split(/\s+/).filter(Boolean).slice(0, 12)) {
     if (!FORBIDDEN_FLAGS.test(tok) && /^--[a-z0-9-]+(?:=[a-z0-9.,:_-]+)?$/i.test(tok)) {
@@ -2583,7 +2585,8 @@ else
   app.whenReady().then(async () => {
 
     try {
-      const saved = JSON.parse(fs.readFileSync(stateFile, "utf8"));
+      const saved = startupSavedState ?? JSON.parse(await fs.promises.readFile(stateFile, "utf8"));
+      startupSavedState = undefined;
       data = profile(saved);
       if (
         typeof saved.folder === "string" &&
@@ -2609,6 +2612,7 @@ else
             name: path.basename(d.path),
           }));
     } catch {
+      startupSavedState = undefined;
       data = profile();
     }
     app.configureHostResolver({ enableBuiltInResolver: true, enableHappyEyeballs: true,

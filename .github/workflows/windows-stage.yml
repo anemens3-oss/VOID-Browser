@@ -93,14 +93,26 @@ jobs:
         run: |
           node -e "require('fs').mkdirSync('.tools',{recursive:true})"
           node tools/test-stage16-widgets.mjs
+      - name: Measure Phase 02 packaged startup
+        if: inputs.stage == '202'
+        env:
+          VOID_ELECTRON: stage-assets/win-unpacked/VOID Browser.exe
+          VOID_PACKAGED: '1'
+        run: node tools/bench-phase02-startup.mjs packaged
+      - uses: actions/upload-artifact@v4
+        if: inputs.stage == '202'
+        with:
+          name: VOID-Phase02-performance
+          path: .tools/performance-phase02-packaged/results.json
+          if-no-files-found: error
       - name: Test Windows installation and upgrade
-        if: inputs.stage == '8' || inputs.stage == '9' || inputs.stage == '10' || inputs.stage == '11' || inputs.stage == '12' || inputs.stage == '13' || inputs.stage == '14' || inputs.stage == '15' || inputs.stage == '16'
+        if: inputs.stage == '8' || inputs.stage == '9' || inputs.stage == '10' || inputs.stage == '11' || inputs.stage == '12' || inputs.stage == '13' || inputs.stage == '14' || inputs.stage == '15' || inputs.stage == '16' || inputs.stage == '202'
         shell: pwsh
         env:
-          TEST_PACKAGED_UI: ${{ (inputs.stage == '9' || inputs.stage == '10' || inputs.stage == '11' || inputs.stage == '12' || inputs.stage == '13' || inputs.stage == '14' || inputs.stage == '15' || inputs.stage == '16') && 'true' || 'false' }}
+          TEST_PACKAGED_UI: ${{ (inputs.stage == '9' || inputs.stage == '10' || inputs.stage == '11' || inputs.stage == '12' || inputs.stage == '13' || inputs.stage == '14' || inputs.stage == '15' || inputs.stage == '16' || inputs.stage == '202') && 'true' || 'false' }}
         run: ./tools/test-windows-install.ps1
       - uses: actions/upload-artifact@v4
-        if: inputs.stage == '8' || inputs.stage == '9' || inputs.stage == '10' || inputs.stage == '11' || inputs.stage == '12' || inputs.stage == '13' || inputs.stage == '14' || inputs.stage == '15' || inputs.stage == '16'
+        if: inputs.stage == '8' || inputs.stage == '9' || inputs.stage == '10' || inputs.stage == '11' || inputs.stage == '12' || inputs.stage == '13' || inputs.stage == '14' || inputs.stage == '15' || inputs.stage == '16' || inputs.stage == '202'
         with:
           name: VOID-Stage-${{ inputs.stage }}-Windows-Evidence
           path: stage8-evidence/

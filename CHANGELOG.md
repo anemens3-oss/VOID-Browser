@@ -88,3 +88,9 @@
 - Added Rust + Gecko migration architecture, component compatibility map, platform and licensing constraints.
 - Added isolated Rust Gecko process/rendering probe and manual Windows workflow path.
 - Existing browser and in-progress widget edits remain separate. Desktop embedding and native UI are not yet implemented.
+
+## VOID 2.0 Phase 02 — measured startup work
+
+- Reuse the initial parsed profile during startup and release the cached reference after initialization.
+- Add raw startup/page benchmarks and document limitations and slower local page results against Chrome/Brave.
+- Gecko readiness and full performance acceptance remain unverified.

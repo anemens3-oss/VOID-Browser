@@ -1,0 +1,618 @@
+{
+  "label": "after",
+  "runs": 20,
+  "mode": "fresh profile, warm OS cache; NOT OS-cold startup",
+  "engine": "Electron/Chromium, NOT VOID Gecko",
+  "measurement": "Time from before automation launch to observed usable address input. Includes Playwright overhead. First window is driver observation, not native show event. Gecko readiness unavailable.",
+  "hardware": {
+    "platform": "win32",
+    "release": "10.0.19045",
+    "cpu": "Intel(R) Core(TM) i7-10750H CPU @ 2.60GHz",
+    "logicalCPUs": 12,
+    "ramBytes": 16929980416
+  },
+  "medianMs": 1190.4573999999993,
+  "p95Ms": 1325.2961000000032,
+  "results": [
+    {
+      "run": 1,
+      "driverConnectedMs": 776.2728,
+      "firstWindowObservedMs": 776.3328999999999,
+      "interactiveMs": 1103.0936,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 126160,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 100544,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 53276,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 110424,
+          "cpuPercent": 0
+        }
+      ]
+    },
+    {
+      "run": 2,
+      "driverConnectedMs": 969.7878000000001,
+      "firstWindowObservedMs": 969.7979999999998,
+      "interactiveMs": 1759.4613,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 129608,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 136072,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 53328,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 110968,
+          "cpuPercent": 0
+        }
+      ]
+    },
+    {
+      "run": 3,
+      "driverConnectedMs": 905.3707000000004,
+      "firstWindowObservedMs": 905.3810000000003,
+      "interactiveMs": 1254.7951000000003,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 130000,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 106316,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 53288,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 110776,
+          "cpuPercent": 0
+        }
+      ]
+    },
+    {
+      "run": 4,
+      "driverConnectedMs": 924.9233000000004,
+      "firstWindowObservedMs": 924.9340999999995,
+      "interactiveMs": 1207.4112999999998,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 129064,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 106316,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 53344,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 110684,
+          "cpuPercent": 0
+        }
+      ]
+    },
+    {
+      "run": 5,
+      "driverConnectedMs": 738.5324,
+      "firstWindowObservedMs": 738.5460000000003,
+      "interactiveMs": 1057.1608999999999,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 129176,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 101044,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 53304,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 110476,
+          "cpuPercent": 0
+        }
+      ]
+    },
+    {
+      "run": 6,
+      "driverConnectedMs": 912.8058000000001,
+      "firstWindowObservedMs": 912.814699999999,
+      "interactiveMs": 1185.439699999999,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 126480,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 106144,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 53252,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 113464,
+          "cpuPercent": 0
+        }
+      ]
+    },
+    {
+      "run": 7,
+      "driverConnectedMs": 942.0590999999986,
+      "firstWindowObservedMs": 942.0694999999996,
+      "interactiveMs": 1245.8131999999987,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 126240,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 106332,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 53352,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 113468,
+          "cpuPercent": 0
+        }
+      ]
+    },
+    {
+      "run": 8,
+      "driverConnectedMs": 700.5234999999993,
+      "firstWindowObservedMs": 700.5319999999992,
+      "interactiveMs": 1028.0388999999996,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 128824,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 100740,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 53132,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 110632,
+          "cpuPercent": 0
+        }
+      ]
+    },
+    {
+      "run": 9,
+      "driverConnectedMs": 933.2384999999995,
+      "firstWindowObservedMs": 933.2461000000003,
+      "interactiveMs": 1233.8647,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 126436,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 106284,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 53352,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 113680,
+          "cpuPercent": 0
+        }
+      ]
+    },
+    {
+      "run": 10,
+      "driverConnectedMs": 744.8712000000014,
+      "firstWindowObservedMs": 744.8867000000009,
+      "interactiveMs": 1045.8413,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 126408,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 100552,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 53104,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 110372,
+          "cpuPercent": 0
+        }
+      ]
+    },
+    {
+      "run": 11,
+      "driverConnectedMs": 912.807899999998,
+      "firstWindowObservedMs": 912.8179999999975,
+      "interactiveMs": 1215.9750999999978,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 126344,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 106116,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 53420,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 113440,
+          "cpuPercent": 0
+        }
+      ]
+    },
+    {
+      "run": 12,
+      "driverConnectedMs": 953.5442000000003,
+      "firstWindowObservedMs": 953.5643999999993,
+      "interactiveMs": 1316.5184000000008,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 126348,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 100432,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 53484,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 110692,
+          "cpuPercent": 0
+        }
+      ]
+    },
+    {
+      "run": 13,
+      "driverConnectedMs": 699.0720999999976,
+      "firstWindowObservedMs": 699.0824999999968,
+      "interactiveMs": 1025.0027999999984,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 126168,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 100916,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 53348,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 110512,
+          "cpuPercent": 0
+        }
+      ]
+    },
+    {
+      "run": 14,
+      "driverConnectedMs": 877.9853000000003,
+      "firstWindowObservedMs": 878.0025000000023,
+      "interactiveMs": 1175.5420000000013,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 126952,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 106392,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 53432,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 114484,
+          "cpuPercent": 0
+        }
+      ]
+    },
+    {
+      "run": 15,
+      "driverConnectedMs": 874.9013999999988,
+      "firstWindowObservedMs": 874.913199999999,
+      "interactiveMs": 1160.5195999999996,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 126552,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 106196,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 53304,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 111564,
+          "cpuPercent": 0
+        }
+      ]
+    },
+    {
+      "run": 16,
+      "driverConnectedMs": 995.3977999999988,
+      "firstWindowObservedMs": 995.4084000000003,
+      "interactiveMs": 1276.8992999999973,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 126252,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 106452,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 53460,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 113464,
+          "cpuPercent": 0
+        }
+      ]
+    },
+    {
+      "run": 17,
+      "driverConnectedMs": 899.9016999999985,
+      "firstWindowObservedMs": 899.9130000000005,
+      "interactiveMs": 1190.270199999999,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 126608,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 106316,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 53384,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 110676,
+          "cpuPercent": 0
+        }
+      ]
+    },
+    {
+      "run": 18,
+      "driverConnectedMs": 1010.5642000000007,
+      "firstWindowObservedMs": 1010.5886000000028,
+      "interactiveMs": 1325.2961000000032,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 126112,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 106360,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 53372,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 113380,
+          "cpuPercent": 0
+        }
+      ]
+    },
+    {
+      "run": 19,
+      "driverConnectedMs": 803.5839999999989,
+      "firstWindowObservedMs": 803.6173999999992,
+      "interactiveMs": 1190.6445999999996,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 126308,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 100840,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 53376,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 111840,
+          "cpuPercent": 0
+        }
+      ]
+    },
+    {
+      "run": 20,
+      "driverConnectedMs": 755.5007000000005,
+      "firstWindowObservedMs": 755.5264999999999,
+      "interactiveMs": 1105.7128999999986,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 127076,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 100832,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 53184,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 110820,
+          "cpuPercent": 0
+        }
+      ]
+    }
+  ]
+}
