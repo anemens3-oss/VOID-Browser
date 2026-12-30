@@ -69,7 +69,8 @@ async function run(id,tab,payload={}){
 }
 browser.runtime.onMessage.addListener(async(msg,sender)=>{
  await loaded;
- if(sender.tab){
+ const ownPage=sender.id===browser.runtime.id&&sender.url?.startsWith(browser.runtime.getURL(""));
+ if(sender.tab&&!ownPage){
   if(msg.type==="gesture"&&config.gestures.enabled){
    const tab=sender.tab;
    if(msg.direction==="L")return browser.tabs.goBack(tab.id);
@@ -84,7 +85,7 @@ browser.runtime.onMessage.addListener(async(msg,sender)=>{
   }
   throw Error("Unsupported content request");
  }
- if(sender.id!==browser.runtime.id||!sender.url?.startsWith(browser.runtime.getURL("")))throw Error("Unauthorized");
+ if(!ownPage)throw Error("Unauthorized");
  if(msg.type==="state")return config;
  if(msg.type==="pendingTool"){const id=pendingTool;pendingTool=null;return id}
  if(msg.type==="save"){await save(msg.config);return true}

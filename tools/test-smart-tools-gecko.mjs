@@ -5,6 +5,7 @@ import {createHash} from "node:crypto";
 const firefox=process.env.VOID_FIREFOX || "C:/Program Files/Mozilla Firefox/firefox.exe";
 const driverPath=process.env.VOID_GECKODRIVER || ".tools/geckodriver.exe";
 let report,needsInput=false,needsZoom=false,needsGesture=false,privateNoteTyped=false,previewCookie=null,mainCookieHeader=null,consentPrompts=0,otherExtension,qrFixture;
+const pageDiagnostics=[];
 function chunk(type,data){
  const tag=Buffer.from(type),body=Buffer.concat([tag,data]);let crc=0xffffffff;
  for(const b of body){crc^=b;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)}
@@ -21,6 +22,7 @@ const server=http.createServer((req,res)=>{
  if(req.url==="/request-gesture"){needsGesture=true;res.end("ok");return}
  if(req.url==="/private-note-typed"){privateNoteTyped=true;res.end("ok");return}
  if(req.url==="/private-note-status"){res.end(privateNoteTyped?"done":"pending");return}
+ if(req.url==="/page-diagnostic"){const chunks=[];req.on("data",b=>chunks.push(b));req.on("end",()=>{const value=JSON.parse(Buffer.concat(chunks));pageDiagnostics.push(value);console.log("Extension page diagnostic",value);res.end("ok")});return}
  if(["/screenshot/options","/screenshot/newtab"].includes(req.url)){const chunks=[];req.on("data",b=>chunks.push(b));req.on("end",()=>{const data=Buffer.concat(chunks).toString();if(!data.startsWith("data:image/png;base64,")||data.length>16000000){res.writeHead(400);res.end();return}fs.writeFileSync(".tools/smart-gecko-"+req.url.split("/").at(-1)+".png",Buffer.from(data.split(",")[1],"base64"));res.end("ok")});return}
  if(req.url==="/cookiecheck"){res.end(req.headers.cookie||"");return}
  if(req.url==="/auth-pixel.png"){mainCookieHeader=req.headers.cookie||"";res.setHeader("Content-Type","image/png");res.end(png);return}
@@ -54,7 +56,8 @@ fs.writeFileSync(path.join(dir,"test-page.js"),`
   }
   await new Promise(r=>setTimeout(r,50));
  }
-})()
+ throw Error("Private page not ready: "+document.getElementById("status").textContent);
+})().catch(error=>fetch(${JSON.stringify(origin)}+"/page-diagnostic",{method:"POST",body:JSON.stringify({error:error.message,page:location.pathname})}))
 `);
 fs.writeFileSync(path.join(dir,"self-test.js"),`
 (async()=>{
@@ -159,7 +162,7 @@ fs.writeFileSync(path.join(dir,"self-test.js"),`
    finally{if(live)await browser.tabs.remove(live.id)}
   }
   const viewFor=async name=>{
-   for(let i=0;i<100;i++){const view=browser.extension.getViews({type:"tab"}).find(w=>w.location.pathname.endsWith(name+".html"));if(view)return view;await new Promise(r=>setTimeout(r,50))}
+   for(let i=0;i<100;i++){const view=browser.extension.getViews({type:"tab"}).find(w=>w.location.pathname.endsWith(name+".html")&&w.document.readyState==="complete");if(view)return view;await new Promise(r=>setTimeout(r,50))}
    throw Error("Own extension page did not load: "+name);
   };
   const capture=async(name,tab)=>{await browser.tabs.update(tab.id,{active:true});await new Promise(r=>setTimeout(r,200));const image=await browser.tabs.captureVisibleTab(tab.windowId,{format:"png"});await fetch(${JSON.stringify(origin)}+"/screenshot/"+name,{method:"POST",body:image})};
@@ -229,6 +232,7 @@ try{
  report.mainTabCookieSent=mainCookieHeader?.includes("voidFixture")??null;
  report.cookieConsentPrompts=consentPrompts;
  report.otherExtension=otherExtension;
+ report.pageDiagnostics=pageDiagnostics;
  if(previewCookie){report.ok=false;report.error="Link Preview sent cookies";}
  fs.writeFileSync(".tools/smart-gecko-results.json",JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));if(!report.ok)throw Error(report.error);
 }catch(error){
