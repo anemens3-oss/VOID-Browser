@@ -75,8 +75,8 @@ async function render(){
   toggle.onchange=()=>void commit(toggle.checked).catch(e=>{toggle.checked=!toggle.checked;report(e)});
   clearKey.onclick=()=>void browser.commands.reset(id).then(()=>{key.value="";status.textContent="Сочетание сброшено."}).catch(report);
   if(["ocr","qr"].includes(id)){
-   const check=el("button","Проверить локальный host");actions.append(check);
-   check.onclick=()=>void browser.permissions.request({permissions:["nativeMessaging"]}).then(ok=>{if(!ok)throw Error("Разрешение не предоставлено");return call({type:"nativeStatus"})}).then(value=>{status.textContent=value.ocr?"Локальный host доступен; OCR runtime найден.":"Локальный host доступен; для OCR требуется Tesseract."}).catch(report);
+   const check=el("button","Проверить компонент обработки");actions.append(check);
+   check.onclick=()=>void browser.permissions.request({permissions:["nativeMessaging"]}).then(ok=>{if(!ok)throw Error("Разрешение не предоставлено");return call({type:"nativeStatus"})}).then(value=>{status.textContent=value.ocr?"Локальный компонент доступен. Распознавание текста найдено.":"QR доступен. Для распознавания текста установите локальный компонент OCR."}).catch(report);
   }
   list.append(card);
  }

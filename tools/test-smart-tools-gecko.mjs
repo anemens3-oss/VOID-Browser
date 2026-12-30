@@ -94,6 +94,12 @@ fs.writeFileSync(path.join(dir,"self-test.js"),`
   const encoded=await run("qr",await browser.tabs.get(tab.id),{op:"qrEncode",text:"VOID GECKO QR TEST"});check("nativeQrEncode",encoded.image.startsWith("data:image/svg+xml;base64,"));
   const image=new Image();image.src=encoded.image;await image.decode();const canvas=document.createElement("canvas");canvas.width=image.width;canvas.height=image.height;canvas.getContext("2d").drawImage(image,0,0);
   const decoded=await run("qr",await browser.tabs.get(tab.id),{op:"qrDecode",image:canvas.toDataURL("image/png")});check("nativeQrDecode",decoded.texts.includes("VOID GECKO QR TEST"));
+  results.ocrRecognition={};
+  for(const [language,text]of [["eng","HELLO VOID"],["rus","ПРИВЕТ МИР"],["ukr","ПРИВІТ СВІТ"]]){
+   const page=document.createElement("canvas");page.width=1000;page.height=180;const ctx=page.getContext("2d");ctx.fillStyle="white";ctx.fillRect(0,0,page.width,page.height);ctx.fillStyle="black";ctx.font="bold 64px Arial";ctx.fillText(text,20,110);
+   const start=performance.now();const value=await run("ocr",await browser.tabs.get(tab.id),{op:"ocr",language,image:page.toDataURL("image/png")});
+   check("windowsOcr_"+language,value.text.trim().includes(text));results.ocrRecognition[language]={text:value.text.trim(),elapsedMs:performance.now()-start};
+  }
   await fetch(${JSON.stringify(origin)}+"/qr-fixture",{method:"POST",body:canvas.toDataURL("image/png")});
   const makeVideo=async data=>{
    const image=document.createElement("img");image.src=data;await image.decode();

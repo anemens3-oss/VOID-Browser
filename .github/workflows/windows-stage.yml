@@ -222,6 +222,9 @@ jobs:
       - name: Register native host on disposable runner
         shell: pwsh
         run: ./tools/register-smart-tools-host.ps1 -Executable void2/target/release/void-smart-tools-host.exe -OutputDirectory .tools/native-host -Register
+      - name: Prepare verified local OCR runtime without installing it
+        shell: pwsh
+        run: ./tools/prepare-smart-ocr-windows.ps1 -OutputDirectory void2/target/release/ocr
       - name: Install official Gecko and test driver
         shell: pwsh
         run: |
@@ -261,6 +264,7 @@ jobs:
           include-hidden-files: true
           path: |
             void2/target/release/void-smart-tools-host.exe
+            void2/target/release/ocr/
             .tools/void-smart-tools.xpi
             void2/Cargo.lock
           if-no-files-found: error

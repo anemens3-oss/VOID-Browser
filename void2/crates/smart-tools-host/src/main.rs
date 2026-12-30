@@ -38,9 +38,9 @@ fn handle(v:Value)->Result<Value,String>{
   let binary=ocr_binary();if !binary.is_file(){return Err("Local Tesseract runtime is not installed".into())}
   let mut png=Cursor::new(Vec::new());
   image.write_to(&mut png,image::ImageFormat::Png).map_err(|e|e.to_string())?;
-  let mut cmd=Command::new(binary);
+  let mut cmd=Command::new(&binary);
   cmd.arg("stdin").arg("stdout").arg("-l").arg(language).arg("--psm").arg("6").env("OMP_THREAD_LIMIT","1").env("OMP_NUM_THREADS","1").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
-  #[cfg(windows)] {use std::os::windows::process::CommandExt;cmd.creation_flags(0x08000000);}
+  #[cfg(windows)] {use std::os::windows::process::CommandExt;cmd.creation_flags(0x08000000);if let Some(dir)=binary.parent(){cmd.current_dir(dir).arg("--tessdata-dir").arg(dir.join("tessdata"));}}
   let mut child=cmd.spawn().map_err(|e|e.to_string())?;let start=Instant::now();
   let mut input=child.stdin.take().ok_or("OCR stdin unavailable")?;
   let output=child.stdout.take().ok_or("OCR stdout unavailable")?;
