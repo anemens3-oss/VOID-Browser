@@ -51,6 +51,7 @@ async function render(){
  for(const [id,name,description]of TOOLS){
   const card=el("section");card.id=id;const title=el("label"),toggle=el("input");toggle.type="checkbox";toggle.checked=state[id].enabled;
   title.append(toggle,document.createTextNode(name));card.append(title,el("small",description));
+  title.className="tool-title";
   const readOptions=optionsForm(card,state[id].options);
   const key=el("input");key.placeholder="Например, Ctrl+Shift+Y";key.value=commands.find(c=>c.name===id)?.shortcut||"";key.setAttribute("aria-label",name+" — горячая клавиша");card.append(key);
   const actions=el("div");actions.className="actions";const save=el("button","Сохранить"),clearKey=el("button","Убрать сочетание");actions.append(save,clearKey);card.append(actions);

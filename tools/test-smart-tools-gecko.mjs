@@ -23,7 +23,7 @@ const server=http.createServer((req,res)=>{
  if(req.url==="/private-note-typed"){privateNoteTyped=true;res.end("ok");return}
  if(req.url==="/private-note-status"){res.end(privateNoteTyped?"done":"pending");return}
  if(req.url==="/page-diagnostic"){const chunks=[];req.on("data",b=>chunks.push(b));req.on("end",()=>{const value=JSON.parse(Buffer.concat(chunks));pageDiagnostics.push(value);console.log("Extension page diagnostic",value);res.end("ok")});return}
- if(["/screenshot/options","/screenshot/newtab"].includes(req.url)){const chunks=[];req.on("data",b=>chunks.push(b));req.on("end",()=>{const data=Buffer.concat(chunks).toString();if(!data.startsWith("data:image/png;base64,")||data.length>16000000){res.writeHead(400);res.end();return}fs.writeFileSync(".tools/smart-gecko-"+req.url.split("/").at(-1)+".png",Buffer.from(data.split(",")[1],"base64"));res.end("ok")});return}
+ if(["/screenshot/options","/screenshot/newtab","/screenshot/options-narrow","/screenshot/newtab-narrow"].includes(req.url)){const chunks=[];req.on("data",b=>chunks.push(b));req.on("end",()=>{const data=Buffer.concat(chunks).toString();if(!data.startsWith("data:image/png;base64,")||data.length>16000000){res.writeHead(400);res.end();return}fs.writeFileSync(".tools/smart-gecko-"+req.url.split("/").at(-1)+".png",Buffer.from(data.split(",")[1],"base64"));res.end("ok")});return}
  if(req.url==="/cookiecheck"){res.end(req.headers.cookie||"");return}
  if(req.url==="/auth-pixel.png"){mainCookieHeader=req.headers.cookie||"";res.setHeader("Content-Type","image/png");res.end(png);return}
  if(req.url==="/preview")previewCookie=req.headers.cookie||"";
@@ -73,9 +73,11 @@ fs.writeFileSync(path.join(dir,"self-test.js"),`
   const tab=await browser.tabs.create({url:${JSON.stringify(origin)}+"/fixture"});
   for(let i=0;i<100;i++){if((await browser.tabs.get(tab.id)).status==="complete")break;await new Promise(r=>setTimeout(r,50))}
   await apply(await browser.tabs.get(tab.id),true);
+  const denied=await browser.tabs.executeScript(tab.id,{code:"browser.runtime.sendMessage({type:'state'}).then(()=>false,()=>true)"});check("websiteCannotReadToolSettings",denied[0]===true);
   const media=await run("media",await browser.tabs.get(tab.id));check("mediaDetection",media.some(x=>x.type==="image")&&media.some(x=>x.type==="audio"));
   const font=await browser.tabs.executeScript(tab.id,{code:"getComputedStyle(document.getElementById('text')).fontFamily"});check("fontControl",font[0].includes("Courier New"));
   const search=await browser.tabs.executeScript(tab.id,{code:"getComputedStyle(document.querySelector('article')).display"});check("searchFilter",search[0]==="none");
+  const highlighted=await browser.tabs.executeScript(tab.id,{code:"getComputedStyle(document.querySelectorAll('article')[1]).outlineStyle"});check("searchHighlight",highlighted[0]==="solid");
   await fetch(${JSON.stringify(origin)}+"/request-input",{method:"POST"});
   let inserted=false;
   for(let i=0;i<100;i++){const value=await browser.tabs.executeScript(tab.id,{code:"document.getElementById('entry').value"});if(value[0]==="Здравствуйте! "){inserted=true;break}await new Promise(r=>setTimeout(r,100))}
@@ -132,6 +134,10 @@ fs.writeFileSync(path.join(dir,"self-test.js"),`
   check("noPrivacyAlarmWhenNoDataSelected",!(await browser.alarms.get("void-privacy")));
   c.privacy.options.cache=true;await save(c);check("privacyAlarmCreated",!!(await browser.alarms.get("void-privacy")));
   c.privacy.options.cookies=true;await save(c);await run("privacy");check("privacyCookieDeletion",!(await browser.cookies.get({url:${JSON.stringify(origin)},name:"voidFixture"})));
+  await browser.cookies.set({url:${JSON.stringify(origin)},name:"voidFixture",value:"scheduled-test"});
+  browser.alarms.create("void-privacy",{when:Date.now()+1500});
+  let scheduled=false;for(let i=0;i<100;i++){if(!(await browser.cookies.get({url:${JSON.stringify(origin)},name:"voidFixture"}))){scheduled=true;break}await new Promise(r=>setTimeout(r,100))}
+  check("privacyScheduledCookieDeletion",scheduled);
   c.privacy.enabled=false;await save(c);check("privacyAlarmRemoved",!(await browser.alarms.get("void-privacy")));
   c.images.enabled=false;c.font.enabled=false;await save(c);const restored=await browser.tabs.executeScript(tab.id,{code:"getComputedStyle(document.getElementById('text')).fontFamily"});check("fontDisableCleanup",!restored[0].includes("Courier New"));
   for(const suffix of ["/gesture-before","/fixture"]){
@@ -157,6 +163,11 @@ fs.writeFileSync(path.join(dir,"self-test.js"),`
     }else{
      const shorts=await browser.tabs.executeScript(target.id,{code:"[...document.querySelectorAll('ytd-reel-shelf-renderer,ytd-rich-shelf-renderer[is-shorts]')].map(e=>getComputedStyle(e).display)"});
      results.realSites[name]={status:"loaded",shortsObserved:shorts[0].length,allObservedShortsHidden:shorts[0].length>0&&shorts[0].every(s=>s==='none')};
+     const fixture=await browser.tabs.executeScript(target.id,{code:"(()=>{const e=document.createElement('ytd-reel-shelf-renderer');e.id='void-shorts-fixture';e.textContent='Synthetic Shorts test';document.body.append(e);return getComputedStyle(e).display})()"});
+     check("youtubeSyntheticShortsHidden",fixture[0]==="none");
+     c.youtube.enabled=false;await save(c);
+     const clean=await browser.tabs.executeScript(target.id,{code:"(()=>{const e=document.getElementById('void-shorts-fixture');const shown=getComputedStyle(e).display!=='none';e.remove();return shown})()"});check("youtubeDisableCleanup",clean[0]);
+     c.youtube.enabled=true;await save(c);
     }
    }catch(error){results.realSites[name]={status:"unverified",error:error.message}}
    finally{if(live)await browser.tabs.remove(live.id)}
@@ -168,10 +179,21 @@ fs.writeFileSync(path.join(dir,"self-test.js"),`
   const capture=async(name,tab)=>{await browser.tabs.update(tab.id,{active:true});await new Promise(r=>setTimeout(r,200));const image=await browser.tabs.captureVisibleTab(tab.windowId,{format:"png"});await fetch(${JSON.stringify(origin)}+"/screenshot/"+name,{method:"POST",body:image})};
   const optionsTab=await browser.tabs.create({url:browser.runtime.getURL("options.html")});const optionsView=await viewFor("options");
   for(let i=0;i<100&&optionsView.document.querySelectorAll('#tools > section').length!==15;i++)await new Promise(r=>setTimeout(r,50));
-  check("settingsCards",optionsView.document.querySelectorAll('#tools > section').length===15);await capture("options",optionsTab);await browser.tabs.remove(optionsTab.id);
+  check("settingsCards",optionsView.document.querySelectorAll('#tools > section').length===15);await capture("options",optionsTab);
+  await browser.windows.update(optionsTab.windowId,{width:420,height:760});await new Promise(r=>setTimeout(r,250));
+  check("settingsNarrowNoOverflow",optionsView.document.documentElement.scrollWidth<=optionsView.innerWidth);await capture("options-narrow",optionsTab);
+  results.settingsNarrowWidth=optionsView.innerWidth;await browser.windows.update(optionsTab.windowId,{width:1366,height:768});await browser.tabs.remove(optionsTab.id);
   const notesTab=await run("newtab",await browser.tabs.get(tab.id));const notesView=await viewFor("newtab");
   for(let i=0;i<100&&notesView.document.getElementById("notes").value!=="Saved note";i++)await new Promise(r=>setTimeout(r,50));
-  check("newtabNotesRestored",notesView.document.getElementById("notes").value==="Saved note");await capture("newtab",notesTab);await browser.tabs.remove(notesTab.id);
+  check("newtabNotesRestored",notesView.document.getElementById("notes").value==="Saved note");
+  const notesInput=notesView.document.getElementById("notes");notesInput.value="Saved via real input handler";notesInput.dispatchEvent(new notesView.Event("input",{bubbles:true}));
+  await new Promise(r=>setTimeout(r,500));check("newtabInputAutosaved",(await browser.storage.local.get("smartNotes")).smartNotes==="Saved via real input handler");
+  await capture("newtab",notesTab);await browser.windows.update(notesTab.windowId,{width:420,height:760});await new Promise(r=>setTimeout(r,250));
+  check("newtabNarrowNoOverflow",notesView.document.documentElement.scrollWidth<=notesView.innerWidth);await capture("newtab-narrow",notesTab);
+  results.newtabNarrowWidth=notesView.innerWidth;await browser.windows.update(notesTab.windowId,{width:1366,height:768});await browser.tabs.remove(notesTab.id);
+  const reopened=await run("newtab",await browser.tabs.get(tab.id));const reopenedView=await viewFor("newtab");
+  for(let i=0;i<100&&reopenedView.document.getElementById("notes").value!=="Saved via real input handler";i++)await new Promise(r=>setTimeout(r,50));
+  check("newtabNotesSurviveReopen",reopenedView.document.getElementById("notes").value==="Saved via real input handler");await browser.tabs.remove(reopened.id);
   await save(defaults());
   results.optionsUrl=browser.runtime.getURL("options.html");
   results.panelUrl=browser.runtime.getURL("panel.html");

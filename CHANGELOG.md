@@ -1,5 +1,7 @@
 # Текущая разработка
 
+- VOID 2.0 Phase 03 — Firefox Smart Tools и Rust QR/OCR host. Исправлены собственные extension tabs, приватные заметки и выбор языка OCR. OCR работает через stdin/stdout без временных изображений. Настройки и utility newtab получили корректные отступы и поисковое поле. Подтверждённая Firefox серия df7e2264 и Linux OCR описаны в VOID_SMART_TOOLS.md. Desktop Gecko интеграция остаётся IN_PROGRESS.
+
 - Исправлено отображение QR-кода страницы из всплывающего меню и при смене вкладки.
 
 - Stage 9: меню Android TV, загрузки, конфигурация Linux-пакетов и проверка упакованной Windows-версии.
