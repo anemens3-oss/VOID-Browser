@@ -36,3 +36,5 @@
 
 - VOID 2.0 Phase 02 — устранён повторный startup parse профиля. 20 локальных запусков до/после и 20 page loads VOID/Chrome/Brave сохранены в research/phase02. Полная готовность Gecko, Firefox comparison, cold startup и длительные traces не проверены. См. VOID_2_EXTREME_PERFORMANCE.md. Статус IN_PROGRESS.
 - Phase 02 build — Windows Actions 52758682948 SUCCESS, source 91129a2d; installer/portable и 20 packaged startups проверены. CI runner median 504,2 мс / P95 532,5 мс относится к другому оборудованию. Установка/обновление/удаление сохранили тестовый sentinel. Полный Gecko performance gate остаётся открытым.
+
+- Instant Cold Start block — startup video удалено, legacy launchSplash=true нормализуется в false, окно скрыто до UI paint handshake, добавлены opt-in milestones и postboot candidate collector. Не выдавать UI gate за Gecko/context readiness. HDD и 20 reboot traces отсутствуют. Документ VOID_2_INSTANT_COLD_START.md, статус IN_PROGRESS.

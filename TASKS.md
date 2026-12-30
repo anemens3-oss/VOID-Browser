@@ -26,3 +26,5 @@
 - VOID 2.0 Phase 01 — после process probe требуется pinned Mozilla source build с Rust XPCOM модулем. Отдельно подтвердить native Windows UI surface, Fission, signed XPI и данные профиля. Описание находится в VOID_2_RUST_GECKO_ARCHITECTURE.md. Не считать внешний запуск Firefox готовым embedding.
 
 - Phase 02 next — после desktop Gecko gate добавить внутренние monotonic readiness milestones, 20 cold/warm runs и Firefox adapter на том же стенде. Профилировать store/adblock critical path до новых оптимизаций. Raw measurements в research/phase02.
+
+- Cold start next — требуется pinned desktop Gecko + first context milestone, HDD стенд и согласованная серия 20 reboot/ETW измерений каждого сценария. Не подменять cold запуском fresh profile, file warmer или CI runner. Collector не выполняет reboot/autostart/cache clearing.

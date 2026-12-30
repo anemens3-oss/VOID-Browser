@@ -94,3 +94,9 @@
 - Reuse the initial parsed profile during startup and release the cached reference after initialization.
 - Add raw startup/page benchmarks and document limitations and slower local page results against Chrome/Brave.
 - Gecko readiness and full performance acceptance remain unverified.
+
+## Instant startup UI gate
+
+- Remove startup splash/video and normalize legacy launchSplash to false.
+- Show the main window after trusted UI paint acknowledgement, with opt-in atomic startup traces.
+- Add 11-profile startup tests and a postboot candidate collector that keeps cold-cache status unverified.

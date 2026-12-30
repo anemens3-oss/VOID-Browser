@@ -148,7 +148,7 @@ const defaults = {
   gxSounds: false,
   voidLogo: 1,
   launchAnim: 1,
-  launchSplash: true,
+  launchSplash: false,
   launchSound: false,
   launchVolume: 70,
   voidHomeFont: "system",
@@ -399,6 +399,7 @@ function clean(p = {}) {
       obj.customHotkeys.push({ id, label, actionType, target, shortcut, altShortcut });
     }
   }
+  obj.launchSplash = false;
   return obj;
 }
 const items = (a) =>

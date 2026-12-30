@@ -1,3 +1,6 @@
+const startupTrace = { engine: "Electron/Chromium", geckoReadyMs: null, firstContentReadyMs: null,
+  milestones: { mainEntryMs: process.uptime() * 1000 } };
+const startupMark = name => { startupTrace.milestones[name] = process.uptime() * 1000; };
 const services = require("./services");
 const store = require("./store");
 const localSpeech = require("./local-speech");
@@ -2615,6 +2618,7 @@ else
       startupSavedState = undefined;
       data = profile();
     }
+    startupMark("profileLoadedMs");
     app.configureHostResolver({ enableBuiltInResolver: true, enableHappyEyeballs: true,
       secureDnsMode: data.prefs.secureDns === "system" ? "off" : data.prefs.secureDns,
       secureDnsServers: ["https://cloudflare-dns.com/dns-query", "https://dns.google/dns-query"] });
@@ -2656,10 +2660,12 @@ else
       });
       await store.init(normal);
     }
+    startupMark("extensionsReadyMs");
     await Promise.all([
       adblocker.init().then(() => adblocker.configure({ enabled: data.prefs.adblockEnabled, level: data.prefs.adblockLevel })),
 
     ]);
+    startupMark("protectionReadyMs");
     ai = new VoidAI(app.getPath("userData"), {
       getPrefs: () => data.prefs,
       listTabs: () => tabs.map((x) => ({ id: x.id, title: x.title || x.url || "Новая вкладка", url: x.url, active: x === active })),
@@ -2752,6 +2758,7 @@ else
     }, 250);
     setImmediate(() => ensureBookmarkFavicons());
     win = new BrowserWindow({
+      show: false,
       width: 1260,
       height: 810,
       minWidth: 790,
@@ -2763,6 +2770,7 @@ else
       icon: voidLogoIconPath(1),
       webPreferences: { ...prefs, preload: path.join(__dirname, "preload.js") },
     });
+    startupMark("windowCreatedMs");
     if (process.platform === "win32" && app.isPackaged && !process.env.PORTABLE_EXECUTABLE_DIR) {
       const marker=path.join(app.getPath("userData"),"branding-repair-v1.json");
       const identity=process.execPath+"|"+app.getVersion()+"|"+fs.statSync(process.execPath).mtimeMs;
@@ -2797,6 +2805,28 @@ else
         data.welcomed
       )
         shortcut(e, key);
+    });
+    let startupShown = false;
+    ipcMain.handle("startup-ready", async e => {
+      if (e.sender !== win.webContents || e.senderFrame !== win.webContents.mainFrame || startupShown) return;
+      startupShown = true;
+      startupMark("uiPaintedMs");
+      if (!bossHidden) win.show();
+      startupMark("windowShownMs");
+      startupTrace.cpuMicroseconds = process.cpuUsage();
+      startupTrace.mainProcessResourceUsage = process.resourceUsage();
+      if (process.env.VOID_STARTUP_TRACE) {
+        const traceTmp = process.env.VOID_STARTUP_TRACE + ".tmp-" + randomUUID();
+        try {
+          await fs.promises.writeFile(traceTmp, JSON.stringify(startupTrace, null, 2), {flag:"wx"});
+          await fs.promises.rename(traceTmp, process.env.VOID_STARTUP_TRACE);
+        } catch { await fs.promises.unlink(traceTmp).catch(() => {}); }
+      }
+    });
+    ipcMain.on("startup-failed", e => {
+      if (e.sender !== win.webContents || e.senderFrame !== win.webContents.mainFrame || startupShown) return;
+      dialog.showErrorBox("VOID Browser", "Не удалось подготовить интерфейс. Перезапустите браузер.");
+      app.quit();
     });
     ipcMain.handle("command", async (e, c, v) => {
       if (

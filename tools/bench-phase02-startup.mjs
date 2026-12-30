@@ -21,7 +21,7 @@ for(let i=0;i<runs;i++){
   let app;
   const start=performance.now();
   try{
-    app=await _electron.launch({executablePath:path.resolve(process.env.VOID_ELECTRON || ".tools/electron/electron.exe"),args:[...(process.env.VOID_PACKAGED ? [] : ["."]),"--user-data-dir="+profile]});
+    app=await _electron.launch({executablePath:path.resolve(process.env.VOID_ELECTRON || ".tools/electron/electron.exe"),args:[...(process.env.VOID_PACKAGED ? [] : ["."]),"--user-data-dir="+profile],env:{...process.env,VOID_STARTUP_TRACE:path.join(profile,"startup-trace.json")}});
     const driverConnectedMs=performance.now()-start;
     await app.firstWindow();const firstWindowObservedMs=performance.now()-start;
     let page;
@@ -30,9 +30,15 @@ for(let i=0;i<runs;i++){
     await page.waitForFunction(()=>window.void && document.querySelector("#address") && document.querySelector("#surface.landing"));
     await page.locator("#address").fill("VOID startup interaction");
     if(await page.locator("#address").inputValue()!=="VOID startup interaction")throw Error("Input not ready");
+    for(let n=0;n<100;n++){
+      if(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().some(w=>w.isVisible() && w.webContents.getURL().endsWith("/ui.html"))))break;
+      if(n===99)throw Error("Native window was never shown");
+      await new Promise(r=>setTimeout(r,20));
+    }
     const interactiveMs=performance.now()-start;
     const metrics=await app.evaluate(({app})=>({engine:process.versions.chrome,electron:process.versions.electron,processes:app.getAppMetrics().map(m=>({type:m.type,workingSetKB:m.memory.workingSetSize,cpuPercent:m.cpu.percentCPUUsage}))}));
-    results.push({run:i+1,driverConnectedMs,firstWindowObservedMs,interactiveMs,...metrics});
+    const traceFile=path.join(profile,"startup-trace.json");
+    results.push({run:i+1,driverConnectedMs,firstWindowObservedMs,interactiveMs,...metrics,startup:fs.existsSync(traceFile)?JSON.parse(fs.readFileSync(traceFile,"utf8")):null});
     console.log(label,i+1,Math.round(interactiveMs));
   } finally{
     if(app){const proc=app.process();await Promise.race([app.close().catch(()=>{}),new Promise(r=>setTimeout(r,3000))]);if(proc.exitCode===null)proc.kill();}

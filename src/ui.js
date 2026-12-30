@@ -8,10 +8,6 @@ function wallpaperData(name) {
   }
   return cachedWallRequest;
 }
-// Skip splash video by default for instant startup; play only when user opts in (prefs.launchSplash)
-const launch = $("launch"), launchVideo = $("launchVideo");
-const finishLaunch = () => { launch?.remove(); };
-let splashHandled = false;
 const esc = (v) =>
   String(v ?? "")
     .replaceAll("&", "&amp;")
@@ -637,36 +633,6 @@ function render(next, force = false) {
   for (const id of hiddenMedia)
     if (!s.media?.some((m) => m.tabId === id)) hiddenMedia.delete(id);
   p = s.prefs;
-  if (!splashHandled) {
-    splashHandled = true;
-    const done = () => {
-      if (launchVideo) {
-        try { launchVideo.pause(); launchVideo.removeAttribute("src"); launchVideo.load(); } catch {}
-      }
-      window.removeEventListener("keydown", onSkip, true);
-      launch?.remove();
-    };
-    const onSkip = () => done();
-    if (p.launchSplash && launch && launchVideo) {
-      const animId = Math.max(1, Math.min(4, Number(p.launchAnim || p.voidLogo || 1)));
-      launchVideo.src = `branding/void-startup-${animId}.mp4`;
-      launchVideo.muted = !p.launchSound;
-      launchVideo.volume = Math.max(0, Math.min(1, Number(p.launchVolume ?? 70) / 100));
-      launch.hidden = false;
-      launch.onclick = done;
-      window.addEventListener("keydown", onSkip, true);
-      launchVideo.onended = done;
-      launchVideo.onerror = done;
-      launchVideo.play().catch(() => {
-        // Autoplay with audio may be blocked before gesture — fall back smoothly to muted
-        launchVideo.muted = true;
-        launchVideo.play().catch(done);
-      });
-      setTimeout(done, 4600);
-    } else {
-      done();
-    }
-  }
   t = s.tabs.find((x) => x.id === s.activeId);
   const design = currentDesignProfile(p), side = sideDesignProfile(p);
   const profileStyle = $("designProfileStyle");
@@ -1129,6 +1095,7 @@ function render(next, force = false) {
   tick();
   if (previous !== t.id && !t.url && !s.panel) $("address").focus();
   previous = t.id;
+  void signalStartupPaint();
 }
 function tick() {
   if ($("time"))
@@ -1673,7 +1640,7 @@ function panels() {
       body =
         modeControl() +
         '<h3>Логотип и запуск</h3>' +
-        '<p class="muted">Выбор меняет логотип интерфейса и анимацию запуска. Windows использует фирменную иконку VOID Logo 1.</p>' +
+        '<p class="muted">Выбор меняет логотип интерфейса. Ролики доступны только в предпросмотре. Windows использует фирменную иконку VOID Logo 1.</p>' +
         '<div class="brandLogoGrid">' +
         logoChoices.map(([num, title, sub]) =>
           '<button type="button" class="brandLogoCard' + (curLogo === num ? ' on' : '') + '" data-act="setVoidLogo" data-val="' + num + '">' +
@@ -1683,16 +1650,15 @@ function panels() {
         '</div>' +
         '<div class="actionRow" style="margin-bottom:10px">' +
         '<button type="button" class="btn sm" data-act="updateShortcutIcon">Обновить иконку ярлыка Windows</button>' +
-        '<button type="button" class="btn sm primary" data-act="previewLaunchAnim">Предпросмотр анимации ' + curAnim + '</button>' +
+        '<button type="button" class="btn sm primary" data-act="previewLaunchAnim">Предпросмотр ролика ' + curAnim + '</button>' +
         '</div>' +
         '<div id="shortcutIconStatus" class="muted" style="font-size:12px;margin-bottom:8px"></div>' +
         '<div id="brandPreviewBox" class="brandPreviewStage" hidden><video id="brandPreviewVideo" playsinline controls preload="none"></video></div>' +
-        field("launchSplash", "Показывать анимацию запуска (пропуск клавишей или кликом)") +
-        '<label class="row"><span>Анимация запуска</span><select data-pref="launchAnim" aria-label="Анимация запуска">' +
+        '<label class="row"><span>Ролик для предпросмотра</span><select data-pref="launchAnim" aria-label="Ролик для предпросмотра">' +
         [1, 2, 3, 4].map((n) => '<option value="' + n + '"' + (curAnim === n ? ' selected' : '') + '>Animation ' + n + ' (VOID Logo ' + n + ')</option>').join("") +
         '</select></label>' +
-        field("launchSound", "Звук анимации запуска") +
-        field("launchVolume", "Громкость анимации запуска, %", [0, 100]) +
+        field("launchSound", "Звук предпросмотра") +
+        field("launchVolume", "Громкость предпросмотра, %", [0, 100]) +
         '<h3>Цветовая гамма</h3><div class="schemeGrid">' +
         schemes.map(([id, label, color]) =>
           '<button type="button" class="schemeChip' + ((p.colorScheme || "default") === id ? ' on' : '') + '" data-act="colorScheme" data-val="' + id + '">' +
@@ -1799,7 +1765,6 @@ function panels() {
         panel("accessibility", "Доступность", "accessibility") +
         panel("mediaPrefs", "Медиаплеер", "audio-lines") +
         '</div>' +
-        field("launchSplash", "Показывать стартовое видео (может добавить ~2.4 с к запуску)") +
         '<h3>Шрифты и DirectWrite</h3>' +
         '<div class="adblockHero"><div><strong>DirectWrite (Chromium 156)</strong><br><small style="color:var(--muted)">В Chromium 156 отрисовка шрифтов DirectWrite жёстко встроена (GDI/<code>--disable-direct-write</code> удалены апстримом Chromium). Поэтому фиктивного переключателя здесь нет — используйте масштаб шрифта или реальные флаги ниже.</small></div></div>' +
         '<h3>Пользовательские Chromium Flags и параметры запуска</h3>' +
@@ -3164,3 +3129,33 @@ document.addEventListener("mouseleave", () => {
   }, 320);
 });
 cmd("state").then((x) => render(x));
+
+let startupPaintPromise;
+function signalStartupPaint() {
+  if (startupPaintPromise) return startupPaintPromise;
+  startupPaintPromise = (async () => {
+    await Promise.all([...document.querySelectorAll('link[rel="stylesheet"]')].map(link =>
+      link.sheet?.href === link.href ? Promise.resolve() : new Promise((resolve, reject) => {
+        link.addEventListener("load", resolve, {once:true});
+        link.addEventListener("error", () => reject(new Error("Stylesheet failed")), {once:true});
+      })));
+    await document.fonts.ready;
+    await cachedWallRequest;
+    const startupBackground = $("appBg")?.style.backgroundImage || "";
+    const backgroundUrl = startupBackground.match(/^url\(["']?(.*?)["']?\)$/)?.[1];
+    if (backgroundUrl) {
+      const image = new Image();
+      image.src = backgroundUrl;
+      await image.decode().catch(() => {});
+    }
+    await Promise.allSettled([...document.images].map(image => image.decode()));
+    for (const animation of document.getAnimations()) {
+      if (animation.effect?.getComputedTiming().iterations !== Infinity) {
+        try { animation.finish(); } catch { animation.cancel(); }
+      }
+    }
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await window.void.startupReady();
+  })().catch(() => window.void.startupFailed());
+  return startupPaintPromise;
+}

@@ -1,0 +1,1338 @@
+{
+  "label": "painted",
+  "runs": 20,
+  "mode": "fresh profile, warm OS cache; NOT OS-cold startup",
+  "engine": "Electron/Chromium, NOT VOID Gecko",
+  "measurement": "Time from before automation launch to observed usable address input. Includes Playwright overhead. First window is driver observation, not native show event. Gecko readiness unavailable.",
+  "hardware": {
+    "platform": "win32",
+    "release": "10.0.19045",
+    "cpu": "Intel(R) Core(TM) i7-10750H CPU @ 2.60GHz",
+    "logicalCPUs": 12,
+    "ramBytes": 16929980416
+  },
+  "medianMs": 1060.9496,
+  "p95Ms": 1334.7517999999982,
+  "results": [
+    {
+      "run": 1,
+      "driverConnectedMs": 903.1020000000001,
+      "firstWindowObservedMs": 903.1591000000001,
+      "interactiveMs": 1354.2987,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 129556,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 105224,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 53432,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 111204,
+          "cpuPercent": 0
+        }
+      ],
+      "startup": {
+        "engine": "Electron/Chromium",
+        "geckoReadyMs": null,
+        "firstContentReadyMs": null,
+        "milestones": {
+          "mainEntryMs": 61.8376,
+          "profileLoadedMs": 413.42679999999996,
+          "extensionsReadyMs": 479.5116,
+          "protectionReadyMs": 582.9789,
+          "windowCreatedMs": 647.4667,
+          "uiPaintedMs": 1049.4671,
+          "windowShownMs": 1082.5382
+        },
+        "cpuMicroseconds": {
+          "user": 625000,
+          "system": 890000
+        },
+        "mainProcessResourceUsage": {
+          "userCPUTime": 625000,
+          "systemCPUTime": 890000,
+          "maxRSS": 129020,
+          "sharedMemorySize": 0,
+          "unsharedDataSize": 0,
+          "unsharedStackSize": 0,
+          "minorPageFault": 0,
+          "majorPageFault": 40742,
+          "swappedOut": 0,
+          "fsRead": 1131,
+          "fsWrite": 1009,
+          "ipcSent": 0,
+          "ipcReceived": 0,
+          "signalsCount": 0,
+          "voluntaryContextSwitches": 0,
+          "involuntaryContextSwitches": 0
+        }
+      }
+    },
+    {
+      "run": 2,
+      "driverConnectedMs": 716.9991,
+      "firstWindowObservedMs": 717.0099,
+      "interactiveMs": 1235.3926999999999,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 129456,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 105544,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 53552,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 111844,
+          "cpuPercent": 0
+        }
+      ],
+      "startup": {
+        "engine": "Electron/Chromium",
+        "geckoReadyMs": null,
+        "firstContentReadyMs": null,
+        "milestones": {
+          "mainEntryMs": 67.2287,
+          "profileLoadedMs": 340.6282,
+          "extensionsReadyMs": 378.9139,
+          "protectionReadyMs": 449.0245,
+          "windowCreatedMs": 504.64799999999997,
+          "uiPaintedMs": 944.9707000000001,
+          "windowShownMs": 973.9219999999999
+        },
+        "cpuMicroseconds": {
+          "user": 656000,
+          "system": 640000
+        },
+        "mainProcessResourceUsage": {
+          "userCPUTime": 656000,
+          "systemCPUTime": 640000,
+          "maxRSS": 128400,
+          "sharedMemorySize": 0,
+          "unsharedDataSize": 0,
+          "unsharedStackSize": 0,
+          "minorPageFault": 0,
+          "majorPageFault": 40804,
+          "swappedOut": 0,
+          "fsRead": 1147,
+          "fsWrite": 1009,
+          "ipcSent": 0,
+          "ipcReceived": 0,
+          "signalsCount": 0,
+          "voluntaryContextSwitches": 0,
+          "involuntaryContextSwitches": 0
+        }
+      }
+    },
+    {
+      "run": 3,
+      "driverConnectedMs": 689.1857999999997,
+      "firstWindowObservedMs": 689.1961999999999,
+      "interactiveMs": 1140.3358000000003,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 129516,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 105276,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 53320,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 111052,
+          "cpuPercent": 0
+        }
+      ],
+      "startup": {
+        "engine": "Electron/Chromium",
+        "geckoReadyMs": null,
+        "firstContentReadyMs": null,
+        "milestones": {
+          "mainEntryMs": 68.2322,
+          "profileLoadedMs": 303.6742,
+          "extensionsReadyMs": 336.3123,
+          "protectionReadyMs": 388.91110000000003,
+          "windowCreatedMs": 434.2905,
+          "uiPaintedMs": 802.1135,
+          "windowShownMs": 835.5050000000001
+        },
+        "cpuMicroseconds": {
+          "user": 578000,
+          "system": 703000
+        },
+        "mainProcessResourceUsage": {
+          "userCPUTime": 578000,
+          "systemCPUTime": 703000,
+          "maxRSS": 128048,
+          "sharedMemorySize": 0,
+          "unsharedDataSize": 0,
+          "unsharedStackSize": 0,
+          "minorPageFault": 0,
+          "majorPageFault": 40653,
+          "swappedOut": 0,
+          "fsRead": 1135,
+          "fsWrite": 1007,
+          "ipcSent": 0,
+          "ipcReceived": 0,
+          "signalsCount": 0,
+          "voluntaryContextSwitches": 0,
+          "involuntaryContextSwitches": 0
+        }
+      }
+    },
+    {
+      "run": 4,
+      "driverConnectedMs": 611.3037999999997,
+      "firstWindowObservedMs": 611.3122999999996,
+      "interactiveMs": 1009.1724999999997,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 126840,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 105144,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 52328,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 114744,
+          "cpuPercent": 0
+        }
+      ],
+      "startup": {
+        "engine": "Electron/Chromium",
+        "geckoReadyMs": null,
+        "firstContentReadyMs": null,
+        "milestones": {
+          "mainEntryMs": 62.6999,
+          "profileLoadedMs": 277.5654,
+          "extensionsReadyMs": 312.273,
+          "protectionReadyMs": 369.0447,
+          "windowCreatedMs": 417.8132,
+          "uiPaintedMs": 748.0223,
+          "windowShownMs": 782.1841000000001
+        },
+        "cpuMicroseconds": {
+          "user": 609000,
+          "system": 500000
+        },
+        "mainProcessResourceUsage": {
+          "userCPUTime": 609000,
+          "systemCPUTime": 500000,
+          "maxRSS": 123708,
+          "sharedMemorySize": 0,
+          "unsharedDataSize": 0,
+          "unsharedStackSize": 0,
+          "minorPageFault": 0,
+          "majorPageFault": 39304,
+          "swappedOut": 0,
+          "fsRead": 1148,
+          "fsWrite": 1013,
+          "ipcSent": 0,
+          "ipcReceived": 0,
+          "signalsCount": 0,
+          "voluntaryContextSwitches": 0,
+          "involuntaryContextSwitches": 0
+        }
+      }
+    },
+    {
+      "run": 5,
+      "driverConnectedMs": 668.3370999999997,
+      "firstWindowObservedMs": 668.3481000000002,
+      "interactiveMs": 1062.6777000000002,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 129436,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 105140,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 52496,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 112140,
+          "cpuPercent": 0
+        }
+      ],
+      "startup": {
+        "engine": "Electron/Chromium",
+        "geckoReadyMs": null,
+        "firstContentReadyMs": null,
+        "milestones": {
+          "mainEntryMs": 70.2739,
+          "profileLoadedMs": 313.8504,
+          "extensionsReadyMs": 348.2877,
+          "protectionReadyMs": 405.7563,
+          "windowCreatedMs": 452.7142,
+          "uiPaintedMs": 790.4813,
+          "windowShownMs": 820.3399000000001
+        },
+        "cpuMicroseconds": {
+          "user": 546000,
+          "system": 656000
+        },
+        "mainProcessResourceUsage": {
+          "userCPUTime": 546000,
+          "systemCPUTime": 656000,
+          "maxRSS": 126284,
+          "sharedMemorySize": 0,
+          "unsharedDataSize": 0,
+          "unsharedStackSize": 0,
+          "minorPageFault": 0,
+          "majorPageFault": 40050,
+          "swappedOut": 0,
+          "fsRead": 1140,
+          "fsWrite": 1013,
+          "ipcSent": 0,
+          "ipcReceived": 0,
+          "signalsCount": 0,
+          "voluntaryContextSwitches": 0,
+          "involuntaryContextSwitches": 0
+        }
+      }
+    },
+    {
+      "run": 6,
+      "driverConnectedMs": 593.8025000000007,
+      "firstWindowObservedMs": 593.8123999999998,
+      "interactiveMs": 1056.3318000000008,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 126796,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 105224,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 53192,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 111196,
+          "cpuPercent": 0
+        }
+      ],
+      "startup": {
+        "engine": "Electron/Chromium",
+        "geckoReadyMs": null,
+        "firstContentReadyMs": null,
+        "milestones": {
+          "mainEntryMs": 66.8467,
+          "profileLoadedMs": 272.8956,
+          "extensionsReadyMs": 304.7787,
+          "protectionReadyMs": 357.90110000000004,
+          "windowCreatedMs": 399.7012,
+          "uiPaintedMs": 755.7361999999999,
+          "windowShownMs": 791.6749
+        },
+        "cpuMicroseconds": {
+          "user": 421000,
+          "system": 546000
+        },
+        "mainProcessResourceUsage": {
+          "userCPUTime": 421000,
+          "systemCPUTime": 546000,
+          "maxRSS": 123696,
+          "sharedMemorySize": 0,
+          "unsharedDataSize": 0,
+          "unsharedStackSize": 0,
+          "minorPageFault": 0,
+          "majorPageFault": 39379,
+          "swappedOut": 0,
+          "fsRead": 1126,
+          "fsWrite": 997,
+          "ipcSent": 0,
+          "ipcReceived": 0,
+          "signalsCount": 0,
+          "voluntaryContextSwitches": 0,
+          "involuntaryContextSwitches": 0
+        }
+      }
+    },
+    {
+      "run": 7,
+      "driverConnectedMs": 678.0535,
+      "firstWindowObservedMs": 678.0643,
+      "interactiveMs": 1110.3587000000007,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 129468,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 105092,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 53256,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 113812,
+          "cpuPercent": 0
+        }
+      ],
+      "startup": {
+        "engine": "Electron/Chromium",
+        "geckoReadyMs": null,
+        "firstContentReadyMs": null,
+        "milestones": {
+          "mainEntryMs": 82.8238,
+          "profileLoadedMs": 330.62829999999997,
+          "extensionsReadyMs": 362.7759,
+          "protectionReadyMs": 420.0329,
+          "windowCreatedMs": 471.5076,
+          "uiPaintedMs": 825.5581,
+          "windowShownMs": 851.8797000000001
+        },
+        "cpuMicroseconds": {
+          "user": 500000,
+          "system": 546000
+        },
+        "mainProcessResourceUsage": {
+          "userCPUTime": 500000,
+          "systemCPUTime": 546000,
+          "maxRSS": 126360,
+          "sharedMemorySize": 0,
+          "unsharedDataSize": 0,
+          "unsharedStackSize": 0,
+          "minorPageFault": 0,
+          "majorPageFault": 40097,
+          "swappedOut": 0,
+          "fsRead": 1146,
+          "fsWrite": 1011,
+          "ipcSent": 0,
+          "ipcReceived": 0,
+          "signalsCount": 0,
+          "voluntaryContextSwitches": 0,
+          "involuntaryContextSwitches": 0
+        }
+      }
+    },
+    {
+      "run": 8,
+      "driverConnectedMs": 603.6831000000002,
+      "firstWindowObservedMs": 603.6916000000001,
+      "interactiveMs": 999.6614000000009,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 127296,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 105840,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 53136,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 113708,
+          "cpuPercent": 0
+        }
+      ],
+      "startup": {
+        "engine": "Electron/Chromium",
+        "geckoReadyMs": null,
+        "firstContentReadyMs": null,
+        "milestones": {
+          "mainEntryMs": 64.7086,
+          "profileLoadedMs": 266.3828,
+          "extensionsReadyMs": 299.8144,
+          "protectionReadyMs": 353.6171,
+          "windowCreatedMs": 397.94239999999996,
+          "uiPaintedMs": 716.2891999999999,
+          "windowShownMs": 747.2193
+        },
+        "cpuMicroseconds": {
+          "user": 453000,
+          "system": 468000
+        },
+        "mainProcessResourceUsage": {
+          "userCPUTime": 453000,
+          "systemCPUTime": 468000,
+          "maxRSS": 124092,
+          "sharedMemorySize": 0,
+          "unsharedDataSize": 0,
+          "unsharedStackSize": 0,
+          "minorPageFault": 0,
+          "majorPageFault": 39403,
+          "swappedOut": 0,
+          "fsRead": 1148,
+          "fsWrite": 1020,
+          "ipcSent": 0,
+          "ipcReceived": 0,
+          "signalsCount": 0,
+          "voluntaryContextSwitches": 0,
+          "involuntaryContextSwitches": 0
+        }
+      }
+    },
+    {
+      "run": 9,
+      "driverConnectedMs": 631.2482,
+      "firstWindowObservedMs": 631.2566000000006,
+      "interactiveMs": 1002.7278000000006,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 130252,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 105072,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 53268,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 111112,
+          "cpuPercent": 0
+        }
+      ],
+      "startup": {
+        "engine": "Electron/Chromium",
+        "geckoReadyMs": null,
+        "firstContentReadyMs": null,
+        "milestones": {
+          "mainEntryMs": 63.8933,
+          "profileLoadedMs": 280.93050000000005,
+          "extensionsReadyMs": 313.3356,
+          "protectionReadyMs": 369.8683,
+          "windowCreatedMs": 415.0109,
+          "uiPaintedMs": 731.3057,
+          "windowShownMs": 762.9553
+        },
+        "cpuMicroseconds": {
+          "user": 703000,
+          "system": 437000
+        },
+        "mainProcessResourceUsage": {
+          "userCPUTime": 703000,
+          "systemCPUTime": 437000,
+          "maxRSS": 126412,
+          "sharedMemorySize": 0,
+          "unsharedDataSize": 0,
+          "unsharedStackSize": 0,
+          "minorPageFault": 0,
+          "majorPageFault": 40105,
+          "swappedOut": 0,
+          "fsRead": 1138,
+          "fsWrite": 1010,
+          "ipcSent": 0,
+          "ipcReceived": 0,
+          "signalsCount": 0,
+          "voluntaryContextSwitches": 0,
+          "involuntaryContextSwitches": 0
+        }
+      }
+    },
+    {
+      "run": 10,
+      "driverConnectedMs": 642.4032000000007,
+      "firstWindowObservedMs": 642.4094999999998,
+      "interactiveMs": 1060.4526000000005,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 126664,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 105204,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 53364,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 113732,
+          "cpuPercent": 0
+        }
+      ],
+      "startup": {
+        "engine": "Electron/Chromium",
+        "geckoReadyMs": null,
+        "firstContentReadyMs": null,
+        "milestones": {
+          "mainEntryMs": 79.59349999999999,
+          "profileLoadedMs": 272.3161,
+          "extensionsReadyMs": 307.2263,
+          "protectionReadyMs": 375.5142,
+          "windowCreatedMs": 427.9038,
+          "uiPaintedMs": 769.2279,
+          "windowShownMs": 797.6611
+        },
+        "cpuMicroseconds": {
+          "user": 593000,
+          "system": 515000
+        },
+        "mainProcessResourceUsage": {
+          "userCPUTime": 593000,
+          "systemCPUTime": 515000,
+          "maxRSS": 123672,
+          "sharedMemorySize": 0,
+          "unsharedDataSize": 0,
+          "unsharedStackSize": 0,
+          "minorPageFault": 0,
+          "majorPageFault": 39342,
+          "swappedOut": 0,
+          "fsRead": 1143,
+          "fsWrite": 1016,
+          "ipcSent": 0,
+          "ipcReceived": 0,
+          "signalsCount": 0,
+          "voluntaryContextSwitches": 0,
+          "involuntaryContextSwitches": 0
+        }
+      }
+    },
+    {
+      "run": 11,
+      "driverConnectedMs": 755.0258000000013,
+      "firstWindowObservedMs": 755.0360000000001,
+      "interactiveMs": 1151.4001000000007,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 127336,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 105092,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 53300,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 114576,
+          "cpuPercent": 0
+        }
+      ],
+      "startup": {
+        "engine": "Electron/Chromium",
+        "geckoReadyMs": null,
+        "firstContentReadyMs": null,
+        "milestones": {
+          "mainEntryMs": 82.2538,
+          "profileLoadedMs": 410.2049,
+          "extensionsReadyMs": 443.7686,
+          "protectionReadyMs": 494.69419999999997,
+          "windowCreatedMs": 538.76,
+          "uiPaintedMs": 882.287,
+          "windowShownMs": 908.6463
+        },
+        "cpuMicroseconds": {
+          "user": 625000,
+          "system": 546000
+        },
+        "mainProcessResourceUsage": {
+          "userCPUTime": 625000,
+          "systemCPUTime": 546000,
+          "maxRSS": 123584,
+          "sharedMemorySize": 0,
+          "unsharedDataSize": 0,
+          "unsharedStackSize": 0,
+          "minorPageFault": 0,
+          "majorPageFault": 39494,
+          "swappedOut": 0,
+          "fsRead": 1145,
+          "fsWrite": 1012,
+          "ipcSent": 0,
+          "ipcReceived": 0,
+          "signalsCount": 0,
+          "voluntaryContextSwitches": 0,
+          "involuntaryContextSwitches": 0
+        }
+      }
+    },
+    {
+      "run": 12,
+      "driverConnectedMs": 931.1519999999982,
+      "firstWindowObservedMs": 931.1625999999997,
+      "interactiveMs": 1334.7517999999982,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 129888,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 105388,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 53232,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 112168,
+          "cpuPercent": 0
+        }
+      ],
+      "startup": {
+        "engine": "Electron/Chromium",
+        "geckoReadyMs": null,
+        "firstContentReadyMs": null,
+        "milestones": {
+          "mainEntryMs": 93.0856,
+          "profileLoadedMs": 607.0189,
+          "extensionsReadyMs": 638.7165,
+          "protectionReadyMs": 692.6358,
+          "windowCreatedMs": 736.6699,
+          "uiPaintedMs": 1072.9154999999998,
+          "windowShownMs": 1103.0828999999999
+        },
+        "cpuMicroseconds": {
+          "user": 437000,
+          "system": 578000
+        },
+        "mainProcessResourceUsage": {
+          "userCPUTime": 437000,
+          "systemCPUTime": 578000,
+          "maxRSS": 126348,
+          "sharedMemorySize": 0,
+          "unsharedDataSize": 0,
+          "unsharedStackSize": 0,
+          "minorPageFault": 0,
+          "majorPageFault": 39991,
+          "swappedOut": 0,
+          "fsRead": 1138,
+          "fsWrite": 1016,
+          "ipcSent": 0,
+          "ipcReceived": 0,
+          "signalsCount": 0,
+          "voluntaryContextSwitches": 0,
+          "involuntaryContextSwitches": 0
+        }
+      }
+    },
+    {
+      "run": 13,
+      "driverConnectedMs": 633.4000000000015,
+      "firstWindowObservedMs": 633.4099999999999,
+      "interactiveMs": 1061.4465999999993,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 129816,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 105184,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 53208,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 114744,
+          "cpuPercent": 0
+        }
+      ],
+      "startup": {
+        "engine": "Electron/Chromium",
+        "geckoReadyMs": null,
+        "firstContentReadyMs": null,
+        "milestones": {
+          "mainEntryMs": 68.4662,
+          "profileLoadedMs": 280.5911,
+          "extensionsReadyMs": 315.851,
+          "protectionReadyMs": 378.6669,
+          "windowCreatedMs": 426.7995,
+          "uiPaintedMs": 773.0738,
+          "windowShownMs": 807.4432
+        },
+        "cpuMicroseconds": {
+          "user": 718000,
+          "system": 515000
+        },
+        "mainProcessResourceUsage": {
+          "userCPUTime": 718000,
+          "systemCPUTime": 515000,
+          "maxRSS": 126372,
+          "sharedMemorySize": 0,
+          "unsharedDataSize": 0,
+          "unsharedStackSize": 0,
+          "minorPageFault": 0,
+          "majorPageFault": 40065,
+          "swappedOut": 0,
+          "fsRead": 1150,
+          "fsWrite": 1015,
+          "ipcSent": 0,
+          "ipcReceived": 0,
+          "signalsCount": 0,
+          "voluntaryContextSwitches": 0,
+          "involuntaryContextSwitches": 0
+        }
+      }
+    },
+    {
+      "run": 14,
+      "driverConnectedMs": 607.6974000000009,
+      "firstWindowObservedMs": 607.7034999999996,
+      "interactiveMs": 973.9498999999996,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 126936,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 105168,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 52228,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 113784,
+          "cpuPercent": 0
+        }
+      ],
+      "startup": {
+        "engine": "Electron/Chromium",
+        "geckoReadyMs": null,
+        "firstContentReadyMs": null,
+        "milestones": {
+          "mainEntryMs": 60.5075,
+          "profileLoadedMs": 270.2987,
+          "extensionsReadyMs": 301.5837,
+          "protectionReadyMs": 354.69960000000003,
+          "windowCreatedMs": 398.7331,
+          "uiPaintedMs": 721.302,
+          "windowShownMs": 757.0527999999999
+        },
+        "cpuMicroseconds": {
+          "user": 468000,
+          "system": 484000
+        },
+        "mainProcessResourceUsage": {
+          "userCPUTime": 468000,
+          "systemCPUTime": 484000,
+          "maxRSS": 123608,
+          "sharedMemorySize": 0,
+          "unsharedDataSize": 0,
+          "unsharedStackSize": 0,
+          "minorPageFault": 0,
+          "majorPageFault": 39299,
+          "swappedOut": 0,
+          "fsRead": 1138,
+          "fsWrite": 1008,
+          "ipcSent": 0,
+          "ipcReceived": 0,
+          "signalsCount": 0,
+          "voluntaryContextSwitches": 0,
+          "involuntaryContextSwitches": 0
+        }
+      }
+    },
+    {
+      "run": 15,
+      "driverConnectedMs": 641.4264000000003,
+      "firstWindowObservedMs": 641.4340000000011,
+      "interactiveMs": 1045.8126999999986,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 130076,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 105100,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 52992,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 113708,
+          "cpuPercent": 0
+        }
+      ],
+      "startup": {
+        "engine": "Electron/Chromium",
+        "geckoReadyMs": null,
+        "firstContentReadyMs": null,
+        "milestones": {
+          "mainEntryMs": 67.3836,
+          "profileLoadedMs": 301.40099999999995,
+          "extensionsReadyMs": 336.893,
+          "protectionReadyMs": 394.65450000000004,
+          "windowCreatedMs": 439.0503,
+          "uiPaintedMs": 777.2116,
+          "windowShownMs": 812.0069
+        },
+        "cpuMicroseconds": {
+          "user": 468000,
+          "system": 531000
+        },
+        "mainProcessResourceUsage": {
+          "userCPUTime": 468000,
+          "systemCPUTime": 531000,
+          "maxRSS": 126600,
+          "sharedMemorySize": 0,
+          "unsharedDataSize": 0,
+          "unsharedStackSize": 0,
+          "minorPageFault": 0,
+          "majorPageFault": 40123,
+          "swappedOut": 0,
+          "fsRead": 1142,
+          "fsWrite": 1019,
+          "ipcSent": 0,
+          "ipcReceived": 0,
+          "signalsCount": 0,
+          "voluntaryContextSwitches": 0,
+          "involuntaryContextSwitches": 0
+        }
+      }
+    },
+    {
+      "run": 16,
+      "driverConnectedMs": 695.4854000000014,
+      "firstWindowObservedMs": 695.4974000000002,
+      "interactiveMs": 1167.9526000000005,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 129412,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 105392,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 53356,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 114524,
+          "cpuPercent": 0
+        }
+      ],
+      "startup": {
+        "engine": "Electron/Chromium",
+        "geckoReadyMs": null,
+        "firstContentReadyMs": null,
+        "milestones": {
+          "mainEntryMs": 65.866,
+          "profileLoadedMs": 315.003,
+          "extensionsReadyMs": 355.3833,
+          "protectionReadyMs": 411.45799999999997,
+          "windowCreatedMs": 462.707,
+          "uiPaintedMs": 834.9197,
+          "windowShownMs": 867.6168
+        },
+        "cpuMicroseconds": {
+          "user": 656000,
+          "system": 687000
+        },
+        "mainProcessResourceUsage": {
+          "userCPUTime": 656000,
+          "systemCPUTime": 687000,
+          "maxRSS": 128388,
+          "sharedMemorySize": 0,
+          "unsharedDataSize": 0,
+          "unsharedStackSize": 0,
+          "minorPageFault": 0,
+          "majorPageFault": 40795,
+          "swappedOut": 0,
+          "fsRead": 1149,
+          "fsWrite": 1013,
+          "ipcSent": 0,
+          "ipcReceived": 0,
+          "signalsCount": 0,
+          "voluntaryContextSwitches": 0,
+          "involuntaryContextSwitches": 0
+        }
+      }
+    },
+    {
+      "run": 17,
+      "driverConnectedMs": 639.3320999999996,
+      "firstWindowObservedMs": 639.342099999998,
+      "interactiveMs": 1078.4791000000005,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 130132,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 105204,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 53428,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 111732,
+          "cpuPercent": 0
+        }
+      ],
+      "startup": {
+        "engine": "Electron/Chromium",
+        "geckoReadyMs": null,
+        "firstContentReadyMs": null,
+        "milestones": {
+          "mainEntryMs": 61.4954,
+          "profileLoadedMs": 280.51320000000004,
+          "extensionsReadyMs": 317.6345,
+          "protectionReadyMs": 377.7511,
+          "windowCreatedMs": 431.94460000000004,
+          "uiPaintedMs": 787.3501,
+          "windowShownMs": 818.7378
+        },
+        "cpuMicroseconds": {
+          "user": 468000,
+          "system": 578000
+        },
+        "mainProcessResourceUsage": {
+          "userCPUTime": 468000,
+          "systemCPUTime": 578000,
+          "maxRSS": 126512,
+          "sharedMemorySize": 0,
+          "unsharedDataSize": 0,
+          "unsharedStackSize": 0,
+          "minorPageFault": 0,
+          "majorPageFault": 40173,
+          "swappedOut": 0,
+          "fsRead": 1140,
+          "fsWrite": 1014,
+          "ipcSent": 0,
+          "ipcReceived": 0,
+          "signalsCount": 0,
+          "voluntaryContextSwitches": 0,
+          "involuntaryContextSwitches": 0
+        }
+      }
+    },
+    {
+      "run": 18,
+      "driverConnectedMs": 614.7442999999985,
+      "firstWindowObservedMs": 614.7635999999984,
+      "interactiveMs": 986.6742999999988,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 129684,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 105272,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 52460,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 114584,
+          "cpuPercent": 0
+        }
+      ],
+      "startup": {
+        "engine": "Electron/Chromium",
+        "geckoReadyMs": null,
+        "firstContentReadyMs": null,
+        "milestones": {
+          "mainEntryMs": 70.4581,
+          "profileLoadedMs": 277.1742,
+          "extensionsReadyMs": 309.3277,
+          "protectionReadyMs": 364.38779999999997,
+          "windowCreatedMs": 408.9241,
+          "uiPaintedMs": 732.2191,
+          "windowShownMs": 761.8608999999999
+        },
+        "cpuMicroseconds": {
+          "user": 593000,
+          "system": 734000
+        },
+        "mainProcessResourceUsage": {
+          "userCPUTime": 593000,
+          "systemCPUTime": 734000,
+          "maxRSS": 126400,
+          "sharedMemorySize": 0,
+          "unsharedDataSize": 0,
+          "unsharedStackSize": 0,
+          "minorPageFault": 0,
+          "majorPageFault": 40098,
+          "swappedOut": 0,
+          "fsRead": 1145,
+          "fsWrite": 1014,
+          "ipcSent": 0,
+          "ipcReceived": 0,
+          "signalsCount": 0,
+          "voluntaryContextSwitches": 0,
+          "involuntaryContextSwitches": 0
+        }
+      }
+    },
+    {
+      "run": 19,
+      "driverConnectedMs": 652.1980000000003,
+      "firstWindowObservedMs": 652.2158000000018,
+      "interactiveMs": 1057.0263000000014,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 127056,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 105244,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 53344,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 113724,
+          "cpuPercent": 0
+        }
+      ],
+      "startup": {
+        "engine": "Electron/Chromium",
+        "geckoReadyMs": null,
+        "firstContentReadyMs": null,
+        "milestones": {
+          "mainEntryMs": 70.752,
+          "profileLoadedMs": 318.9152,
+          "extensionsReadyMs": 349.0193,
+          "protectionReadyMs": 406.11190000000005,
+          "windowCreatedMs": 455.0918,
+          "uiPaintedMs": 781.6668,
+          "windowShownMs": 812.0246
+        },
+        "cpuMicroseconds": {
+          "user": 640000,
+          "system": 687000
+        },
+        "mainProcessResourceUsage": {
+          "userCPUTime": 640000,
+          "systemCPUTime": 687000,
+          "maxRSS": 123584,
+          "sharedMemorySize": 0,
+          "unsharedDataSize": 0,
+          "unsharedStackSize": 0,
+          "minorPageFault": 0,
+          "majorPageFault": 39106,
+          "swappedOut": 0,
+          "fsRead": 1146,
+          "fsWrite": 1015,
+          "ipcSent": 0,
+          "ipcReceived": 0,
+          "signalsCount": 0,
+          "voluntaryContextSwitches": 0,
+          "involuntaryContextSwitches": 0
+        }
+      }
+    },
+    {
+      "run": 20,
+      "driverConnectedMs": 649.9850000000006,
+      "firstWindowObservedMs": 649.9916999999987,
+      "interactiveMs": 1039.5162999999993,
+      "engine": "156.0.8078.129",
+      "electron": "45.7.0",
+      "processes": [
+        {
+          "type": "Browser",
+          "workingSetKB": 126840,
+          "cpuPercent": 0
+        },
+        {
+          "type": "GPU",
+          "workingSetKB": 104988,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Utility",
+          "workingSetKB": 53488,
+          "cpuPercent": 0
+        },
+        {
+          "type": "Tab",
+          "workingSetKB": 114612,
+          "cpuPercent": 0
+        }
+      ],
+      "startup": {
+        "engine": "Electron/Chromium",
+        "geckoReadyMs": null,
+        "firstContentReadyMs": null,
+        "milestones": {
+          "mainEntryMs": 69.0177,
+          "profileLoadedMs": 295.1358,
+          "extensionsReadyMs": 328.3963,
+          "protectionReadyMs": 384.18600000000004,
+          "windowCreatedMs": 427.72339999999997,
+          "uiPaintedMs": 790.1173,
+          "windowShownMs": 824.1771
+        },
+        "cpuMicroseconds": {
+          "user": 515000,
+          "system": 656000
+        },
+        "mainProcessResourceUsage": {
+          "userCPUTime": 515000,
+          "systemCPUTime": 656000,
+          "maxRSS": 125788,
+          "sharedMemorySize": 0,
+          "unsharedDataSize": 0,
+          "unsharedStackSize": 0,
+          "minorPageFault": 0,
+          "majorPageFault": 40140,
+          "swappedOut": 0,
+          "fsRead": 1132,
+          "fsWrite": 1013,
+          "ipcSent": 0,
+          "ipcReceived": 0,
+          "signalsCount": 0,
+          "voluntaryContextSwitches": 0,
+          "involuntaryContextSwitches": 0
+        }
+      }
+    }
+  ]
+}

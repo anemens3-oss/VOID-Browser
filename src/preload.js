@@ -27,6 +27,8 @@ window.addEventListener("keydown", (e) => {
   }
 });
 contextBridge.exposeInMainWorld("void", {
+  startupReady: () => ipcRenderer.invoke("startup-ready"),
+  startupFailed: () => ipcRenderer.send("startup-failed"),
   command: async (name, value) => {
     let result = await ipcRenderer.invoke("command", name, value);
     return name === "state" ? update(result) : result;
