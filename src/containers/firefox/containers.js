@@ -15,6 +15,7 @@ async function refresh(){
  const list=$("containers");list.replaceChildren();
  for(const row of p.items){
   const section=node("section"),head=node("h2",row.name),dot=node("span");dot.className="dot "+row.color;head.prepend(dot);section.append(head,node("p",row.description||"Отдельная сессия Gecko"));
+  const identity=await browser.contextualIdentities.get(row.storeId).catch(()=>null);if(identity?.iconUrl){const image=node("img");image.src=identity.iconUrl;image.alt="";image.width=16;image.height=16;image.className="identity-icon";head.insertBefore(image,dot.nextSibling)}
   if(row.temporary)section.append(node("small","Временный. Данные удалятся после закрытия последней вкладки."));
   const details=node("details"),summary=node("summary","Настроить");details.append(summary);
   const form=node("form"),name=input(form,"Название",row.name);name.maxLength=64;
@@ -29,6 +30,7 @@ async function refresh(){
   details.append(form);section.append(details);list.append(section);
  }
  if(p.automatic&&!state.routingActive)$("status").textContent="Автоматические правила не активны: проверьте разрешения запросов сайтов.";
+ if(state.routingError)$("status").textContent=state.routingError;
 }
 $("enable").onclick=()=>void browser.permissions.request({permissions:["contextualIdentities","cookies","tabs","nativeMessaging"]}).then(ok=>{if(!ok)throw Error("Разрешения не предоставлены.");return call({type:"initialize"})}).then(refresh).catch(report);
 $("manage").onclick=()=>browser.runtime.openOptionsPage();

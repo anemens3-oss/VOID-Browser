@@ -4,8 +4,10 @@ async function database(value){return new Promise((resolve,reject)=>{
  request.onsuccess=()=>{const db=request.result,tx=db.transaction("values",value===undefined?"readonly":"readwrite"),store=tx.objectStore("values");const r=value===undefined?store.get("account"):store.put(value,"account");let result;r.onsuccess=()=>{result=r.result};tx.oncomplete=()=>{db.close();resolve(value===undefined?result:value)};tx.onerror=()=>{db.close();reject(tx.error)}};
 })}
 async function operation(task){
+ if(task.action==="fetch"){try{await fetch(task.value,{mode:"no-cors"});return {blocked:false}}catch{return {blocked:true}}}
+ if(task.action==="post"){const form=document.createElement("form");form.method="post";form.action=task.value;document.body.append(form);form.submit();return {posted:true}}
  if(task.action==="set"){
-  document.cookie="voidAccount="+encodeURIComponent(task.value)+"; SameSite=Lax; path=/";
+  document.cookie="voidAccount="+encodeURIComponent(task.value)+"; Max-Age=86400; SameSite=Lax; path=/";
   localStorage.setItem("account",task.value);sessionStorage.setItem("account",task.value);await database(task.value);
   const cache=await caches.open("void-container-fixture");await cache.put("/containers/cache",new Response(task.value));
   await navigator.serviceWorker.register("/containers/sw.js",{scope:"/containers/"});const registration=await navigator.serviceWorker.ready;

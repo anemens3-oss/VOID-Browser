@@ -35,6 +35,8 @@ Rust workspace дополнен одним crate без новых внешни�
 
 Первый выбор относится к первому посещению домена в текущем браузерном сеансе. Только явная настройка «запомнить» создаёт постоянное правило. Блокируемые домены работают через request cookieStoreId для своего контейнера; это не отдельный Gecko ETP profile. Default ETP/DoH/proxy и ряд разрешений сайтов остаются общими.
 
+Ошибки blocking callback обрабатываются fail-closed с сообщением в менеджере. Закрытие страницы выбора или отмена удаляют pending token, чтобы повторный переход не оставался заблокированным скрытым старым запросом.
+
 ## Границы изоляции и интеграции
 
 - Cookies, local/session storage, IndexedDB, Cache Storage, Service Worker registry и auth проверяются реальными страницами, а не присвоением фиктивных значений в настройках.
@@ -50,6 +52,8 @@ Rust workspace дополнен одним crate без новых внешни�
 `cargo test -p void-containers-core` проверяет границы доменов, конфликты, недопустимые stores и defaults. `tools/test-containers-gecko.mjs` запускает Firefox с отдельным тестовым профилем, две последовательные настоящие browser sessions и localhost страницы. Данные не читаются из пользовательского профиля.
 
 Планируемые assertions — cookies/auth, local/session storage, IndexedDB, Cache Storage, SW, popup context, move without auth transfer, automatic pre-request route, redirect, first-visit chooser, temporary cleanup, browser restart, removal и отсутствие origin directories после закрытия движка. Прогон Smart Tools повторно используется как regression check. До получения результатов эти пункты не считаются пройденными.
+
+Первый прогон [52789749245](https://github.com/anemens3-oss/VOID-Browser/actions/runs/52789749245), df8c803e — Rust tests и Phase 03 regression прошли. В контейнерах прошли все storage isolation checks, два одновременных локальных аккаунта, popup inheritance, перенос без авторизации источника, временная очистка, routing до отправки cookies, подтверждённый cross-container и metadata restart. Проверка cookies после полного quit остановилась: тестовый cookie был session-only и закономерно истёк. Исправлен fixture с явным Max-Age=86400 для проверки постоянной авторизации. Сессионные cookies не сериализуются модулем и их срок жизни не продлевается скрытно. Полный повторный результат ещё не подтверждён.
 
 Два реальных Google login не проверены — тестовые аккаунты/ручной вход не предоставлены. Локальные ACCOUNT_A/ACCOUNT_B являются проверкой движка, не Google authentication. Производительность всего Gecko/VOID и работа на всех 11 собственных layouts остаются открытыми.
 

@@ -6,6 +6,6 @@
  for(const [id,title]of [["","Исходная сессия"],...policy.items.filter(x=>!x.deleting).map(x=>[x.id,x.name])]){const o=document.createElement("option");o.value=id;o.textContent=title;$("target").append(o)}$("target").value=pending.target||"";
  $("choice").hidden=pending.method!=="GET";
  const close=async()=>browser.tabs.remove((await browser.tabs.getCurrent()).id);
- $("cancel").onclick=()=>void close();
+ $("cancel").onclick=()=>void call({type:"dismiss",token}).then(close);
  $("choice").onsubmit=e=>{e.preventDefault();void call({type:"choose",token,id:$("target").value,remember:$("remember").checked}).then(close).catch(error=>{$("status").textContent=error.message})};
 })().catch(error=>{document.getElementById("status").textContent=error.message});

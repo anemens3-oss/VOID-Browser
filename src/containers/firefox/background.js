@@ -3,7 +3,8 @@ const VoidContainers=(()=>{
  const required=["contextualIdentities","cookies","tabs","nativeMessaging"],key="voidContainers";
  const palette={blue:"#4594e8",turquoise:"#29b9c4",green:"#4ba975",yellow:"#d8b63e",orange:"#df893e",red:"#d85c62",pink:"#d46ea8",purple:"#9874ce"};
  let policy={version:1,enabled:false,automatic:false,askFirst:false,confirmCross:true,defaultId:null,items:[]},rules=[],queue=Promise.resolve();
- let pending={},exempt={},seen=[],registered=false;
+ let pending={},exempt={},seen=[],registered=false,routingError="";
+ const guarded=details=>before(details).catch(()=>{routingError="Запрос остановлен из-за ошибки правил контейнеров. Проверьте настройки.";return {cancel:true}});
  const allowed=()=>browser.permissions.contains({permissions:required});
  const item=id=>policy.items.find(x=>x.id===id);
  const byStore=store=>policy.items.find(x=>x.storeId===store);
@@ -94,7 +95,7 @@ const VoidContainers=(()=>{
   const old=Object.entries(pending).find(([,x])=>x.tabId===details.tabId&&x.url===details.url);if(old)return {cancel:true};
   const token=crypto.randomUUID();pending[token]={tabId:details.tabId,url:details.url,method:details.method,target,reason,created:Date.now()};await sessionSave();
   const source=await browser.tabs.get(details.tabId);
-  await browser.tabs.create({url:browser.runtime.getURL("choice.html")+"#"+token,windowId:source.windowId,index:source.index+1});return {cancel:true};
+  const choice=await browser.tabs.create({url:browser.runtime.getURL("choice.html")+"#"+token,windowId:source.windowId,index:source.index+1});pending[token].choiceTab=choice.id;await sessionSave();return {cancel:true};
  }
  async function before(details){
   await ready;if(!policy.enabled||!policy.automatic||!safe(details.url)||details.incognito)return {};
@@ -118,8 +119,8 @@ const VoidContainers=(()=>{
  }
  async function configureRouting(){
   const granted=await browser.permissions.contains({permissions:["webRequest","webRequestBlocking"],origins:["<all_urls>"]});
-  if(policy.enabled&&policy.automatic&&granted&&!registered){browser.webRequest.onBeforeRequest.addListener(before,{urls:["http://*/*","https://*/*"]},["blocking"]);registered=true}
-  if(registered&&(!granted||!policy.enabled||!policy.automatic)){browser.webRequest.onBeforeRequest.removeListener(before);registered=false}
+  if(policy.enabled&&policy.automatic&&granted&&!registered){browser.webRequest.onBeforeRequest.addListener(guarded,{urls:["http://*/*","https://*/*"]},["blocking"]);registered=true;routingError=""}
+  if(registered&&(!granted||!policy.enabled||!policy.automatic)){browser.webRequest.onBeforeRequest.removeListener(guarded);registered=false;routingError=""}
  }
  async function choose(token,id,remember){await ready;const p=pending[token];if(!p||Date.now()-p.created>300000)throw Error("Запрос устарел.");
   const source=await browser.tabs.get(p.tabId);if(p.method!=="GET")throw Error("POST-формы не переносятся. Повторите отправку в исходной вкладке.");
@@ -127,6 +128,7 @@ const VoidContainers=(()=>{
   else{seen.push(safe(p.url).hostname);exempt[source.id]={storeId:source.cookieStoreId,host:safe(p.url).hostname};await sessionSave();await browser.tabs.update(source.id,{url:p.url})}
   delete pending[token];await sessionSave();return true;
  }
+ async function dismiss(token){await ready;delete pending[token];await sessionSave();return true}
  async function menus(){
   await browser.menus.removeAll();if(!policy.enabled)return;
   browser.menus.create({id:"containers",title:"VOID Containers",contexts:["link","tab"]});
@@ -134,14 +136,14 @@ const VoidContainers=(()=>{
  }
  browser.menus.onClicked.addListener((info,tab)=>{if(String(info.menuItemId).startsWith("open:"))void open(String(info.menuItemId).slice(5),info.linkUrl||tab.url,tab).catch(error=>console.warn(error.message))});
  browser.tabs.onUpdated.addListener((id,change,tab)=>{void ready.then(()=>decorate(tab)).catch(()=>{})});
- browser.tabs.onRemoved.addListener(id=>{delete exempt[id];for(const [token,p]of Object.entries(pending))if(p.tabId===id)delete pending[token];void sessionSave();void ready.then(()=>serial(async()=>{for(const row of [...policy.items])if(row.temporary&&!row.deleting&&!(await browser.tabs.query({cookieStoreId:row.storeId})).length)await removeNow(row.id,true)})).catch(()=>{})});
+ browser.tabs.onRemoved.addListener(id=>{delete exempt[id];for(const [token,p]of Object.entries(pending))if(p.tabId===id||p.choiceTab===id)delete pending[token];void sessionSave();void ready.then(()=>serial(async()=>{for(const row of [...policy.items])if(row.temporary&&!row.deleting&&!(await browser.tabs.query({cookieStoreId:row.storeId})).length)await removeNow(row.id,true)})).catch(()=>{})});
  browser.permissions.onAdded.addListener(()=>void ready.then(configureRouting).catch(()=>{}));
  browser.permissions.onRemoved.addListener(()=>void ready.then(configureRouting).catch(()=>{}));
  // Register synchronously on event-page restart so restored navigations wait for policy.
- try{if(browser.webRequest?.onBeforeRequest){browser.webRequest.onBeforeRequest.addListener(before,{urls:["http://*/*","https://*/*"]},["blocking"]);registered=true}}catch{}
+ try{if(browser.webRequest?.onBeforeRequest){browser.webRequest.onBeforeRequest.addListener(guarded,{urls:["http://*/*","https://*/*"]},["blocking"]);registered=true}}catch{}
  browser.runtime.onMessage.addListener(async(msg,sender)=>{
   if(sender.id!==browser.runtime.id||!sender.url?.startsWith(browser.runtime.getURL("")))throw Error("Unauthorized container request");await ready;
-  if(msg.type==="state")return {policy:structuredClone(policy),routingActive:registered,available:await allowed(),tabs:await browser.permissions.contains({permissions:["tabs"]})?(await browser.tabs.query({})).filter(t=>safe(t.url)).map(t=>({id:t.id,title:t.title,url:t.url,storeId:t.cookieStoreId,private:t.incognito})):[]};
+  if(msg.type==="state")return {policy:structuredClone(policy),routingActive:registered,routingError,available:await allowed(),tabs:await browser.permissions.contains({permissions:["tabs"]})?(await browser.tabs.query({})).filter(t=>!t.incognito&&safe(t.url)).map(t=>({id:t.id,title:t.title,url:t.url,storeId:t.cookieStoreId,private:false})):[]};
   if(msg.type==="initialize")return initialize();
   if(msg.type==="create")return create(msg.value);
   if(msg.type==="update")return update(msg.id,msg.value);
@@ -151,7 +153,8 @@ const VoidContainers=(()=>{
   if(msg.type==="move")return move(msg.tabId,msg.id,msg.confirmed===true);
   if(msg.type==="pending"){cleanSession();return pending[msg.token]||null}
   if(msg.type==="choose")return choose(msg.token,msg.id,msg.remember===true);
+  if(msg.type==="dismiss")return dismiss(msg.token);
   throw Error("Unknown container request");
  });
- return {ready,initialize,create,update,remove,settings,open,move,choose,route,before,state:()=>structuredClone(policy),pending:()=>structuredClone(pending)};
+ return {ready,initialize,create,update,remove,settings,open,move,choose,dismiss,route,before,state:()=>structuredClone(policy),pending:()=>structuredClone(pending)};
 })();
