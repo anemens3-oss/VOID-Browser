@@ -1,4 +1,9 @@
 const { contextBridge, ipcRenderer } = require("electron");
+window.addEventListener("error", event => {
+  const node = event.target;
+  if ((node?.tagName === "LINK" && node.rel === "stylesheet") || node?.tagName === "SCRIPT")
+    ipcRenderer.send("startup-failed");
+}, true);
 let keys = [];
 function update(state) {
   const p = state?.prefs || {};

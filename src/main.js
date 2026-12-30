@@ -3172,7 +3172,18 @@ else
     });
     session.defaultSession.setPermissionCheckHandler((wc,permission,_origin,details)=>
       wc===win.webContents && wc.getURL().startsWith("file:") && permission==="media" && details.mediaType==="audio");
-    win.loadFile(path.join(__dirname, "ui.html"));
+    win.webContents.on("render-process-gone", () => {
+      if (!startupShown && !quitting) {
+        dialog.showErrorBox("VOID Browser", "Не удалось запустить интерфейс. Перезапустите браузер.");
+        app.quit();
+      }
+    });
+    win.loadFile(path.join(__dirname, "ui.html")).catch(() => {
+      if (!quitting) {
+        dialog.showErrorBox("VOID Browser", "Не удалось загрузить интерфейс.");
+        app.quit();
+      }
+    });
   });
 app.on("window-all-closed", () => app.quit());
 if (privateProcess) app.on("quit", () => {
