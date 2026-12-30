@@ -4,7 +4,7 @@ import {deflateSync} from "node:zlib";
 import {createHash} from "node:crypto";
 const firefox=process.env.VOID_FIREFOX || "C:/Program Files/Mozilla Firefox/firefox.exe";
 const driverPath=process.env.VOID_GECKODRIVER || ".tools/geckodriver.exe";
-let report,needsInput=false,needsZoom=false,needsGesture=false,privateNoteTyped=false,previewCookie=null,mainCookieHeader=null,consentPrompts=0,otherExtension;
+let report,needsInput=false,needsZoom=false,needsGesture=false,privateNoteTyped=false,previewCookie=null,mainCookieHeader=null,consentPrompts=0,otherExtension,qrFixture;
 function chunk(type,data){
  const tag=Buffer.from(type),body=Buffer.concat([tag,data]);let crc=0xffffffff;
  for(const b of body){crc^=b;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)}
@@ -27,6 +27,8 @@ const server=http.createServer((req,res)=>{
  if(req.url==="/preview")previewCookie=req.headers.cookie||"";
  if(req.url==="/report"){const chunks=[];req.on("data",b=>chunks.push(b));req.on("end",()=>{report=JSON.parse(Buffer.concat(chunks));res.end("ok")});return}
  if(req.url==="/pixel.png"){res.setHeader("Content-Type","image/png");res.end(png);return}
+ if(req.url==="/qr-fixture"){const chunks=[];req.on("data",b=>chunks.push(b));req.on("end",()=>{const value=Buffer.concat(chunks).toString();if(value.length>1000000||!value.startsWith("data:image/png;base64,")){res.writeHead(400);res.end();return}qrFixture=Buffer.from(value.split(",")[1],"base64");res.end("ok")});return}
+ if(req.url==="/qr-video.png"){res.setHeader("Content-Type","image/png");res.end(qrFixture||png);return}
  if(req.url==="/sample.wav"){const b=Buffer.alloc(44+1600);b.write("RIFF");b.writeUInt32LE(b.length-8,4);b.write("WAVEfmt ",8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(8000,24);b.writeUInt32LE(16000,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write("data",36);b.writeUInt32LE(1600,40);res.setHeader("Content-Type","audio/wav");res.end(b);return}
  res.setHeader("Content-Type","text/html");res.end(fixture);
 });
@@ -87,13 +89,14 @@ fs.writeFileSync(path.join(dir,"self-test.js"),`
   const encoded=await run("qr",await browser.tabs.get(tab.id),{op:"qrEncode",text:"VOID GECKO QR TEST"});check("nativeQrEncode",encoded.image.startsWith("data:image/svg+xml;base64,"));
   const image=new Image();image.src=encoded.image;await image.decode();const canvas=document.createElement("canvas");canvas.width=image.width;canvas.height=image.height;canvas.getContext("2d").drawImage(image,0,0);
   const decoded=await run("qr",await browser.tabs.get(tab.id),{op:"qrDecode",image:canvas.toDataURL("image/png")});check("nativeQrDecode",decoded.texts.includes("VOID GECKO QR TEST"));
+  await fetch(${JSON.stringify(origin)}+"/qr-fixture",{method:"POST",body:canvas.toDataURL("image/png")});
   const makeVideo=async data=>{
    const image=document.createElement("img");image.src=data;await image.decode();
    const canvas=document.createElement("canvas");canvas.width=image.width;canvas.height=image.height;canvas.getContext("2d").drawImage(image,0,0);
    const video=document.createElement("video");video.id="void-test-qr-video";video.muted=true;video.srcObject=canvas.captureStream(1);document.body.append(video);await video.play();
    for(let i=0;i<100;i++){if(video.readyState>=2)return true;await new Promise(r=>setTimeout(r,50))}return false;
   };
-  await browser.tabs.executeScript(tab.id,{code:"("+makeVideo.toString()+")("+JSON.stringify(encoded.image)+")"});
+  await browser.tabs.executeScript(tab.id,{code:"("+makeVideo.toString()+")('/qr-video.png')"});
   const videoFrame=await browser.tabs.sendMessage(tab.id,{type:"frame"});
   const fromVideo=await run("qr",await browser.tabs.get(tab.id),{op:"qrDecode",image:videoFrame});check("qrFromVideoFrame",fromVideo.texts.includes("VOID GECKO QR TEST"));
   await browser.tabs.executeScript(tab.id,{code:"(()=>{const video=document.getElementById('void-test-qr-video');for(const track of video.srcObject.getTracks())track.stop();video.remove()})()"});

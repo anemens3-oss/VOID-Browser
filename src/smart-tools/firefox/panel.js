@@ -1,5 +1,6 @@
 const call=msg=>browser.runtime.sendMessage(msg);
 const status=document.getElementById("status"),workspace=document.getElementById("workspace");
+let settings;
 const el=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n};
 const fail=e=>{status.textContent=e.message||String(e)};
 const execute=(id,payload)=>call({type:"run",id,payload});
@@ -16,6 +17,7 @@ async function run(id){
  if(id==="qr"||id==="ocr"){
   const input=el("textarea");input.placeholder="Текст для QR";if(id==="qr")workspace.append(input);
   const languages=el("select");for(const value of ["eng+rus+ukr","eng","rus","ukr"]){const option=el("option",value);option.value=value;languages.append(option)}if(id==="ocr")workspace.append(languages);
+  if(settings?.ocr?.options.language&&[...languages.options].some(o=>o.value===settings.ocr.options.language))languages.value=settings.ocr.options.language;
   const file=el("input");file.type="file";file.accept="image/png,image/jpeg";workspace.append(file);
   const action=el("button",id==="ocr"?"Распознать текст":"Распознать QR");workspace.append(action);
   const show=async image=>{
@@ -73,6 +75,7 @@ async function run(id){
 }
 async function init(){
  const state=await call({type:"state"}),list=document.getElementById("tools");
+ settings=state;
  for(const [id,name]of TOOLS){
   const row=el("section"),button=el("button",name);button.disabled=!state[id].enabled;button.onclick=()=>void run(id).catch(fail);row.append(button,el("small",state[id].enabled?" Включён":" Выключен"));list.append(row);
  }

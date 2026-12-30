@@ -45,8 +45,9 @@
    },stop(){}};
   },
   youtube(){
-   const remove=location.hostname==="www.youtube.com"||location.hostname==="m.youtube.com"?css("ytd-reel-shelf-renderer,ytd-reel-item-renderer,ytd-rich-shelf-renderer[is-shorts],ytd-rich-item-renderer:has(a[href^='/shorts/']),ytd-guide-entry-renderer:has(a[href='/shorts']){display:none!important}"):()=>{};
-   return {run:()=>({applied:location.hostname.endsWith("youtube.com")}),stop:remove};
+   const supported=["www.youtube.com","m.youtube.com"].includes(location.hostname);
+   const remove=supported?css("ytd-reel-shelf-renderer,ytd-reel-item-renderer,ytd-rich-shelf-renderer[is-shorts],ytd-rich-item-renderer:has(a[href^='/shorts/']),ytd-guide-entry-renderer:has(a[href='/shorts']){display:none!important}"):()=>{};
+   return {run:()=>({applied:supported}),stop:remove};
   },
   images(options){
    const e=events();let timer,view;
