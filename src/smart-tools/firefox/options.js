@@ -2,7 +2,7 @@ const status=document.getElementById("status"),list=document.getElementById("too
 const call=msg=>browser.runtime.sendMessage(msg);
 const el=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n};
 const report=error=>{status.textContent=error.message||String(error)};
-const labels={types:"Типы ресурсов",limit:"Максимум ресурсов",blocked:"Заблокированные домены, по одному в строке",highlighted:"Выделяемые домены, по одному в строке",minutes:"Период очистки, минут",history:"История",cache:"Кэш",cookies:"Cookies и входы",formData:"Данные форм",delay:"Задержка наведения, мс",threshold:"Длина жеста, px",language:"Языки OCR",snippets:"Сниппеты",apps:"Приложения",showClock:"Часы",scale:"Масштаб",maxCharacters:"Максимум символов предпросмотра",family:"Системный шрифт"};
+const labels={types:"Типы ресурсов",limit:"Максимум ресурсов",blocked:"Заблокированные домены, по одному в строке",highlighted:"Выделяемые домены, по одному в строке",minutes:"Период очистки, минут",history:"История",cache:"Кэш",cookies:"Cookies разрешённых сайтов, включая контейнеры",formData:"Данные форм",delay:"Задержка наведения, мс",threshold:"Длина жеста, px",language:"Языки OCR",snippets:"Сниппеты",apps:"Приложения",showClock:"Часы",scale:"Масштаб",maxCharacters:"Максимум символов предпросмотра",family:"Системный шрифт"};
 function origin(){
  const u=new URL(document.getElementById("origin").value);
  if(!safeUrl(u.href))throw Error("Введите HTTP(S) адрес без логина/пароля.");return u.origin+"/*";
@@ -56,13 +56,14 @@ async function render(){
   const key=el("input");key.placeholder="Например, Ctrl+Shift+Y";key.value=commands.find(c=>c.name===id)?.shortcut||"";key.setAttribute("aria-label",name+" — горячая клавиша");card.append(key);
   const actions=el("div");actions.className="actions";const save=el("button","Сохранить"),clearKey=el("button","Убрать сочетание");actions.append(save,clearKey);card.append(actions);
   async function commit(request){
-   if(request&&(PERMISSIONS[id]||[]).length&&!await browser.permissions.request({permissions:PERMISSIONS[id]}))throw Error("Разрешения не предоставлены.");
+   const opts=readOptions();const permissions=[...(PERMISSIONS[id]||[]),...(id==="privacy"&&opts.cookies?["cookies"]:[])];
+   if(request&&permissions.length&&!await browser.permissions.request({permissions}))throw Error("Разрешения не предоставлены.");
    if(request&&["qr","ocr"].includes(id)){
     const host=await call({type:"nativeStatus"});
     if(id==="ocr"&&!host.ocr)throw Error("Локальный OCR runtime не установлен. Инструмент не включён.");
    }
-   const next=await call({type:"state"}),opts=readOptions();
-   if(id==="privacy"&&toggle.checked&&Object.entries(opts).some(([k,v])=>["history","cache","cookies","formData"].includes(k)&&v===true)&&!confirm("Включить автоматическое удаление выбранных данных обычного Firefox профиля, включая контейнеры? Очистка cookies завершит входы."))throw Error("Очистка не подтверждена.");
+   const next=await call({type:"state"});
+   if(id==="privacy"&&toggle.checked&&Object.entries(opts).some(([k,v])=>["history","cache","cookies","formData"].includes(k)&&v===true)&&!confirm("Включить автоматическую очистку? История, кэш и формы очищаются во всём профиле. Cookies удаляются только у разрешённых сайтов, включая контейнеры, без приватных окон. Это завершит входы на этих сайтах."))throw Error("Очистка не подтверждена.");
    next[id]={enabled:toggle.checked,options:opts};
    if(key.value.trim()){
     const all=await browser.commands.getAll();

@@ -18,6 +18,7 @@
   "optional_permissions": [
     "<all_urls>",
     "downloads",
+    "cookies",
     "browsingData",
     "tabs",
     "bookmarks",

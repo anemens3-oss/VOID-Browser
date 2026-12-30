@@ -53,7 +53,7 @@ async function run(id){
    results.replaceChildren();
    for(const resource of value.filter(v=>select.value==="all"||v.type===select.value)){
     const row=el("section"),link=el("a",resource.type+" · "+resource.title);link.href=resource.url;link.target="_blank";link.rel="noopener noreferrer";row.append(link);
-    const save=el("button","Скачать доступный ресурс");save.onclick=()=>void browser.downloads.download({url:resource.url,saveAs:true}).catch(fail);row.append(save);results.append(row);
+    const save=el("button","Скачать доступный ресурс");save.onclick=()=>void call({type:"downloadMedia",url:resource.url}).catch(fail);row.append(save);results.append(row);
    }
    if(!value.length)results.textContent="Прямые доступные медиа не найдены. DRM, blob и потоковые manifest не скачиваются.";
   };select.onchange=render;render();
@@ -68,7 +68,7 @@ async function run(id){
    font:"Применён шрифт "+(value?.family||""),
    dividers:"Разделитель добавлен на панель закладок.",
    zoom:"Выделите область мышью. Клик по результату или Escape закроет увеличение.",
-   privacy:value?.skipped?"Категории не выбраны. Данные не удалялись.":"Выбранные данные обработаны.",
+   privacy:value?.skipped?"Категории не выбраны. Данные не удалялись.":"Выбранные данные обработаны. Удалено cookies разрешённых сайтов: "+(value?.cookiesRemoved||0)+(value?.limited?". Остальные cookies будут обработаны при следующем запуске.":""),
    newtab:"Стартовая страница открыта."
   };display(messages[id]||"Готово");
  }

@@ -6,6 +6,7 @@ const firefox=process.env.VOID_FIREFOX || "C:/Program Files/Mozilla Firefox/fire
 const driverPath=process.env.VOID_GECKODRIVER || ".tools/geckodriver.exe";
 let report,needsInput=false,needsZoom=false,needsGesture=false,privateNoteTyped=false,previewCookie=null,mainCookieHeader=null,consentPrompts=0,otherExtension,qrFixture;
 const pageDiagnostics=[];
+let downloadCookie="";
 function chunk(type,data){
  const tag=Buffer.from(type),body=Buffer.concat([tag,data]);let crc=0xffffffff;
  for(const b of body){crc^=b;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)}
@@ -25,6 +26,8 @@ const server=http.createServer((req,res)=>{
  if(req.url==="/page-diagnostic"){const chunks=[];req.on("data",b=>chunks.push(b));req.on("end",()=>{const value=JSON.parse(Buffer.concat(chunks));pageDiagnostics.push(value);console.log("Extension page diagnostic",value);res.end("ok")});return}
  if(["/screenshot/options","/screenshot/newtab","/screenshot/options-narrow","/screenshot/newtab-narrow"].includes(req.url)){const chunks=[];req.on("data",b=>chunks.push(b));req.on("end",()=>{const data=Buffer.concat(chunks).toString();if(!data.startsWith("data:image/png;base64,")||data.length>16000000){res.writeHead(400);res.end();return}fs.writeFileSync(".tools/smart-gecko-"+req.url.split("/").at(-1)+".png",Buffer.from(data.split(",")[1],"base64"));res.end("ok")});return}
  if(req.url==="/cookiecheck"){res.end(req.headers.cookie||"");return}
+ if(req.url==="/context-cookie"){res.end(downloadCookie);return}
+ if(req.url==="/context.png"){downloadCookie=req.headers.cookie||"";res.setHeader("Cache-Control","no-store");res.setHeader("Content-Type","image/png");res.end(png);return}
  if(req.url==="/auth-pixel.png"){mainCookieHeader=req.headers.cookie||"";res.setHeader("Content-Type","image/png");res.end(png);return}
  if(req.url==="/preview")previewCookie=req.headers.cookie||"";
  if(req.url==="/report"){const chunks=[];req.on("data",b=>chunks.push(b));req.on("end",()=>{report=JSON.parse(Buffer.concat(chunks));res.end("ok")});return}
@@ -65,6 +68,15 @@ fs.writeFileSync(path.join(dir,"self-test.js"),`
  if((await browser.storage.session.get("smartTestStarted")).smartTestStarted)return;
  await browser.storage.session.set({smartTestStarted:true});
  const check=(name,value)=>{if(!value)throw Error(name);results[name]=true;void fetch(${JSON.stringify(origin)}+"/progress",{method:"POST",body:JSON.stringify({step:name})})};
+ const testDownload=async(tab,value)=>{
+  await browser.tabs.executeScript(tab.id,{code:"new Promise((resolve,reject)=>{const image=document.createElement('img');image.onload=()=>resolve(true);image.onerror=reject;image.src='/context.png';document.body.append(image)})"});
+  const id=await downloadMedia(${JSON.stringify(origin)}+"/context.png",await browser.tabs.get(tab.id),false);
+  try{
+   let completed=false;for(let i=0;i<100;i++){const item=(await browser.downloads.search({id}))[0];if(item.state==="complete"){completed=true;break}if(item.state==="interrupted")throw Error("Media download interrupted");await new Promise(r=>setTimeout(r,50))}
+   if(!completed)throw Error("Media download deadline exceeded");
+   return(await(await fetch(${JSON.stringify(origin)}+"/context-cookie")).text()).includes("voidFixture="+value);
+  }finally{await browser.downloads.removeFile(id).catch(()=>{});await browser.downloads.erase({id})}
+ };
  try{
   await loaded;
   const c=defaults();for(const item of Object.values(c))item.enabled=true;
@@ -127,16 +139,19 @@ fs.writeFileSync(path.join(dir,"self-test.js"),`
   const containerFont=await browser.tabs.executeScript(container.id,{code:"getComputedStyle(document.getElementById('text')).fontFamily"});check("firefoxContainerFont",containerFont[0].includes("Courier New"));
   await browser.cookies.set({url:${JSON.stringify(origin)},name:"voidFixture",value:"container",storeId:identity.cookieStoreId});
   check("containerCookieIsolation",(await browser.cookies.get({url:${JSON.stringify(origin)},name:"voidFixture"})).value==="private-value");
+  check("mediaDownloadUsesContainerCookies",await testDownload(container,"container"));
   await browser.tabs.remove(container.id);await browser.contextualIdentities.remove(identity.cookieStoreId);
   const privateWindow=await browser.windows.create({url:${JSON.stringify(origin)}+"/private",incognito:true});
   let privateTab;
   for(let i=0;i<100;i++){privateTab=(await browser.tabs.query({windowId:privateWindow.id}))[0];if(privateTab?.status==="complete"&&privateTab.url?.endsWith("/private"))break;await new Promise(r=>setTimeout(r,50))}
   await apply(privateTab,true);check("privateMediaDetection",(await run("media",privateTab)).some(x=>x.type==="image"));
+  await browser.cookies.set({url:${JSON.stringify(origin)},name:"voidFixture",value:"private",storeId:privateTab.cookieStoreId});
+  check("mediaDownloadUsesPrivateCookies",await testDownload(privateTab,"private"));
   const privatePage=await run("newtab",privateTab);check("newtabKeepsPrivateWindow",privatePage.incognito===true);
   let privateTyped=false;for(let i=0;i<100;i++){if(await(await fetch(${JSON.stringify(origin)}+"/private-note-status")).text()==="done"){privateTyped=true;break}await new Promise(r=>setTimeout(r,100))}
   check("privateNoteInputHandler",privateTyped);await new Promise(r=>setTimeout(r,500));
   check("privateNotesNotPersisted",(await browser.storage.local.get("smartNotes")).smartNotes==="Saved note");
-  await browser.windows.remove(privateWindow.id);
+  localStorage.setItem("voidPrivacyCanary","preserve-extension-data");
   check("noPrivacyAlarmWhenNoDataSelected",!(await browser.alarms.get("void-privacy")));
   c.privacy.options.cache=true;await save(c);check("privacyAlarmCreated",!!(await browser.alarms.get("void-privacy")));
   c.privacy.options.cookies=true;await save(c);await run("privacy");check("privacyCookieDeletion",!(await browser.cookies.get({url:${JSON.stringify(origin)},name:"voidFixture"})));
@@ -144,6 +159,9 @@ fs.writeFileSync(path.join(dir,"self-test.js"),`
   browser.alarms.create("void-privacy",{when:Date.now()+1500});
   let scheduled=false;for(let i=0;i<100;i++){if(!(await browser.cookies.get({url:${JSON.stringify(origin)},name:"voidFixture"}))){scheduled=true;break}await new Promise(r=>setTimeout(r,100))}
   check("privacyScheduledCookieDeletion",scheduled);
+  check("privacyPreservesExtensionLocalStorage",localStorage.getItem("voidPrivacyCanary")==="preserve-extension-data");localStorage.removeItem("voidPrivacyCanary");
+  check("privacyPreservesPrivateCookies",(await browser.cookies.get({url:${JSON.stringify(origin)},name:"voidFixture",storeId:privateTab.cookieStoreId}))?.value==="private");
+  await browser.windows.remove(privateWindow.id);
   c.privacy.enabled=false;await save(c);check("privacyAlarmRemoved",!(await browser.alarms.get("void-privacy")));
   c.images.enabled=false;c.font.enabled=false;await save(c);const restored=await browser.tabs.executeScript(tab.id,{code:"getComputedStyle(document.getElementById('text')).fontFamily"});check("fontDisableCleanup",!restored[0].includes("Courier New"));
   for(const suffix of ["/gesture-before","/fixture"]){

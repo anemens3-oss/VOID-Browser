@@ -18,12 +18,34 @@ async function apply(tab,explicit=false){
  await browser.tabs.sendMessage(tab.id,message);
 }
 async function active(){return(await browser.tabs.query({active:true,currentWindow:true}))[0]}
+async function downloadMedia(url,tab,saveAs=true){
+ const resources=await run("media",tab);
+ if(!safeUrl(url)||!resources.some(item=>item.url===url))throw Error("Ресурс больше не доступен на активной странице.");
+ if(!tab.cookieStoreId)throw Error("Не удалось определить контейнер вкладки. Проверьте разрешения инструмента.");
+ return browser.downloads.download({url,saveAs,incognito:tab.incognito===true,cookieStoreId:tab.cookieStoreId});
+}
 async function cleanup(){
  const p=config.privacy;if(!p.enabled)return;
  const chosen=Object.fromEntries(["history","cache","cookies","formData"].filter(k=>p.options[k]===true).map(k=>[k,true]));
  if(!Object.keys(chosen).length)return {skipped:true};
- await browser.browsingData.remove({since:0},chosen);
- return {categories:Object.keys(chosen)};
+ const categories=Object.keys(chosen);let cookiesRemoved=0,limited=false;
+ if(chosen.cookies){
+  // browsingData's bulk cookie removal can also clear extension localStorage.
+  // The cookies API limits access to explicitly permitted origins and stores.
+  const stores=await browser.cookies.getAllCookieStores();
+  for(const store of stores){
+   if(store.id==="firefox-private")continue;
+   const cookies=await browser.cookies.getAll({storeId:store.id});if(cookies.length>2000)limited=true;
+   for(const cookie of cookies.slice(0,2000)){
+    const url=(cookie.secure?"https://":"http://")+cookie.domain.replace(/^\./,"")+cookie.path;
+    const context={...(cookie.firstPartyDomain!==undefined?{firstPartyDomain:cookie.firstPartyDomain}:{}),...(cookie.partitionKey?{partitionKey:cookie.partitionKey}:{})};
+    if(await browser.cookies.remove({url,name:cookie.name,storeId:store.id,...context}))cookiesRemoved++;
+   }
+  }
+  delete chosen.cookies;
+ }
+ if(Object.keys(chosen).length)await browser.browsingData.remove({since:0},chosen);
+ return {categories,cookiesRemoved,limited};
 }
 async function schedule(){
  await browser.alarms.clear("void-privacy");
@@ -90,6 +112,7 @@ browser.runtime.onMessage.addListener(async(msg,sender)=>{
  if(msg.type==="pendingTool"){const id=pendingTool;pendingTool=null;return id}
  if(msg.type==="save"){await save(msg.config);return true}
  if(msg.type==="run")return run(msg.id,null,msg.payload);
+ if(msg.type==="downloadMedia")return downloadMedia(msg.url,await active());
  if(msg.type==="frame"){if(!["ocr","qr"].includes(msg.id)||!config[msg.id].enabled)throw Error("Tool disabled");const tab=await active();await apply(tab,true);return browser.tabs.sendMessage(tab.id,{type:"frame"})}
  if(msg.type==="nativeStatus")return native({op:"status"});
  throw Error("Unknown request");
@@ -100,6 +123,7 @@ browser.permissions.onRemoved.addListener(removed=>{
   void browser.tabs.query({}).then(tabs=>Promise.allSettled(tabs.map(tab=>browser.tabs.sendMessage(tab.id,{type:"permissionRevoked",origins:removed.origins})))).catch(()=>{});
  if(removed.permissions?.length)void loaded.then(async()=>{
   for(const [id,permissions]of Object.entries(PERMISSIONS))if(permissions.some(p=>removed.permissions.includes(p)))config[id].enabled=false;
+  if(removed.permissions.includes("cookies")&&config.privacy.options.cookies)config.privacy.enabled=false;
   await save(config);
  }).catch(()=>{});
 });

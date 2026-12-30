@@ -24,7 +24,7 @@ const DEFAULTS = {
  newtab:{apps:[{title:"Wikipedia",url:"https://www.wikipedia.org/"}],showClock:true},
  dividers:{},zoom:{scale:2},links:{maxCharacters:12000},font:{family:"Arial"}
 };
-const PERMISSIONS={media:["downloads"],privacy:["browsingData"],newtab:["tabs","bookmarks"],dividers:["bookmarks"],qr:["nativeMessaging"],ocr:["nativeMessaging"]};
+const PERMISSIONS={media:["downloads","cookies"],privacy:["browsingData"],newtab:["tabs","bookmarks"],dividers:["bookmarks"],qr:["nativeMessaging"],ocr:["nativeMessaging"]};
 function defaults(){return Object.fromEntries(TOOLS.map(([id])=>[id,{enabled:false,options:structuredClone(DEFAULTS[id])}]))}
 function safeUrl(text){try{const u=new URL(text);return ["https:","http:"].includes(u.protocol)&&!u.username&&!u.password?u.href:null}catch{return null}}
 if(typeof module!=="undefined")module.exports={TOOLS,DEFAULTS,PERMISSIONS,defaults,safeUrl};

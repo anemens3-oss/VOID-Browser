@@ -21,7 +21,7 @@
 | Search Filter | Domain matches на Google/Bing/DDG, собственные CSS markers + bounded MutationObserver | Только известные result containers, не гарантия всех вариантов поисковой выдачи |
 | Cookie Cleaner | Exact-label reject-only поиск + явный confirm | Не принимает cookies автоматически и не скрывает баннер вместо решения |
 | QR Studio | Rust QR encode/decode, PNG/JPEG file/video canvas input | Требуется зарегистрированный native host, видеокадр только с соблюдением CORS/DRM |
-| Auto Privacy Cleaner | browser.alarms + browsingData выбранных категорий | Явное согласие; глобальный обычный профиль, включая containers. Не отдельная очистка одного контейнера |
+| Auto Privacy Cleaner | browser.alarms, browsingData для истории/кэша/форм, адресный cookies.remove | Явное согласие; cookies только разрешённых сайтов в обычных stores и containers, private cookies исключены. До 2000 cookies/store за запуск |
 | YouTube Focus | CSS для Shorts/reels и navigation entries | DOM YouTube изменчив, полноценная live проверка обязательна |
 | Image Preview | pointerover delay, overlay для текущего загруженного image URL | Не угадывает закрытые оригиналы, отключение очищает timers/listeners |
 | Mouse Gestures | Alt + left drag, back/forward/reload | Только trusted pointer events для навигации. Отдельная проверка с другими gesture addons требуется |
@@ -37,7 +37,7 @@
 
 Отдельная options page VOID Smart Tools, панели действий, toggles, индивидуальные параметры и browser.commands shortcuts. Неназначенные сочетания не перехватываются. QR/OCR/media/link commands открывают панель инструмента. Один browser action и одно submenu в контекстном меню.
 
-Разрешения сайта предоставляются явно через optional host permissions. По умолчанию нет all_urls. browser.permissions.onRemoved очищает уже подключённые модули для отозванного origin. Отдельные downloads/bookmarks/browsingData/nativeMessaging permissions запрашиваются при включении соответствующего инструмента.
+Разрешения сайта предоставляются явно через optional host permissions. По умолчанию нет all_urls. browser.permissions.onRemoved очищает уже подключённые модули для отозванного origin. Отдельные downloads/bookmarks/browsingData/nativeMessaging permissions запрашиваются при включении соответствующего инструмента. Media Catcher запрашивает cookies permission для определения cookieStoreId исходной вкладки, не читает содержимое cookies. Auto Privacy Cleaner запрашивает cookies permission только при выборе очистки cookies, без обязательного all_urls.
 
 Очистка данных требует подтверждения. Не показывать blocked counts или OCR confidence без фактических событий. Private страницы не сохраняются в собственную историю инструментов. Доступ расширения к инкогнито требует отдельного разрешения Firefox пользователя.
 
@@ -98,6 +98,14 @@ WebDriver не получает доступ к privileged DOM страницы 
 Runtime взят из [официального Tesseract 5.5.6](https://github.com/tesseract-ocr/tesseract/releases/tag/5.5.6), installer SHA-256 `094084a2c183be3b2d834ae5e15a942ebb85695ea164b1364e50d650c931d7e8`. Модели закреплены на tessdata_fast commit `88169441a5a6de8aa40939d709b3db1ab4270774`, у каждой свой SHA-256. В artifact сохраняются AUTHORS, LICENSE, README, SBOM, модельная LICENSE и ссылки на исходники. Installer upstream не подписан, проверка SHA-256 не выдаётся за цифровую подпись. Перед production распространением требуется завершить проверку обязательств всех зависимостей.
 
 Rust Windows вызов теперь указывает свой `--tessdata-dir`, чтобы переменная TESSDATA_PREFIX пользователя не подменяла закреплённые модели. Новый Windows Firefox прогон дополнительно проверяет OCR трёх языков через native messaging. Пока этот прогон не завершён, его результат не засчитывается.
+
+## Контекст скачивания и безопасная очистка cookies
+
+Скачивание Media Catcher перенесено в background. Перед загрузкой повторно проверяется, что URL всё ещё обнаруживается на исходной странице. Firefox download получает её настоящий cookieStoreId и incognito flag. При отсутствии контекста загрузка отклоняется, переход к обычной сессии не допускается. Сохранение файла по-прежнему требует пользовательского действия и системного выбора пути.
+
+Массовый `browsingData.remove({cookies:true})` заменён адресным cookies API. [Mozilla предупреждает](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/browsingData/removeCookies), что массовая операция способна очищать localStorage других расширений. Новый вариант удаляет только доступные по предоставленным host permissions cookies, сохраняет partitionKey/firstPartyDomain и пропускает firefox-private. История, кэш и формы остаются глобальными категориями и отдельно описаны в подтверждении. При большом количестве cookies выполняется до 2000 удалений на store за запуск; UI показывает фактический счётчик и ограничение, остаток обрабатывается в следующий запуск.
+
+Добавлены настоящие HTTP download тесты обычных контейнерных и приватных cookies, сохранение extension localStorage canary и приватного cookie после auto cleanup. Эти новые проверки засчитываются только после успешного Firefox прогона.
 
 ## Первичные API источники
 
