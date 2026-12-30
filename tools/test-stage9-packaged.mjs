@@ -17,7 +17,18 @@ async function launch(){
   await app.firstWindow();
   for(let i=0;i<100;i++){
     const page=app.windows().find(w=>w.url().endsWith("/ui.html"));
-    if(page){await page.waitForFunction(()=>!!window.void);return page;}
+    if(page){
+      await page.waitForFunction(()=>!!window.void);
+      let visible=false;
+      for(let j=0;j<100;j++){
+        visible=await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().some(w=>w.webContents.getURL().endsWith('/ui.html')&&w.isVisible()));
+        if(visible)break;
+        await new Promise(r=>setTimeout(r,100));
+      }
+      assert(visible,"Packaged first-run window must show before the test skips onboarding");
+      console.log("Packaged browser window visible before test interaction");
+      return page;
+    }
     await new Promise(r=>setTimeout(r,200));
   }
   throw Error("Browser UI not found");

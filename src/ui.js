@@ -744,6 +744,7 @@ function render(next, force = false) {
       }
       welcome();
     }
+    void signalStartupPaint();
     return;
   }
   $("welcome").innerHTML = "";

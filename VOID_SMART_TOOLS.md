@@ -107,6 +107,14 @@ Rust Windows вызов теперь указывает свой `--tessdata-dir
 
 Добавлены настоящие HTTP download тесты обычных контейнерных и приватных cookies, сохранение extension localStorage canary и приватного cookie после auto cleanup. Эти новые проверки засчитываются только после успешного Firefox прогона.
 
+## Проверка готовых EXE и найденная регрессия первого запуска
+
+Actions 52781633940, исходники 249621f0 — Firefox, Linux native и Windows installer jobs прошли. Подтверждены скачивание с cookies контейнера и приватной вкладки, сохранение приватных cookies и extension localStorage при очистке, Windows OCR eng/rus/ukr. Артефакты скачаны и их SHA-256 сверены с GitHub. Основной EXE, извлечённый из portable, исследован в отдельном тестовом профиле.
+
+Обычный локальный запуск portable обнаружил регрессию Phase 02. Новый профиль имеет welcomed=false. В render() ветка onboarding вызывала welcome() и делала return до signalStartupPaint(), поэтому главное окно оставалось скрытым. Это не проблема Gecko и не ошибка Smart Tools. Исправление добавляет настоящий paint handshake перед выходом из этой ветки, без таймеров, отключения защиты или показа пустого окна.
+
+tools/test-stage9-packaged.mjs теперь проверяет видимость настоящего ui.html окна до программного пропуска обучения. Старый тест нажимал skip через API скрытой страницы и мог маскировать эту регрессию. Сборка 249621f0 не считается успешно запущенной portable на локальном ПК. Требуется новая сборка с исправлением и повторная проверка.
+
 ## Первичные API источники
 
 - [Firefox scripting permissions и isolated execution](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/scripting/executeScript)
