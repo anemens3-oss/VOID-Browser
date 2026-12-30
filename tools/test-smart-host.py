@@ -1,9 +1,13 @@
-import sys,json,struct,subprocess,base64,pathlib,io
+import sys,json,struct,subprocess,base64,pathlib,io,time,resource
 from PIL import Image,ImageDraw,ImageFont
 exe=sys.argv[1]
+measurements=[]
 def native(payload):
  data=json.dumps(payload,ensure_ascii=False).encode()
+ start=time.perf_counter();before=resource.getrusage(resource.RUSAGE_CHILDREN)
  p=subprocess.run([exe],input=struct.pack("=I",len(data))+data,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=40,check=True)
+ after=resource.getrusage(resource.RUSAGE_CHILDREN)
+ measurements.append({"op":payload["op"],"language":payload.get("language"),"elapsedMs":(time.perf_counter()-start)*1000,"childCpuMs":((after.ru_utime+after.ru_stime)-(before.ru_utime+before.ru_stime))*1000,"childrenLifetimeMaxRssKiB":after.ru_maxrss})
  assert len(p.stdout)>=4, "No native response"
  size=struct.unpack("=I",p.stdout[:4])[0]
  assert size==len(p.stdout)-4, "Bad native framing"
@@ -27,5 +31,7 @@ for lang,text in [("eng","HELLO VOID"),("rus","ПРИВЕТ МИР"),("ukr","П�
  value=call({"op":"ocr","language":lang,"image":base64.b64encode(b.getvalue()).decode()})["text"].strip()
  assert text in value, (lang,value)
  results["ocr"][lang]=value
+results["measurements"]=measurements
+results["measurementScope"]="Single Linux fixture runs. CPU includes waited children; max RSS is lifetime high-water across children, not per-module PSS."
 (out/"results.json").write_text(json.dumps(results,ensure_ascii=False,indent=2),encoding="utf-8")
 print(json.dumps(results,ensure_ascii=False))

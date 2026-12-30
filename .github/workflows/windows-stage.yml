@@ -229,13 +229,10 @@ jobs:
           $sig = Get-AuthenticodeSignature .tools/firefox-setup.exe
           if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Mozilla Corporation') { throw 'Untrusted installer' }
           Start-Process -FilePath .tools/firefox-setup.exe -ArgumentList '/S' -Wait -WindowStyle Hidden
-          $release = Invoke-RestMethod 'https://api.github.com/repos/mozilla/geckodriver/releases/latest'
-          $asset = $release.assets | Where-Object name -match '-win64.zip$' | Select-Object -First 1
-          if (!$asset) { throw 'Driver asset missing' }
-          Invoke-WebRequest $asset.browser_download_url -OutFile .tools/geckodriver.zip
+          Invoke-WebRequest 'https://github.com/mozilla/geckodriver/releases/download/v0.37.1/geckodriver-v0.37.1-win64.zip' -OutFile .tools/geckodriver.zip
           $hash = (Get-FileHash .tools/geckodriver.zip -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($asset.digest -and $asset.digest -ne "sha256:$hash") { throw 'Driver checksum mismatch' }
-          Write-Output "Geckodriver $($release.tag_name) SHA256 $hash"
+          if ($hash -ne 'dfed9315abe8d2fbc1b6161a2ee8002452e79cf05ee92fdc653a4e26bc35edd8') { throw 'Driver checksum mismatch' }
+          Get-Item 'C:/Program Files/Mozilla Firefox/firefox.exe' | Select-Object -ExpandProperty VersionInfo
           Expand-Archive .tools/geckodriver.zip .tools/driver
       - name: Test real Firefox WebExtensions and native messaging
         env:
@@ -253,6 +250,7 @@ jobs:
           name: VOID-SmartTools-Gecko-Evidence
           path: |
             .tools/smart-gecko-results.json
+            .tools/smart-gecko-progress.json
             .tools/smart-gecko-*.png
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4

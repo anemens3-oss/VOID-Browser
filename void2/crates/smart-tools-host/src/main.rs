@@ -45,7 +45,7 @@ fn handle(v:Value)->Result<Value,String>{
   let input=scratch.0.join("image.png");image.save(&input).map_err(|e|e.to_string())?;
   let output=scratch.0.join("text");
   let mut cmd=Command::new(binary);
-  cmd.arg(&input).arg(&output).arg("-l").arg(language).arg("--psm").arg("6").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+  cmd.arg(&input).arg(&output).arg("-l").arg(language).arg("--psm").arg("6").env("OMP_THREAD_LIMIT","1").env("OMP_NUM_THREADS","1").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
   #[cfg(windows)] {use std::os::windows::process::CommandExt;cmd.creation_flags(0x08000000);}
   let mut child=cmd.spawn().map_err(|e|e.to_string())?;let start=Instant::now();
   loop{
@@ -65,7 +65,13 @@ fn main(){
  if input.read_exact(&mut header).is_err(){return}
  let len=u32::from_ne_bytes(header) as usize;if len==0||len>8*1024*1024{return}
  let mut bytes=vec![0;len];if input.read_exact(&mut bytes).is_err(){return}
- let result=serde_json::from_slice(&bytes).map_err(|_|"Invalid JSON".to_string()).and_then(handle);
+ let result=serde_json::from_slice(&bytes).map_err(|_|"Invalid JSON".to_string()).and_then(|value:Value|{
+  if value["op"].as_str()==Some("qrDecode"){
+   let (send,receive)=std::sync::mpsc::channel();
+   thread::spawn(move||{let _=send.send(handle(value));});
+   receive.recv_timeout(Duration::from_secs(30)).map_err(|_|"QR decoding timed out".to_string())?
+  }else{handle(value)}
+ });
  let response=match result{Ok(data)=>json!({"ok":true,"data":data}),Err(error)=>json!({"ok":false,"error":error})};
  if let Ok(encoded)=serde_json::to_vec(&response){
   if encoded.len()>1024*1024{return}

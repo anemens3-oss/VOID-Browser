@@ -15,6 +15,7 @@ const header=Buffer.alloc(13);header.writeUInt32BE(1,0);header.writeUInt32BE(1,4
 const png=Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk("IHDR",header),chunk("IDAT",deflateSync(Buffer.from([0,255,255,255,255]))),chunk("IEND",Buffer.alloc(0))]);
 const fixture='<!doctype html><meta charset=utf-8><title>Smart Tools fixture</title><article class=g><a href=https://blocked.example/>Blocked</a></article><article class=g><a href=https://highlight.example/>Highlight</a></article><p id=text>Hello text</p><input id=entry><img id=photo width=120 height=80 src=/pixel.png><audio src=/sample.wav></audio><div id=cookie-box role=dialog><button id=reject>Reject all</button></div><script>document.getElementById("reject").onclick=()=>document.getElementById("cookie-box").remove()</script>';
 const server=http.createServer((req,res)=>{
+ if(req.url==="/progress"){const chunks=[];req.on("data",b=>chunks.push(b));req.on("end",()=>{const value=JSON.parse(Buffer.concat(chunks));console.log("Gecko step",value.step);fs.appendFileSync(".tools/smart-gecko-progress.json",JSON.stringify(value)+"\n");res.end("ok")});return}
  if(req.url==="/request-input"){needsInput=true;res.end("ok");return}
  if(req.url==="/request-zoom"){needsZoom=true;res.end("ok");return}
  if(req.url==="/request-gesture"){needsGesture=true;res.end("ok");return}
@@ -39,7 +40,7 @@ fs.writeFileSync(path.join(dir,"self-test.js"),`
  const results={};
  if((await browser.storage.session.get("smartTestStarted")).smartTestStarted)return;
  await browser.storage.session.set({smartTestStarted:true});
- const check=(name,value)=>{if(!value)throw Error(name);results[name]=true};
+ const check=(name,value)=>{if(!value)throw Error(name);results[name]=true;void fetch(${JSON.stringify(origin)}+"/progress",{method:"POST",body:JSON.stringify({step:name})})};
  try{
   await loaded;
   const c=defaults();for(const item of Object.values(c))item.enabled=true;
