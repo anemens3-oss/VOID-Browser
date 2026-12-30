@@ -7,6 +7,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let root = PathBuf::from(env::var_os("VOID_PROBE_ROOT").ok_or("Set VOID_PROBE_ROOT to a NEW directory outside user profiles")?);
     fs::create_dir(&root)?; // Refuse to reuse or overwrite any existing directory.
     let root = root.canonicalize()?;
+    // Gecko command-line paths do not accept Rust's Windows verbatim prefix.
+    #[cfg(windows)]
+    let root = PathBuf::from(root.to_string_lossy().trim_start_matches(r"\\?\"));
     let profile = root.join("profile");
     fs::create_dir(&profile)?;
     // Local fixture exercises layout, JavaScript and DOM without sending user data.
@@ -16,7 +19,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut child = Command::new(&binary)
         .arg("--headless").arg("--no-remote").arg("--profile").arg(&profile)
         .arg("--window-size").arg("800,600").arg("--screenshot").arg(&output)
-        .arg(&fixture).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
+        .arg(format!("file:///{}", fixture.to_string_lossy().replace('\\', "/")))
+        .stdin(Stdio::null()).stdout(Stdio::null())
+        .stderr(Stdio::from(fs::File::create(root.join("engine-stderr.log"))?)).spawn()?;
     let start = Instant::now();
     loop {
         if let Some(status) = child.try_wait()? {

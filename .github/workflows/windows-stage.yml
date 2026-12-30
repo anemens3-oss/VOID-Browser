@@ -161,7 +161,10 @@ jobs:
           Get-Item $env:VOID_GECKO_BINARY | Select-Object -ExpandProperty VersionInfo
           Get-FileHash $env:VOID_GECKO_BINARY -Algorithm SHA256
           cargo run --manifest-path void2/Cargo.toml -p void-gecko-probe
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($LASTEXITCODE -ne 0) {
+            Get-Content "$env:VOID_PROBE_ROOT/engine-stderr.log" -ErrorAction SilentlyContinue
+            exit 1
+          }
           New-Item -ItemType Directory -Force probe-evidence | Out-Null
           Copy-Item "$env:VOID_PROBE_ROOT/gecko.png" probe-evidence/gecko.png
       - uses: actions/upload-artifact@v4
