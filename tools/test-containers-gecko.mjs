@@ -15,6 +15,7 @@ const server=http.createServer((req,res)=>{
  if(u.pathname==='/containers/sw.js'){res.setHeader('Content-Type','text/javascript');res.end(worker);return}
  if(u.pathname==='/containers/whoami'){res.end(req.headers.cookie||'');return}
  if(u.pathname==='/redirect'){res.writeHead(302,{Location:'/redirect-target'});res.end();return}
+ if(u.pathname==='/manual-redirect'){res.writeHead(302,{Location:'http://www.google.test:'+server.address().port+'/manual-final'});res.end();return}
  if(u.pathname==='/pixel.png'){res.setHeader('Content-Type','image/png');res.end(fs.readFileSync('src/branding/void-logo-1.png'));return}
  res.setHeader('Content-Type','text/html');res.end('<!doctype html><meta charset=utf-8><title>VOID Container Fixture</title><p>Local account isolation</p><img src=/pixel.png><button id=popup>Open popup</button><script src=/containers/page.js></script>');
 });
@@ -33,7 +34,8 @@ const profile=path.resolve('.tools/container-engine-profile-'+Date.now());fs.mkd
 try{
  for(let i=0;i<100;i++){try{await api('/status');break}catch{await new Promise(r=>setTimeout(r,100))}}
  for(const phase of [1,2]){
-  report=null;session=await api('/session',{capabilities:{alwaysMatch:{browserName:'firefox','moz:firefoxOptions':{binary:process.env.VOID_FIREFOX||'C:/Program Files/Mozilla Firefox/firefox.exe',args:['-headless','-profile',profile],prefs:{'network.dns.localDomains':'google.test','privacy.userContext.enabled':true}}}}});
+  report=null;session=await api('/session',{capabilities:{alwaysMatch:{browserName:'firefox','moz:firefoxOptions':{binary:process.env.VOID_FIREFOX||'C:/Program Files/Mozilla Firefox/firefox.exe',args:['-headless','-profile',profile],prefs:{'network.dns.localDomains':'google.test,www.google.test','privacy.userContext.enabled':true}}}}});
+  if(path.resolve(session.capabilities['moz:profile']).toLowerCase()!==profile.toLowerCase())throw Error('Driver did not use the isolated requested profile');
   if(phase===1&&fs.existsSync('.tools/ublock-signed.xpi'))await api('/session/'+session.sessionId+'/moz/addon/install',{path:path.resolve('.tools/ublock-signed.xpi'),temporary:false});
   await api('/session/'+session.sessionId+'/moz/addon/install',{path:smart,temporary:true});
   await api('/session/'+session.sessionId+'/moz/addon/install',{path:container,temporary:true});
@@ -43,6 +45,7 @@ try{
   }
   if(!report)throw Error('Container test timeout');results.push(report);fs.writeFileSync(path.join(out,'results.json'),JSON.stringify(results,null,2));console.log(JSON.stringify(report,null,2));
   if(!report.ok||report.phase!==phase)throw Error(report.error||'Profile persistence phase mismatch');
+  if(phase===1){const dirs=fs.readdirSync(path.join(profile,'storage/default'));const present=[report.storeA,report.storeB].map(store=>({store,present:dirs.some(name=>new RegExp('(?:\\^|&)userContextId='+store.replace('firefox-container-','')+'(?:&|$)').test(name))}));fs.writeFileSync(path.join(out,'storage-before.json'),JSON.stringify(present,null,2));if(present.some(x=>!x.present))throw Error('Missing storage baseline for deletion proof')}
   await fetch('http://127.0.0.1:'+port+'/session/'+session.sessionId,{method:'DELETE'});session=null;
  }
  const defaultStorage=path.join(profile,'storage/default'),deleted=[results[1].deletedStore,results[1].temporaryStore].map(id=>id.replace('firefox-container-',''));

@@ -78,7 +78,7 @@ const VoidContainers=(()=>{
   if((await browser.windows.get(source?.windowId||(await browser.windows.getCurrent()).id)).incognito)throw Error("Откройте обычное окно для работы с контейнерами.");
   if(url!=="about:blank"&&!safe(url))throw Error("Поддерживаются только HTTP(S) адреса без пароля.");
   const tab=await browser.tabs.create({url:"about:blank",cookieStoreId:row.storeId,...(source?.windowId?{windowId:source.windowId}:{}),...(Number.isInteger(source?.index)?{index:source.index+1}:{})});
-  exempt[tab.id]={storeId:row.storeId,host:safe(url)?.hostname||""};await sessionSave();
+  exempt[tab.id]=exemption(row.storeId,url);await sessionSave();
   if(url!=="about:blank")await browser.tabs.update(tab.id,{url});await decorate(tab);return browser.tabs.get(tab.id);
  }
  async function move(tabId,id,confirmed){await ready;if(!confirmed)throw Error("Пересоздание вкладки требует подтверждения.");const tab=await browser.tabs.get(tabId);if(!safe(tab.url))throw Error("Откройте веб-страницу.");if(tab.cookieStoreId===item(id)?.storeId)return tab;
@@ -89,13 +89,16 @@ const VoidContainers=(()=>{
   await browser.browserAction.setBadgeText({tabId:tab.id,text:row?row.name.slice(0,2):""});
   if(row){await browser.browserAction.setBadgeBackgroundColor({tabId:tab.id,color:palette[row.color]});await browser.browserAction.setTitle({tabId:tab.id,title:"VOID Containers — "+row.name});if(safe(tab.url)){await browser.pageAction.setTitle({tabId:tab.id,title:row.name+" — изолированная сессия Gecko"});await browser.pageAction.show(tab.id)}}
  }
- function route(host){return rules.find(r=>r.host===host||r.subdomains&&host.endsWith("."+r.host))?.id||null}
+ function routeRule(host){return rules.find(r=>r.host===host||r.subdomains&&host.endsWith("."+r.host))}
+ function route(host){return routeRule(host)?.id||null}
+ function exemption(storeId,url){const host=safe(url)?.hostname||"",rule=routeRule(host);return {storeId,host,scope:rule?.subdomains?rule.host:host,subdomains:rule?.subdomains===true}}
  async function requestChoice(details,target,reason){
   cleanSession();if(Object.keys(pending).length>=100)return {cancel:true};
   const old=Object.entries(pending).find(([,x])=>x.tabId===details.tabId&&x.url===details.url);if(old)return {cancel:true};
   const token=crypto.randomUUID();pending[token]={tabId:details.tabId,url:details.url,method:details.method,target,reason,created:Date.now()};await sessionSave();
   const source=await browser.tabs.get(details.tabId);
-  const choice=await browser.tabs.create({url:browser.runtime.getURL("choice.html")+"#"+token,windowId:source.windowId,index:source.index+1});pending[token].choiceTab=choice.id;await sessionSave();return {cancel:true};
+  const choice=await browser.tabs.create({url:browser.runtime.getURL("choice.html")+"#"+token,windowId:source.windowId,index:source.index+1});
+  if(pending[token]){pending[token].choiceTab=choice.id;await sessionSave()}else await browser.tabs.remove(choice.id).catch(()=>{});return {cancel:true};
  }
  async function before(details){
   await ready;if(!policy.enabled||!policy.automatic||!safe(details.url)||details.incognito)return {};
@@ -108,7 +111,7 @@ const VoidContainers=(()=>{
    const opener=await browser.tabs.get(source.openerTabId).catch(()=>null);
    if(opener&&byStore(opener.cookieStoreId)&&opener.cookieStoreId!==source.cookieStoreId)return requestChoice(details,byStore(opener.cookieStoreId).id,"popup-context");
   }
-  const manual=exempt[source.id];if(manual?.storeId===source.cookieStoreId&&manual.host===url.hostname)return {};
+  const manual=exempt[source.id],scope=manual?.scope||manual?.host;if(manual?.storeId===source.cookieStoreId&&(scope===url.hostname||manual.subdomains&&url.hostname.endsWith("."+scope)))return {};
   const target=route(url.hostname)||(source.cookieStoreId==="firefox-default"?policy.defaultId:null);
   if(target&&item(target)?.storeId!==source.cookieStoreId){
    if(current||details.method!=="GET")return requestChoice(details,target,"cross-container");
@@ -125,7 +128,7 @@ const VoidContainers=(()=>{
  async function choose(token,id,remember){await ready;const p=pending[token];if(!p||Date.now()-p.created>300000)throw Error("Запрос устарел.");
   const source=await browser.tabs.get(p.tabId);if(p.method!=="GET")throw Error("POST-формы не переносятся. Повторите отправку в исходной вкладке.");
   if(id){if(remember){const row=item(id);if(!row)throw Error("Контейнер удалён.");await update(id,{...row,domains:[...new Set([...row.domains,safe(p.url).hostname])]})}await open(id,p.url,source)}
-  else{seen.push(safe(p.url).hostname);exempt[source.id]={storeId:source.cookieStoreId,host:safe(p.url).hostname};await sessionSave();await browser.tabs.update(source.id,{url:p.url})}
+  else{seen.push(safe(p.url).hostname);exempt[source.id]=exemption(source.cookieStoreId,p.url);await sessionSave();await browser.tabs.update(source.id,{url:p.url})}
   delete pending[token];await sessionSave();return true;
  }
  async function dismiss(token){await ready;delete pending[token];await sessionSave();return true}
@@ -135,6 +138,7 @@ const VoidContainers=(()=>{
   for(const row of policy.items.filter(x=>!x.deleting))browser.menus.create({id:"open:"+row.id,parentId:"containers",title:row.name,contexts:["link","tab"]});
  }
  browser.menus.onClicked.addListener((info,tab)=>{if(String(info.menuItemId).startsWith("open:"))void open(String(info.menuItemId).slice(5),info.linkUrl||tab.url,tab).catch(error=>console.warn(error.message))});
+ browser.menus.onShown.addListener((info,tab)=>{if(policy.enabled)void browser.menus.update("containers",{enabled:!tab?.incognito}).then(()=>browser.menus.refresh()).catch(()=>{})});
  browser.tabs.onUpdated.addListener((id,change,tab)=>{void ready.then(()=>decorate(tab)).catch(()=>{})});
  browser.tabs.onRemoved.addListener(id=>{delete exempt[id];for(const [token,p]of Object.entries(pending))if(p.tabId===id||p.choiceTab===id)delete pending[token];void sessionSave();void ready.then(()=>serial(async()=>{for(const row of [...policy.items])if(row.temporary&&!row.deleting&&!(await browser.tabs.query({cookieStoreId:row.storeId})).length)await removeNow(row.id,true)})).catch(()=>{})});
  browser.permissions.onAdded.addListener(()=>void ready.then(configureRouting).catch(()=>{}));
