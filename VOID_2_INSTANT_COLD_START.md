@@ -109,3 +109,19 @@ Collector протестирован в режиме repeat на отдельн�
 20 warm/fresh-profile запусков с native visibility check дали median 1056,93 мс и P95 1155,09 мс. Сырые данные — research/phase02/startup-painted-final.json. Серия выполнена после image decode/animation finishing, до исправления atomic trace publication и добавления CSS-background decode. Это близкий диагностический вариант, не измерение окончательного packaged snapshot и не cold старт. Последний snapshot измеряется в CI отдельно.
 
 При повторной проверке обнаружена гонка чтения частично записанного trace JSON. Исправлена записью в уникальный temp file и атомарным rename. Все 11 startup profiles после этого прошли тест, дополнительная проверка окончательного кода выполняется в packaged workflow.
+
+Дополнительная локальная проверка tools/test-startup-resource-failure.cjs подтвердила, что отсутствие CSS передаётся из preload как startup-failed до показа окна. Для ранних resource failures и render-process-gone добавлено явное сообщение об ошибке. Проверка не повреждает исходники или установку — используется отдельная HTML fixture в .tools.
+
+## Итоговая production-проверка блока
+
+[Windows Actions 52761864937](https://github.com/anemens3-oss/VOID-Browser/actions/runs/52761864937) завершился SUCCESS, код приложения d7527dd7, версия 0.8.0-alpha.2. Собраны installer/portable. Прошли 20 packaged запусков, startup checks всех 11 профилей и installation/upgrade/uninstall smoke test с сохранением тестового sentinel.
+
+Runner — Windows 10.0.26100, INTEL XEON PLATINUM 8573C, 4 logical CPUs, около 16 GB RAM. Median готовности ввода с native visibility check — 1655,16 мс, P95 — 2636,76 мс. Это хуже целевого P95 2 секунды даже для данного warm сценария. Эти цифры нельзя сравнивать как before/after с предыдущим AMD EPYC runner. Сырые данные — research/phase02/startup-instant-packaged.json.
+
+В этой серии подробный startup trace сохранён только в 2/20 samples: benchmark читал файл слишком рано после async publication. Общие input/visibility timestamps и process metrics есть во всех 20 samples. Сам trace writer уже атомарен. В tools/bench-phase02-startup.mjs добавлено ожидание существования trace ПОСЛЕ фиксации interactiveMs; это исправление сбора данных не ускоряет измеряемое приложение.
+
+## Отклонённые эксперименты
+
+Локальный проверочный запуск 11 профилей с временно отключённым backgroundThrottling скрытого UI в большинстве случаев показал ожидание около 2–3 секунд. Этот вариант не принят. Отдельный эксперимент с capturePage перед win.show добавлял существенный readback overhead (обычно сотни миллисекунд) и тоже отклонён. Это exploratory observations, не сравнительная серия из 20 повторов и не доказательство одинакового эффекта на любом устройстве.
+
+В итоговом коде остаются стандартный throttling и два requestAnimationFrame. Принудительный screenshot и временное отключение throttling в production EXE не включены. Запланированный отдельный CI A/B для отклонённых вариантов не запускался. Приложение совпадает с проверенным d7527dd7; последующие изменения касаются документации и benchmark tools.

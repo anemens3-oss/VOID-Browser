@@ -38,3 +38,4 @@
 - Phase 02 build — Windows Actions 52758682948 SUCCESS, source 91129a2d; installer/portable и 20 packaged startups проверены. CI runner median 504,2 мс / P95 532,5 мс относится к другому оборудованию. Установка/обновление/удаление сохранили тестовый sentinel. Полный Gecko performance gate остаётся открытым.
 
 - Instant Cold Start block — startup video удалено, legacy launchSplash=true нормализуется в false, окно скрыто до UI paint handshake, добавлены opt-in milestones и postboot candidate collector. Не выдавать UI gate за Gecko/context readiness. HDD и 20 reboot traces отсутствуют. Документ VOID_2_INSTANT_COLD_START.md, статус IN_PROGRESS.
+- Instant startup build — d7527dd7, Actions 52761864937 SUCCESS. 20 packaged launches и startup всех 11 профилей прошли, installer upgrade/uninstall smoke успешен. CI warm median 1655 мс/P95 2637 мс, полный cold/Gecko target не подтверждён. Эксперименты с throttling/capturePage отклонены и не входят в EXE.

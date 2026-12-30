@@ -21,7 +21,7 @@ for(let i=0;i<runs;i++){
   let app;
   const start=performance.now();
   try{
-    app=await _electron.launch({executablePath:path.resolve(process.env.VOID_ELECTRON || ".tools/electron/electron.exe"),args:[...(process.env.VOID_PACKAGED ? [] : ["."]),"--user-data-dir="+profile],env:{...process.env,VOID_STARTUP_TRACE:path.join(profile,"startup-trace.json")}});
+    app=await _electron.launch({executablePath:path.resolve(process.env.VOID_ELECTRON || ".tools/electron/electron.exe"),args:[...(process.env.VOID_PACKAGED ? [] : [process.env.VOID_APP_ROOT || "."]),"--user-data-dir="+profile],env:{...process.env,VOID_STARTUP_TRACE:path.join(profile,"startup-trace.json")}});
     const driverConnectedMs=performance.now()-start;
     await app.firstWindow();const firstWindowObservedMs=performance.now()-start;
     let page;
@@ -38,6 +38,8 @@ for(let i=0;i<runs;i++){
     const interactiveMs=performance.now()-start;
     const metrics=await app.evaluate(({app})=>({engine:process.versions.chrome,electron:process.versions.electron,processes:app.getAppMetrics().map(m=>({type:m.type,workingSetKB:m.memory.workingSetSize,cpuPercent:m.cpu.percentCPUUsage}))}));
     const traceFile=path.join(profile,"startup-trace.json");
+    for(let n=0;n<100&&!fs.existsSync(traceFile);n++)await new Promise(r=>setTimeout(r,20));
+    if(!fs.existsSync(traceFile))throw Error("Startup trace missing");
     results.push({run:i+1,driverConnectedMs,firstWindowObservedMs,interactiveMs,...metrics,startup:fs.existsSync(traceFile)?JSON.parse(fs.readFileSync(traceFile,"utf8")):null});
     console.log(label,i+1,Math.round(interactiveMs));
   } finally{
