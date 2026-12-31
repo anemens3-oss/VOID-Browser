@@ -7,6 +7,11 @@ const manifest={schema:1,version:"1.2.3",tag,test:false,assets:[asset]};
 const sign=b=>Buffer.from(crypto.sign(null,b,privateKey).toString("base64"));
 const bytes=Buffer.from(JSON.stringify(manifest)),sig=sign(bytes);
 assert.equal(sec.verifyManifest(bytes,sig,publicKey,tag).asset.name,sec.INSTALLER);
+const legacy={...asset,name:'VOID-Browser-Setup.exe',url:sec.assetUrl(tag,'VOID-Browser-Setup.exe')};
+const legacyBytes=Buffer.from(JSON.stringify({...manifest,assets:[legacy]}));
+assert.equal(sec.verifyManifest(legacyBytes,sign(legacyBytes),publicKey,tag).asset.name,legacy.name);
+const ambiguous=Buffer.from(JSON.stringify({...manifest,assets:[asset,legacy]}));
+assert.throws(()=>sec.verifyManifest(ambiguous,sign(ambiguous),publicKey,tag));
 assert.throws(()=>sec.verifyManifest(Buffer.from("{}"),sig,publicKey,tag));
 assert.throws(()=>sec.verifyManifest(bytes,sig,publicKey,"v9.0.0"));
 for(const change of [{url:"https://evil.test/file"},{name:"../evil.exe"},{sha256:"x"},{size:0}]){

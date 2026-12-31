@@ -14,7 +14,7 @@
   },
   "devDependencies": {
     "@mozilla/readability": "^0.6.0",
-    "electron": "45.7.0",
+    "electron": "45.8.3",
     "electron-builder": "^26.18.0",
     "gifenc": "^1.0.3",
     "lucide-static": "^1.92.0",

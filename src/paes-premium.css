@@ -40,6 +40,7 @@ button:focus-visible,summary:focus-visible,a:focus-visible { outline:2px solid v
 #surface.landing .wDock .wItem input[type=number] { width:68px; min-height:32px; }
 #surface.landing .wDock .wValue { font-size:28px; line-height:1.15; font-weight:500; font-variant-numeric:tabular-nums; min-height:33px; }
 #surface.landing .wDock .wClockFace time { font-size:28px; line-height:1.15; font-variant-numeric:tabular-nums; }
+#surface.landing .wDock [data-w-kind="world"] time { font-size:28px; line-height:1.15; font-variant-numeric:tabular-nums; }
 #surface.landing .wDock .wItem textarea { min-height:88px; }
 #surface.landing:has(> .wDock) > .wDock { gap:12px; }
 #surface.landing:has(> .wDock) > .wDock.wPaged { width:min(calc(var(--w-page-size,1) * 260px + 12px),calc(100% - 32px)); }
