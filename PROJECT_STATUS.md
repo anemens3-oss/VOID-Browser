@@ -2,6 +2,8 @@
 
 Статус продукта: **IN_PROGRESS**. Финальная приёмка всех платформ не проводилась.
 
+- Текущий блок VOID 2.0 Phase 04 — `codex/void2-containers`. Rust проверяет политику, отдельный Firefox-компонент использует настоящие contextualIdentities. В d97f5d3a прошли cookies/local/session storage/IndexedDB/Cache Storage/Service Workers, popup, правила до отправки cookies, подтверждения/отмена POST, перезапуск и сохранность другого контейнера. Полная проверка очистки диска пока не прошла; исследуется асинхронный Gecko clear-data. Main desktop остаётся Electron, контейнеры не подключены к 11 VOID интерфейсам. Состояние и ограничения — `VOID_CONTAINERS_ARCHITECTURE.md`. Незавершённые правки виджетов не включать в этот блок.
+
 - Текущий блок VOID 2.0 Phase 03 — ветка `codex/void2-smart-tools`, последняя проверенная исходная сборка `ee1647be`, Actions 52784484244 SUCCESS. Реальные Firefox WebExtension модули для 15 Smart Tools, Rust QR/OCR host и закреплённый Windows OCR runtime. Проверены eng/rus/ukr, контейнерные/приватные загрузки, адресная очистка cookies без повреждения extension localStorage, заметки и узкий UI. Исправлена скрытая onboarding ветка первого запуска. NSIS/portable скачаны, хеши и запуск проверены, `.tools/phase03-ee1647be/`. Текущий Windows продукт остаётся Electron; desktop Gecko и подключение инструментов ко всем 11 VOID режимам не завершены. Подробности `VOID_SMART_TOOLS.md`. Незавершённые изменения виджетов сохранены отдельно.
 
 - Stage 3 — дизайн профилей. VOID Original получил горизонтальную компоновку по умолчанию, часы, поиск, быстрые действия, настраиваемую погоду и параметры оформления. Сравнение с приложенным изображением сохранено локально в `.tools/visual-captures/stage3/void-reference-comparison.png`.

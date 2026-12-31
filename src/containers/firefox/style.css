@@ -8,6 +8,6 @@ button{cursor:pointer;min-height:36px}button:hover{background:#363c42}input:not(
 .actions{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.actions label{min-width:0;flex:1}.actions button{margin-bottom:12px}.actions input:not([type=checkbox]),.actions select{width:100%}
 summary{cursor:pointer;padding:8px 0}#status{white-space:pre-wrap;overflow-wrap:anywhere;color:#f0d1a2}#content>section:first-child{padding-top:10px}
 :focus-visible{outline:2px solid #a7d8e6;outline-offset:2px}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}
-.identity-icon{margin-right:8px;vertical-align:-2px}
+.identity-icon{margin-right:8px;vertical-align:-2px;filter:invert(1);opacity:.85}
 .blue{background:#4594e8}.turquoise{background:#29b9c4}.green{background:#4ba975}.yellow{background:#d8b63e}.orange{background:#df893e}.red{background:#d85c62}.pink{background:#d46ea8}.purple{background:#9874ce}
 @media(max-width:500px){body{padding:16px}.actions{display:block}.actions button{margin-top:8px}header{flex-wrap:wrap}}

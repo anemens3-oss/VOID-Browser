@@ -1,4 +1,5 @@
 import fs from 'node:fs';import path from 'node:path';import http from 'node:http';import {spawn,spawnSync} from 'node:child_process';
+import {DatabaseSync} from 'node:sqlite';
 const out=path.resolve('.tools/container-evidence');fs.mkdirSync(out,{recursive:true});
 let report,needPopup=false;const hits=[];
 const pageScript=fs.readFileSync('tools/fixtures/containers-page.js'),worker=fs.readFileSync('tools/fixtures/containers-worker.js');
@@ -31,6 +32,15 @@ const smart=pack('src/smart-tools/firefox',path.resolve('.tools/containers-smart
 const port=4478,driver=spawn(path.resolve(process.env.VOID_GECKODRIVER||'.tools/driver/geckodriver.exe'),['--port',String(port)],{stdio:'ignore',windowsHide:true});
 let session;async function api(route,body){const res=await fetch('http://127.0.0.1:'+port+route,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});const result=await res.json();if(result.value?.error)throw Error(JSON.stringify(result.value));return result.value}
 const profile=path.resolve('.tools/container-engine-profile-'+Date.now());fs.mkdirSync(profile);const results=[];
+const belongs=(name,id)=>new RegExp('(?:\\^|&)userContextId='+id+'(?:&|$)').test(name);
+function storedData(stores){
+ const base=path.join(profile,'storage/default');
+ return stores.map(store=>{const id=store.replace('firefox-container-','');return {store,origins:(fs.existsSync(base)?fs.readdirSync(base):[]).filter(name=>belongs(name,id)).map(name=>{
+  const dir=path.join(base,name),files=fs.readdirSync(dir,{recursive:true}).filter(file=>fs.statSync(path.join(dir,file)).isFile());
+  let cache=null;const file=path.join(dir,'cache/caches.sqlite');if(fs.existsSync(file)){const db=new DatabaseSync(file,{readOnly:true});try{cache=Object.fromEntries(['caches','entries','storage','request_headers','response_headers','response_url_list','security_info'].map(table=>[table,db.prepare('SELECT count(*) AS n FROM '+table).get().n]))}finally{db.close()}}
+  return {origin:name,files,cache};
+ })}});
+}
 try{
  for(let i=0;i<100;i++){try{await api('/status');break}catch{await new Promise(r=>setTimeout(r,100))}}
  for(const phase of [1,2]){
@@ -45,7 +55,6 @@ try{
   }
   if(!report)throw Error('Container test timeout');results.push(report);fs.writeFileSync(path.join(out,'results.json'),JSON.stringify(results,null,2));console.log(JSON.stringify(report,null,2));
   if(!report.ok||report.phase!==phase)throw Error(report.error||'Profile persistence phase mismatch');
-  if(phase===1){const dirs=fs.readdirSync(path.join(profile,'storage/default'));const present=[report.storeA,report.storeB].map(store=>({store,present:dirs.some(name=>new RegExp('(?:\\^|&)userContextId='+store.replace('firefox-container-','')+'(?:&|$)').test(name))}));fs.writeFileSync(path.join(out,'storage-before.json'),JSON.stringify(present,null,2));if(present.some(x=>!x.present))throw Error('Missing storage baseline for deletion proof')}
   if(phase===2){
    // contextualIdentities.remove resolves before Gecko's clear-data service has
    // completed. Observe that service while the engine is still running; quitting
@@ -56,9 +65,13 @@ try{
    fs.writeFileSync(path.join(out,'cleanup-before-quit.json'),JSON.stringify(inventory,null,2));
   }
   await fetch('http://127.0.0.1:'+port+'/session/'+session.sessionId,{method:'DELETE'});session=null;
+  if(phase===1){const baseline=storedData([report.storeA,report.storeB]);fs.writeFileSync(path.join(out,'storage-before.json'),JSON.stringify(baseline,null,2));if(baseline.some(row=>!row.origins.some(o=>o.cache?.entries>0&&o.files.some(f=>f.startsWith('idb')))))throw Error('Missing populated storage baseline for deletion proof')}
  }
- const defaultStorage=path.join(profile,'storage/default'),deleted=[results[1].deletedStore,results[1].temporaryStore].map(id=>id.replace('firefox-container-',''));
- let remaining=[];for(let i=0;i<40;i++){remaining=fs.existsSync(defaultStorage)?fs.readdirSync(defaultStorage).filter(name=>deleted.some(id=>new RegExp('(?:\\^|&)userContextId='+id+'(?:&|$)').test(name))):[];if(!remaining.length)break;await new Promise(r=>setTimeout(r,250))}
- fs.writeFileSync(path.join(out,'deletion.json'),JSON.stringify({deletedStores:deleted,remainingOriginDirectories:remaining},null,2));if(remaining.length)throw Error('Deleted container storage still present');
+ const deleted=[results[1].deletedStore,results[1].temporaryStore],remaining=storedData(deleted);
+ // Gecko may retain an empty Cache Storage schema and quota metadata. Verify
+ // actual records/bodies, not just directory names. Never remove engine files.
+ const residual=remaining.some(row=>row.origins.some(o=>o.files.some(f=>!['.metadata-v2','cache/.padding','cache/caches.sqlite','cache/caches.sqlite-shm','cache/caches.sqlite-wal'].includes(f.replaceAll('\\','/')))||o.cache&&Object.values(o.cache).some(n=>n!==0)));
+ const cookies=new DatabaseSync(path.join(profile,'cookies.sqlite'),{readOnly:true});let remainingCookies;try{remainingCookies=cookies.prepare('SELECT originAttributes FROM moz_cookies').all().filter(row=>deleted.some(store=>belongs(row.originAttributes,store.replace('firefox-container-','')))).length}finally{cookies.close()}
+ fs.writeFileSync(path.join(out,'deletion.json'),JSON.stringify({deletedStores:deleted,remaining,remainingCookies,logicalDataRemoved:!residual&&remainingCookies===0},null,2));if(residual||remainingCookies)throw Error('Deleted container still has web data');
  console.log('Real Gecko isolation, restart and deletion passed');
 }finally{if(session)await fetch('http://127.0.0.1:'+port+'/session/'+session.sessionId,{method:'DELETE'}).catch(()=>{});driver.kill();server.close()}

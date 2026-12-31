@@ -1,5 +1,7 @@
 # Следующие задачи VOID Browser
 
+- Phase 04 — `codex/void2-containers`: завершить проверку фактической очистки origin storage после удаления при работающем Gecko; не считать удаление identity доказательством удаления всех данных. Затем скачать и проверить stage 404 EXE/артефакты. Подключение компонента к собственному Gecko host и 11 UI остаётся отдельным блокером. См. `VOID_CONTAINERS_ARCHITECTURE.md`.
+
 - VOID 2.0 Phase 03, `codex/void2-smart-tools` — ee1647be проверен и собран, Actions 52784484244 SUCCESS, EXE и prototype сохранены в `.tools/phase03-ee1647be/`. Следующий обязательный блок — настоящий desktop Gecko host перед подключением Smart Tools к 11 интерфейсам. Затем production установка XPI/native host и лицензионная проверка OCR dependencies, Firefox restart/permissions lifecycle, реальные сайты каждого инструмента и длительные CPU/RAM тесты. Windows OCR runtime/models и дефект onboarding первого запуска уже исправлены; их аудит не повторять. Продолжение в `VOID_SMART_TOOLS.md`. Сохранять отдельные незакоммиченные правки виджетов.
 
 - Stage 3: продолжить визуальную сверку меню и панелей профилей с оригинальными браузерами. Скриншоты Electron доступны в `.tools/visual-captures/stage3/`. Проверить погодный виджет с реальным городом и сохранение пользовательских обоев после перезапуска.
