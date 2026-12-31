@@ -46,6 +46,15 @@ try{
   if(!report)throw Error('Container test timeout');results.push(report);fs.writeFileSync(path.join(out,'results.json'),JSON.stringify(results,null,2));console.log(JSON.stringify(report,null,2));
   if(!report.ok||report.phase!==phase)throw Error(report.error||'Profile persistence phase mismatch');
   if(phase===1){const dirs=fs.readdirSync(path.join(profile,'storage/default'));const present=[report.storeA,report.storeB].map(store=>({store,present:dirs.some(name=>new RegExp('(?:\\^|&)userContextId='+store.replace('firefox-container-','')+'(?:&|$)').test(name))}));fs.writeFileSync(path.join(out,'storage-before.json'),JSON.stringify(present,null,2));if(present.some(x=>!x.present))throw Error('Missing storage baseline for deletion proof')}
+  if(phase===2){
+   // contextualIdentities.remove resolves before Gecko's clear-data service has
+   // completed. Observe that service while the engine is still running; quitting
+   // first can interrupt its asynchronous cleanup.
+   const base=path.join(profile,'storage/default'),ids=[report.deletedStore,report.temporaryStore].map(id=>id.replace('firefox-container-',''));
+   let names=[];for(let i=0;i<200;i++){names=fs.existsSync(base)?fs.readdirSync(base).filter(name=>ids.some(id=>new RegExp('(?:\\^|&)userContextId='+id+'(?:&|$)').test(name))):[];if(!names.length)break;await new Promise(r=>setTimeout(r,100))}
+   const inventory=names.map(name=>({origin:name,files:fs.readdirSync(path.join(base,name),{recursive:true}).map(file=>{const stat=fs.statSync(path.join(base,name,file));return {file,bytes:stat.size,directory:stat.isDirectory()}})}));
+   fs.writeFileSync(path.join(out,'cleanup-before-quit.json'),JSON.stringify(inventory,null,2));
+  }
   await fetch('http://127.0.0.1:'+port+'/session/'+session.sessionId,{method:'DELETE'});session=null;
  }
  const defaultStorage=path.join(profile,'storage/default'),deleted=[results[1].deletedStore,results[1].temporaryStore].map(id=>id.replace('firefox-container-',''));
