@@ -55,13 +55,46 @@ Rust workspace дополнен одним crate без новых внешни�
 
 Assertions — cookies/auth, local/session storage, IndexedDB, Cache Storage, SW, popup context, move without auth transfer, automatic pre-request route, redirect, first-visit chooser, temporary cleanup, browser restart и removal. Прогон Smart Tools повторно используется как regression check. Результат каждого сценария фиксируется отдельно.
 
-Первый прогон [52789749245](https://github.com/anemens3-oss/VOID-Browser/actions/runs/52789749245), df8c803e — Rust tests и Phase 03 regression прошли. В контейнерах прошли все storage isolation checks, два одновременных локальных аккаунта, popup inheritance, перенос без авторизации источника, временная очистка, routing до отправки cookies, подтверждённый cross-container и metadata restart. Проверка cookies после полного quit остановилась: тестовый cookie был session-only и закономерно истёк. Исправлен fixture с явным Max-Age=86400 для проверки постоянной авторизации. Сессионные cookies не сериализуются модулем и их срок жизни не продлевается скрытно. Полный повторный результат ещё не подтверждён.
+Первый прогон [52789749245](https://github.com/anemens3-oss/VOID-Browser/actions/runs/52789749245), df8c803e — Rust tests и Phase 03 regression прошли. В контейнерах прошли все storage isolation checks, два одновременных локальных аккаунта, popup inheritance, перенос без авторизации источника, временная очистка, routing до отправки cookies, подтверждённый cross-container и metadata restart. Проверка cookies после полного quit остановилась: тестовый cookie был session-only и закономерно истёк. Исправлен fixture с явным Max-Age=86400 для проверки постоянной авторизации. Сессионные cookies не сериализуются модулем и их срок жизни не продлевается скрытно. Итоговый повторный результат приведён ниже.
 
 В [52906315973](https://github.com/anemens3-oss/VOID-Browser/actions/runs/52906315973), d97f5d3a, прошли все web assertions обеих browser sessions, включая сохранение двух постоянных аккаунтов и storage после quit, POST refusal, отмену, блокировку домена только своего контейнера и ручной выбор аккаунта при subdomain redirect. Manager визуально просмотрен на 1366 и 500 px; исправлен контраст оригинальных иконок. Измерены initialize 183 ms и две локальные fixture tabs 355 ms; это не cold-start benchmark всего браузера и не RAM/CPU measurement.
 
-Проверка каталогов остановилась: [52906945800](https://github.com/anemens3-oss/VOID-Browser/actions/runs/52906945800) показал, что после асинхронного удаления Gecko оставляет quota metadata и SQLite schema Cache Storage с пустой morgue. IndexedDB исчезла. Поэтому усилена проверка содержимого: до удаления должны существовать заполненные caches/IDB, после удаления проверяются счётчики семи таблиц кеша, отсутствие тел ответов/IDB/localStorage и cookies удалённых userContextId. Проверка выполняется read-only, не удаляет файлы и не заменяет очистку Gecko. Пустая схема не считается пользовательскими данными; гарантированное forensic стирание файлов с диска не обещается. Итоговый прогон этой проверки ещё ожидается.
+Проверка каталогов остановилась: [52906945800](https://github.com/anemens3-oss/VOID-Browser/actions/runs/52906945800) показал, что после асинхронного удаления Gecko оставляет quota metadata и SQLite schema Cache Storage с пустой morgue. IndexedDB исчезла. Поэтому усилена проверка содержимого: до удаления должны существовать заполненные caches/IDB, после удаления проверяются счётчики семи таблиц кеша, отсутствие тел ответов/IDB/localStorage и cookies удалённых userContextId. Проверка выполняется read-only, не удаляет файлы и не заменяет очистку Gecko. Пустая схема не считается пользовательскими данными; гарантированное forensic стирание файлов с диска не обещается. Итоговый прогон этой проверки приведён ниже.
 
 Два реальных Google login не проверены — тестовые аккаунты/ручной вход не предоставлены. Локальные ACCOUNT_A/ACCOUNT_B являются проверкой движка, не Google authentication. Производительность всего Gecko/VOID и работа на всех 11 собственных layouts остаются открытыми.
+
+## Проверенный блок 8fc2eaed
+
+[Actions 52907596387](https://github.com/anemens3-oss/VOID-Browser/actions/runs/52907596387) — SUCCESS. Rust/Linux, настоящий Firefox и Windows packaging/install jobs прошли. 35 web assertions в двух последовательных Firefox sessions и read-only проверка физического состояния хранилищ прошли. До удаления: три cache entries и заполненные IDB/localStorage; после удаления: семь cache tables по нулю, нет IDB/localStorage/тел ответов и cookies удалённых обычного/временного контейнеров. Пустая quota metadata/schema остаётся. Данные второго контейнера сохранены.
+
+В этом прогоне initialize занял 937 ms, открытие двух локальных fixture pages — 272 ms. Эти единичные значения не доказывают оптимизацию запуска или низкое потребление RAM. Smart Tools regression и четыре Rust unit tests прошли. Скачанный native host отдельно проверен локально: containersCompile, отказ default/private stores, обязательное подтверждение.
+
+Скриншоты manager, cards и 500 px страницы скачаны и просмотрены. Чёрные iconUrl Gecko на тёмном фоне исправлены CSS invert; повторный снимок подтверждает контраст. В XPI отсутствуют fixture/test scripts. Компонент XPI имеет developer-статус; production подпись Mozilla ещё не подготовлена.
+
+Артефакты того же commit:
+- [Gecko evidence](https://github.com/anemens3-oss/VOID-Browser/actions/runs/52907596387/artifacts/18306760653)
+- [Containers XPI](https://github.com/anemens3-oss/VOID-Browser/actions/runs/52907596387/artifacts/18306377201)
+- [Rust native host + OCR runtime](https://github.com/anemens3-oss/VOID-Browser/actions/runs/52907596387/artifacts/18305848950)
+- [Windows NSIS/portable 0.8.0-alpha.2](https://github.com/anemens3-oss/VOID-Browser/actions/runs/52907596387/artifacts/18305344267)
+
+Windows CI подтвердил install/launch/update/uninstall/profile preservation. Эта Windows сборка остаётся Electron и не является готовым desktop Gecko Containers продуктом. Production Release не создавался, PR не объединялся, ключи не менялись.
+
+Для разработки компонент загружается временно через Firefox `about:debugging` → «Этот Firefox» → «Загрузить временное дополнение», файл `void-containers.xpi`. Native host подключается существующим `tools/register-smart-tools-host.ps1` к проверенному `void-smart-tools-host.exe`; `-Register` изменяет только HKCU и отказывается перезаписывать существующую регистрацию. На пользовательском ПК регистрация автоматически не выполнялась. После разрешений и явного «Включить контейнеры» создаются шесть owned identities. Это developer workflow, не бесшовная установка в VOID EXE.
+
+## Локальная поставка и следующая точка продолжения
+
+Версия EXE 0.8.0-alpha.2, build commit `8fc2eaedc8d6b6218b2b3aba3e8b47777e8f97b0`. Последующий commit документации не меняет эти EXE.
+
+| Файл относительно проекта | Размер, bytes | SHA-256 |
+|---|---:|---|
+| `.tools/phase04-8fc2eaed/windows/VOID-Browser-Setup.exe` | 293693665 | `8169E71D1086D5A78D6D5244C9100D3AAF047C96B04909C3A3DBBFF16C90DC59` |
+| `.tools/phase04-8fc2eaed/windows/VOID-Browser-Portable.exe` | 584652709 | `CA60939C99CC55B246FDADE910B65B8065B46CF62F17C43678274027347D85A7` |
+
+Архив скачан целиком и проверен по GitHub artifact SHA-256 `34a8697b12a29a06733745f1c19bc03d122cba1a11139c7938fef4844ad87072`. Хеши отдельных EXE совпали с CI; `7z t` обоих файлов прошёл. EXE не имеют Authenticode подписи. Windows CI проверил чистую установку/запуск/обновление/удаление с сохранением профиля. Локально portable запущен с новым профилем: running/windowCreated/isolatedProfileCreated=true. Результат в `.tools/portable-smoke-60e7a492-0f63-446b-871a-16d87fbb6f5a/result.json`. Начальная попытка локального smoke не смогла прочитать список процессов; повтор с доступным системным API завершился успешно. Работающий пользовательский экземпляр не закрывался.
+
+Список изменённых модулей: `void2/crates/containers-core`, workspace/lockfile, Rust native host, `src/containers/firefox`, native-host registration, Gecko fixture/driver, существующий `windows-stage.yml`, этот документ и PROJECT_STATUS/TASKS/CHANGELOG. Применены frontend-design и electron; доступный собственный Firefox WebDriver workflow использован вместо недоступного Chrome DevTools MCP. Пользовательские widget edits не включены.
+
+Следующий незавершённый блок: настоящий desktop Gecko host и интеграция с 11 интерфейсами VOID. Нужны также scoped history/bookmarks/permission/extension broker, production подписанный XPI/native installer, отдельная проверка удаления SW registry, permissions revoke/upgrade/crash recovery, реальные Google accounts и длительные RAM/CPU measurements. Наличие работающего prototype не закрывает эти требования. Phase 04 и весь продукт остаются IN_PROGRESS.
 
 ## Первичные источники
 
