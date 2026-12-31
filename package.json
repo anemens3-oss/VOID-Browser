@@ -3,7 +3,7 @@
   "desktopName": "space.void.browser.desktop",
   "version": "0.8.0-alpha.2",
   "private": true,
-  "productName": "VOID Browser",
+  "productName": "P · A · E · S",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
@@ -28,53 +28,61 @@
       "src/branding/**/*"
     ],
     "appId": "space.void.browser",
-    "productName": "VOID Browser",
+    "productName": "P · A · E · S",
     "directories": {
       "output": ".tools/dist"
     },
     "files": [
       "src/**/*",
       "!src/walls/**/*",
-      "package.json"
+      "package.json",
+      "!src/branding/void-*",
+      "!src/void*.png",
+      "!src/void*.ico",
+      "!src/void*.mp4",
+      "!src/assets/void-hero-logo.jpg"
     ],
     "win": {
       "extraResources": [
         {
           "from": ".tools/void-speech/runtime",
           "to": "speech",
-          "filter": ["**/*"]
+          "filter": [
+            "**/*"
+          ]
         }
       ],
       "target": [
         "nsis",
         "portable"
       ],
-      "icon": "src/branding/void-logo-1.ico"
+      "icon": "src/branding/paes-mark.ico",
+      "executableName": "PAES"
     },
     "linux": {
-      "icon": "src/branding/void-logo-1.png",
+      "icon": "src/branding/paes-mark.png",
       "category": "Network",
-      "maintainer": "VOID Browser <anemens3-oss@users.noreply.github.com>",
+      "maintainer": "P · A · E · S <anemens3-oss@users.noreply.github.com>",
       "syncDesktopName": true
     },
     "nsis": {
       "include": "tools/browser-registration.nsh",
-      "installerIcon": "src/branding/void-logo-1.ico",
-      "uninstallerIcon": "src/branding/void-logo-1.ico",
+      "installerIcon": "src/branding/paes-mark.ico",
+      "uninstallerIcon": "src/branding/paes-mark.ico",
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "deleteAppDataOnUninstall": false,
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "artifactName": "VOID-Browser-Setup.exe"
+      "artifactName": "PAES-Browser-Setup.exe"
     },
     "portable": {
-      "artifactName": "VOID-Browser-Portable.exe"
+      "artifactName": "PAES-Browser-Portable.exe"
     },
     "compression": "store"
   },
-  "author": "VOID Browser",
-  "description": "Your web. Your space.",
+  "author": "P · A · E · S",
+  "description": "Ваш интернет. Ваше пространство.",
   "dependencies": {
     "@ghostery/adblocker-electron": "^2.20.3",
     "electron-chrome-extensions": "4.10.0",

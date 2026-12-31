@@ -48,7 +48,7 @@ exports.stats = () => {
   };
 };
 exports.weather = async (city, unit) => {
-  if (!city) return { error: "Укажите город в VOID Studio" };
+  if (!city) return { error: "Укажите город в P · A · E · S Studio" };
   const key = city.toLocaleLowerCase("ru") + "|" + unit;
   const old = weatherCache.get(key);
   if (old && Date.now() - old.time < (old.ttl || 15 * 60 * 1000)) return old.value;
@@ -57,7 +57,7 @@ exports.weather = async (city, unit) => {
     const geocode = await net.fetch("https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(city) + "&count=1&language=ru", { credentials:"omit", signal:AbortSignal.timeout(9000) });
     if (!geocode.ok) throw Error("Сервис поиска города недоступен");
     const place = (await geocode.json()).results?.[0];
-    if (!place) return { error:"Город не найден. Проверьте название в VOID Studio." };
+    if (!place) return { error:"Город не найден. Проверьте название в P · A · E · S Studio." };
     const url = "https://api.open-meteo.com/v1/forecast?latitude=" + place.latitude + "&longitude=" + place.longitude + "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&hourly=temperature_2m&forecast_hours=4&temperature_unit=" + (unit === "F" ? "fahrenheit" : "celsius") + "&timezone=auto";
     const response = await net.fetch(url, { credentials:"omit", signal:AbortSignal.timeout(9000) });
     if (!response.ok) throw Error("Сервис погоды недоступен");

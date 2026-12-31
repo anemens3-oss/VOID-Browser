@@ -147,7 +147,7 @@ browser.menus.onClicked.addListener((info,tab)=>{
  void run(id,tab).catch(e=>console.warn("Smart Tools:",e.message));
 });
 browser.runtime.onInstalled.addListener(()=>{
- browser.menus.create({id:"void-smart",title:"VOID Smart Tools",contexts:["all"]});
+ browser.menus.create({id:"void-smart",title:"P · A · E · S Smart Tools",contexts:["all"]});
  for(const [id,name]of TOOLS)browser.menus.create({id:"void-smart-"+id,parentId:"void-smart",title:name,contexts:["all"]});
 });
 void loaded.then(schedule).catch(()=>{});

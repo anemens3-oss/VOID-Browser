@@ -1,4 +1,4 @@
-/* Error Handler & Secret Redactor for VOID AI Core.
+/* Error Handler & Secret Redactor for P · A · E · S AI Core.
  * Returns normalized user-facing statuses with ZERO raw stack traces or API key leaks. */
 
 const STATUS = Object.freeze({

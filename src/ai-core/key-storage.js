@@ -1,4 +1,4 @@
-/* Secure Key Storage for VOID AI Core.
+/* Secure Key Storage for P · A · E · S AI Core.
  * - Uses Electron safeStorage (Windows DPAPI) in main process.
  * - Never exposes full plaintext keys to renderer, logs, URLs, or state.json.
  * - Seamlessly migrates legacy ai-secrets.bin ({ apiKeys, ytApiKey }). */

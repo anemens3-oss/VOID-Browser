@@ -1,4 +1,4 @@
-/* VOID AI Core — Universal Modular AI Provider Platform.
+/* P · A · E · S AI Core — Universal Modular AI Provider Platform.
  * Architecture:
  *   AI Core
  *   ├── Provider Manager (this module + catalog.js)
@@ -836,7 +836,7 @@ class VoidAICore {
           if (p.aiAllowNav === false) return { ok: false, error: "Управление вкладками отключено" };
           if (!this.handlers.confirm) return { ok:false, error:"Подтверждение недоступно" };
           if (this.handlers.confirm) {
-            const ok = await this.handlers.confirm(`VOID AI хочет закрыть вкладку #${args.id}. Разрешить?`);
+            const ok = await this.handlers.confirm(`P · A · E · S AI хочет закрыть вкладку #${args.id}. Разрешить?`);
             if (!ok) { this._logAction(name, args, "Отклонено пользователем", false); return { ok: false, error: "Отклонено пользователем" }; }
           }
           const r = this.handlers.closeTab?.(Number(args.id));
@@ -1009,7 +1009,7 @@ class VoidAICore {
 
   async send(prompt, opts = {}) {
     const p = this.handlers.getPrefs?.() || {};
-    if (p.aiEnabled === false) return { ok: false, error: "VOID AI отключён в настройках." };
+    if (p.aiEnabled === false) return { ok: false, error: "P · A · E · S AI отключён в настройках." };
     const cleanPrompt = String(prompt || "").trim().slice(0, 8000);
     if (!cleanPrompt) return { ok: false, error: "Введите запрос." };
 
@@ -1043,7 +1043,7 @@ class VoidAICore {
       if (task === "assistant") {
         const command = await this._tryBrowserCommand(cleanPrompt, signal);
         if (command.handled) {
-          const replyMsg = { role: "assistant", content: command.reply, actions, usedProviderName: "VOID Local Command", usedModel: "built-in", ts: Date.now() };
+          const replyMsg = { role: "assistant", content: command.reply, actions, usedProviderName: "P · A · E · S Local Command", usedModel: "built-in", ts: Date.now() };
           this.messages.push(replyMsg);
           this._saveHistory();
           return { ok: true, message: replyMsg, status: this.getStatus() };
@@ -1066,7 +1066,7 @@ class VoidAICore {
         }
         const local = await this._tryLocalIntent(cleanPrompt, signal);
         if (local.handled) {
-          const replyMsg = { role: "assistant", content: local.reply, actions, videos: local.videos || [], usedProviderName: "VOID Local Intent", usedModel: "built-in", ts: Date.now() };
+          const replyMsg = { role: "assistant", content: local.reply, actions, videos: local.videos || [], usedProviderName: "P · A · E · S Local Intent", usedModel: "built-in", ts: Date.now() };
           this.messages.push(replyMsg);
           this._saveHistory();
           return { ok: true, message: replyMsg, status: this.getStatus() };
@@ -1075,7 +1075,7 @@ class VoidAICore {
       }
 
       const sysPrompt =
-        "You are VOID AI, the built-in browser assistant inside VOID Browser. " +
+        "You are P · A · E · S AI, the built-in browser assistant inside P · A · E · S. " +
         "Respond concisely in the user's language (Russian if asked in Russian). " +
         (task === "assistant" || task === "search"
           ? "Use the provided browser tools to perform requested actions (open tabs, search YouTube, pick the best video, open it, read/explain/translate/summarize the active page). Never pretend an action succeeded without calling its tool. "

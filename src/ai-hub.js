@@ -42,7 +42,7 @@ function hubCatalog() {
   const items = hubOffers.filter(o=>local?o.local:guide||q||hub.filter==="all"||
     (hub.filter==="free"?o.plan!=="paid":hub.filter==="local"?o.local:o.tags.includes(hub.filter)));
   return (local?`<h3>LOCAL AI</h3><p>Модель работает на этом компьютере. Для скачивания нужен интернет. Выбирай модели без пометки cloud.</p>${hubButton("scan","Проверить локальные модели")}`:
-    guide?"<p>Выбери сервис. API-ключ — личный код, который разрешает VOID отправлять вопросы от твоего имени. Никому его не передавай.</p>":
+    guide?"<p>Выбери сервис. API-ключ — личный код, который разрешает P · A · E · S отправлять вопросы от твоего имени. Никому его не передавай.</p>":
     `<input type="search" aria-label="Поиск по названию" placeholder="Найти модель или сервис" id="hubSearch" value="${esc(hub.query)}">
     <div class="hubFilters">${Object.entries(hubFilters).map(([k,v])=>hubButton("filter",v,k,!q&&hub.filter===k?"on":"")).join("")}</div>`)+
     `<div class="hubGrid">${items.filter(o=>local||guide||[o.name,o.model,o.id].join(" ").toLowerCase().includes(q)).map(hubCard).join("")||"<p>Совпадений нет. Попробуй другое название.</p>"}</div>`;
@@ -72,14 +72,14 @@ function hubWizard(o) {
   const blocked = aiState.localOnly && !o.local;
   return `<div class="hubWizard">${hubButton("back","← Назад")}
     <header>${hubLogo(o)}<div><h3>${o.name}</h3>${o.description}</div></header>
-    <p>Подключи ${o.name}, чтобы пользоваться моделью прямо в VOID.</p>
+    <p>Подключи ${o.name}, чтобы пользоваться моделью прямо в P · A · E · S.</p>
     ${step(0,o.local?"Установка":"Создание аккаунта",hubLink(o.home,o.id==="gemini"?"Открыть Google AI Studio":"Открыть "+o.name)+"<br>"+(o.local?"":"Нажми Sign up и подтверди почту или войди в существующий аккаунт. ")+o.signup)}
     ${step(1,o.local?"Запуск модели":"Получение API-ключа",o.local?hubLink(o.keys,"Скачать и настроить")+"<br>"+o.create:
-    `${hubLink(o.keys,"Открыть API Keys")}<br>Нажми «${o.create}». Задай имя VOID, подтверди создание и скопируй ключ целиком. Храни его в секрете.`)}
+    `${hubLink(o.keys,"Открыть API Keys")}<br>Нажми «${o.create}». Задай имя P · A · E · S, подтверди создание и скопируй ключ целиком. Храни его в секрете.`)}
     <section><strong>3. ${o.local?"Выбор модели":"Вставка ключа"}</strong>
     ${o.local?hubButton("scan","Проверить локальные модели"):`<input id="hubKey" type="password" aria-label="API-ключ" placeholder="${old?.hasKey?"Оставь пустым, чтобы сохранить ключ":"Вставь API-ключ сюда"}" autocomplete="off" spellcheck="false">`}
     ${options.length?`<label>Модель <select id="hubModel">${options.map(m=>`<option>${esc(m)}</option>`).join("")}</select></label>`:"<p>Запусти сервер с моделью и повтори поиск.</p>"}</section>
-    <section><strong>4. Проверка подключения</strong><p>${blocked?"Отключи LOCAL ONLY для облачного подключения.":"VOID отправит короткий тест и проверит ответ. "+(o.local?"Если нет ответа, проверь запуск сервера.":"При ошибке проверь ключ, регион и баланс. "+hubLink(o.terms,hubRates[o.plan]))}</p>
+    <section><strong>4. Проверка подключения</strong><p>${blocked?"Отключи LOCAL ONLY для облачного подключения.":"P · A · E · S отправит короткий тест и проверит ответ. "+(o.local?"Если нет ответа, проверь запуск сервера.":"При ошибке проверь ключ, регион и баланс. "+hubLink(o.terms,hubRates[o.plan]))}</p>
     ${blocked||!options.length?"":hubButton("connect","Подключить "+o.name,o.id,"primary")}</section></div>`;
 }
 function hubMine() {

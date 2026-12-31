@@ -87,7 +87,7 @@ const VoidContainers=(()=>{
  async function decorate(tab){
   const row=byStore(tab.cookieStoreId);
   await browser.browserAction.setBadgeText({tabId:tab.id,text:row?row.name.slice(0,2):""});
-  if(row){await browser.browserAction.setBadgeBackgroundColor({tabId:tab.id,color:palette[row.color]});await browser.browserAction.setTitle({tabId:tab.id,title:"VOID Containers — "+row.name});if(safe(tab.url)){await browser.pageAction.setTitle({tabId:tab.id,title:row.name+" — изолированная сессия Gecko"});await browser.pageAction.show(tab.id)}}
+  if(row){await browser.browserAction.setBadgeBackgroundColor({tabId:tab.id,color:palette[row.color]});await browser.browserAction.setTitle({tabId:tab.id,title:"P · A · E · S Containers — "+row.name});if(safe(tab.url)){await browser.pageAction.setTitle({tabId:tab.id,title:row.name+" — изолированная сессия Gecko"});await browser.pageAction.show(tab.id)}}
  }
  function routeRule(host){return rules.find(r=>r.host===host||r.subdomains&&host.endsWith("."+r.host))}
  function route(host){return routeRule(host)?.id||null}
@@ -140,7 +140,7 @@ const VoidContainers=(()=>{
  async function dismiss(token){await ready;delete pending[token];await sessionSave();return true}
  async function menus(){
   await browser.menus.removeAll();if(!policy.enabled)return;
-  browser.menus.create({id:"containers",title:"VOID Containers",contexts:["link","tab"]});
+  browser.menus.create({id:"containers",title:"P · A · E · S Containers",contexts:["link","tab"]});
   for(const row of policy.items.filter(x=>!x.deleting))browser.menus.create({id:"open:"+row.id,parentId:"containers",title:row.name,contexts:["link","tab"]});
  }
  browser.menus.onClicked.addListener((info,tab)=>{if(String(info.menuItemId).startsWith("open:"))void open(String(info.menuItemId).slice(5),info.linkUrl||tab.url,tab).catch(error=>console.warn(error.message))});

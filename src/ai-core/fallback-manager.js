@@ -12,7 +12,7 @@ class FallbackManager {
         localOnly ? STATUS.BLOCKED_LOCAL_ONLY : STATUS.SERVER_OFFLINE,
         localOnly
           ? "Режим Local Only включён, но локальный AI-провайдер не подключён или недоступен. Облачные API заблокированы."
-          : "Нет доступных подключённых AI-провайдеров. Добавьте провайдер в настройках VOID AI."
+          : "Нет доступных подключённых AI-провайдеров. Добавьте провайдер в настройках P · A · E · S AI."
       );
     }
 

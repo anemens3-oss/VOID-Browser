@@ -1,4 +1,4 @@
-/* VOID Universal AI Provider UI, Streaming Slide-Over Drawer, Control Center (5 tabs),
+/* P · A · E · S Universal AI Provider UI, Streaming Slide-Over Drawer, Control Center (5 tabs),
  * Add/Edit Provider & Manual Model Modals, Synthesized Download Sounds & Edge Bookmarks Drawer. */
 let aiState = {
   enabled: true,
@@ -211,7 +211,7 @@ function renderAiDrawer() {
       '<option data-provider="'+esc(x.id)+'" value="'+esc(model)+'" '+(aiState.chatProvider===x.id&&aiState.chatModel===model?"selected":"")+'>'+esc(x.name+" / "+model)+'</option>').join("")+'</optgroup>';
   }).join("")+'</select>':"";
   el.innerHTML =
-    '<div class="aiHead"><strong>VOID AI</strong><small class="aiHeadModel" title="'+esc(aiPrimaryMeta().model)+'">'+
+    '<div class="aiHead"><strong>P · A · E · S AI</strong><small class="aiHeadModel" title="'+esc(aiPrimaryMeta().model)+'">'+
     esc(chatConnections().length ? (aiState.chatModel || aiPrimaryMeta().model || aiPrimaryMeta().name) : "Модель не подключена")+(aiState.localOnly?' · На устройстве':'')+'</small>'+
     '<div class="aiHeadBtns">' +
     btn("aiVoiceSettings", "audio-lines", "Настройки озвучки") +
@@ -298,7 +298,7 @@ function showAiVoiceSettings() {
   const selectedVoiceURI = current.voiceURI || voice.preferredVoice()?.voiceURI || '';
   const options = voice.voices().map(v => '<option value="'+esc(v.voiceURI)+'" data-lang="'+esc(v.lang)+'" '+
     (v.voiceURI === selectedVoiceURI ? 'selected' : '')+'>'+esc(v.name+' · '+v.lang+(v.localService?' · локальный':''))+'</option>').join('');
-  dialog.innerHTML = '<div class="aiVoiceHead"><strong>Голос VOID</strong><button type="button" data-voice="close" aria-label="Закрыть">×</button></div>'+
+  dialog.innerHTML = '<div class="aiVoiceHead"><strong>Голос P · A · E · S</strong><button type="button" data-voice="close" aria-label="Закрыть">×</button></div>'+
     '<p>Выберите голос и прослушайте образец. Озвучка работает на этом компьютере; качество зависит от установленного голоса.</p>'+
     '<label>Голос<select id="aiVoiceChoice"><option value="">Не выбран</option>'+options+'</select></label>'+
     '<label>Скорость <output id="aiVoiceRateValue">'+esc(current.rate.toFixed(1))+'</output><input id="aiVoiceRate" type="range" min="0.7" max="1.3" step="0.1" value="'+esc(current.rate)+'"></label>'+
@@ -479,7 +479,7 @@ function renderAiRouterTab() {
     `<select id="aiFbAddProv" aria-label="Резервный провайдер">${provOpts("")}</select>` +
     '<input id="aiFbAddModel" type="text" placeholder="Модель (необязательно)">' +
     '<button type="button" class="btn" data-act="aiFbAdd">+ Добавить в цепочку</button></div>' +
-    "<h3>Маршруты по задачам (11 функций VOID)</h3>" +
+    "<h3>Маршруты по задачам (11 функций P · A · E · S)</h3>" +
     `<div class="aiTaskGrid">${taskRows}</div>`
   );
 }
@@ -584,11 +584,11 @@ function renderAiSettingsPanel() {
 
   return (
     '<button class="btn" data-hub="back">← AI HUB</button><div class="adblockHero">' +
-    '<div><strong>VOID AI Core · ' + esc(meta.name) + (meta.model ? " · " + esc(meta.model) : "") + "</strong>" +
+    '<div><strong>P · A · E · S AI Core · ' + esc(meta.name) + (meta.model ? " · " + esc(meta.model) : "") + "</strong>" +
     (aiState.localOnly ? ' <span class="aiDrawerBadge local">Offline / Local AI</span>' : "") +
     '<br><small class="muted">Единая модульная система провайдеров для чата, поиска, пересказа, перевода и выделенного текста.</small></div>' +
     action("aiToggleDrawer", "Открыть панель ИИ", "sparkles", "", "primary") + "</div>" +
-    field("aiEnabled", "Включить VOID AI") +
+    field("aiEnabled", "Включить P · A · E · S AI") +
     '<div class="aiTabs" role="tablist">' +
     tabs.map(([id, lbl]) =>
       `<button type="button" role="tab" aria-selected="${aiSettingsTab === id}" class="aiTabBtn${aiSettingsTab === id ? " active" : ""}" data-act="aiTab" data-val="${id}">${lbl}</button>`
@@ -657,7 +657,7 @@ function openAiProviderModal(existing = null, preTemplateId = "") {
     `<label><span>Context Length (если известно)</span><input name="contextLength" type="number" value="${seed.contextLength || ""}" placeholder="Авто"></label>` +
     `<label><span>Temperature</span><input name="temperature" type="number" step="0.1" min="0" max="2" value="${seed.params?.temperature ?? ""}" placeholder="По умолчанию"></label>` +
     `<label><span>Max Tokens</span><input name="maxTokens" type="number" min="1" max="32768" value="${seed.params?.maxTokens ?? ""}" placeholder="По умолчанию"></label>` +
-    `<label class="aiSpan2"><span>Доп. HTTP-заголовки (Key: Value, по одному на строку; секретные шифруются)</span><textarea name="extraHeaders" rows="2" placeholder="X-Title: VOID Browser">${esc(headerLines(seed.extraHeaders))}</textarea></label>` +
+    `<label class="aiSpan2"><span>Доп. HTTP-заголовки (Key: Value, по одному на строку; секретные шифруются)</span><textarea name="extraHeaders" rows="2" placeholder="X-Title: P · A · E · S">${esc(headerLines(seed.extraHeaders))}</textarea></label>` +
     (existing?.hasKey ? `<label class="aiSpan2 aiInlineChk"><input type="checkbox" name="clearKey"><span>Удалить сохранённый API-ключ</span></label>` : "") +
     "</div>" +
     '<div id="aiProvFormErr" class="aiCardNote err" hidden></div>' +
@@ -897,7 +897,7 @@ document.addEventListener("click",async event=>{
     if (op === 'close') { window.voidVoice?.stop(); dialog.close(); dialog.remove(); return; }
     if (op === 'stop') { window.voidVoice?.stop(); dialog.querySelector('#aiVoiceStatus').textContent = 'Озвучка остановлена.'; return; }
     if (op === 'preview') {
-      const sample = window.voidVoice?.settings.lang.startsWith('en') ? 'Hello. I am VOID, your browser assistant.' : 'Здравствуйте. Я VOID, ваш помощник в браузере.';
+      const sample = window.voidVoice?.settings.lang.startsWith('en') ? 'Hello. I am P · A · E · S, your browser assistant.' : 'Здравствуйте. Я P · A · E · S, ваш помощник в браузере.';
       const result = window.voidVoice?.speak(sample);
       dialog.querySelector('#aiVoiceStatus').textContent = result?.ok ? 'Воспроизводится образец.' : result?.error || 'Озвучка недоступна.';
       return;

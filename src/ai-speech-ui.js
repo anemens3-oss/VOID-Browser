@@ -25,6 +25,7 @@ async function startAiVoiceInput() {
       session.controller=await window.voidSpeech.start({
         ...aiRecognitionSettings(),lang:aiRecognitionSettings().lang.slice(0,2),
         onLevel:level=>{
+          if(p?.ecoMode||p?.reducedMotion||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
           const wave=document.querySelector("#aiDrawer .aiWave");
           if(wave)wave.style.setProperty("--level",String(level));
         },

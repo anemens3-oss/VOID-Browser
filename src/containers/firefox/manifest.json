@@ -1,11 +1,11 @@
 {
- "manifest_version":2,"name":"VOID Containers","version":"0.1.0",
- "description":"Изолированные сессии Gecko и правила открытия сайтов VOID.",
+ "manifest_version":2,"name":"P · A · E · S Containers","version":"0.1.0",
+ "description":"Изолированные сессии Gecko и правила открытия сайтов P · A · E · S.",
  "browser_specific_settings":{"gecko":{"id":"containers@voidbrowser.space","strict_min_version":"128.0"}},
  "permissions":["storage","menus","activeTab","contextualIdentities"],
  "optional_permissions":["cookies","tabs","nativeMessaging","webRequest","webRequestBlocking","<all_urls>","bookmarks"],
  "background":{"scripts":["background.js"],"persistent":false},
- "browser_action":{"default_title":"VOID Containers","default_popup":"containers.html","default_icon":"icon.png"},
+ "browser_action":{"default_title":"P · A · E · S Containers","default_popup":"containers.html","default_icon":"icon.png"},
  "page_action":{"default_title":"Контейнер вкладки","default_popup":"containers.html","default_icon":"icon.png"},
  "icons":{"48":"icon.png","96":"icon.png"},
  "options_ui":{"page":"containers.html","open_in_tab":true}

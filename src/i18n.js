@@ -1,4 +1,4 @@
-/* VOID Browser lightweight RU/EN localization */
+/* P · A · E · S lightweight RU/EN localization */
 const I18N = {
   ru: {
     newTab: "Новая вкладка",

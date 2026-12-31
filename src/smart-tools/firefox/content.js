@@ -40,7 +40,7 @@
     const labels=/^(reject all|reject optional cookies|decline all|отклонить все|отклонить необязательные|только необходимые|відхилити всі|лише необхідні)$/i;
     const buttons=[...document.querySelectorAll("[role=dialog] button,#onetrust-banner-sdk button,[id*=cookie] button,[class*=cookie] button")].filter(b=>labels.test(b.textContent.trim())&&b.getClientRects().length&&!b.disabled);
     if(!buttons.length)return {matched:0,message:"Кнопка отказа не найдена. Уведомление не изменено."};
-    if(confirm("VOID Smart Tools: отклонить необязательные cookies на "+location.hostname+"?")){buttons[0].click();return {matched:1,clicked:"reject"}}
+    if(confirm("P · A · E · S Smart Tools: отклонить необязательные cookies на "+location.hostname+"?")){buttons[0].click();return {matched:1,clicked:"reject"}}
     return {matched:buttons.length,clicked:false};
    },stop(){}};
   },

@@ -279,7 +279,7 @@ function buildProfileMainMenu(d) {
 
     default: // void
       return (
-        `<div class="p-head"><strong>VOID</strong></div>` +
+        `<div class="p-head"><strong>P · A · E · S</strong></div>` +
         `<div class="p-chip-grid">` +
         `<button type="button" class="p-chip" data-op="new">${ic("plus")}<span>Вкладка</span></button>` +
         `<button type="button" class="p-chip" data-op="private">${ic("glasses")}<span>Stealth</span></button>` +
@@ -296,7 +296,7 @@ function buildProfileMainMenu(d) {
         row("panel", "media", "audio-lines", "Media Center") +
         sep() +
         zoomRow(z, true) +
-        row("panel", "studio", "palette", "VOID Studio · 11 режимов", "", { accent: true }) +
+        row("panel", "studio", "palette", "P · A · E · S Studio · 11 режимов", "", { accent: true }) +
         row("read", "", "book-open", "Режим чтения", "", { disabled: !hasUrl }) +
         row("qr", "", "qr-code", "QR-код страницы", "", { disabled: !hasUrl }) +
         row("devtools", "", "code", "DevTools", "", { disabled: !hasUrl }) +
@@ -407,7 +407,7 @@ function buildExtensions(d) {
 
 function buildShield(d) {
   const ab = d.adblock || {};
-  const title = d.profile === "brave" ? "Brave Shields" : d.profile === "safari" ? "Отчёт конфиденциальности" : d.profile === "firefox" ? "Защита от отслеживания" : "VOID AdBlock";
+  const title = d.profile === "brave" ? "Brave Shields" : d.profile === "safari" ? "Отчёт конфиденциальности" : d.profile === "firefox" ? "Защита от отслеживания" : "P · A · E · S AdBlock";
   const host = ab.siteHost || "Все сайты";
   const on = ab.enabled && ab.siteProtected !== false;
   return (
@@ -518,6 +518,7 @@ function renderPopup(d) {
   const scheme = ["obsidian","ocean","amethyst","emerald","amber","ruby","sunset","nord","paper-light"].includes(d.prefs?.colorScheme)
     ? d.prefs.colorScheme : "default";
   document.body.className = `profile-${d.profile} ${d.light ? "light" : "dark"} scheme-${scheme}`;
+  document.body.classList.toggle('still',!!(d.prefs?.ecoMode||d.prefs?.gameMode||d.prefs?.reducedMotion||d.prefs?.motion===false));
   let html = "";
   switch (d.kind) {
     case "menu": html = buildMainMenu(d); break;

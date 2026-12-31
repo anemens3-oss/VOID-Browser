@@ -356,7 +356,7 @@ function renderProfileStartPage(design, s, p, t, catalog) {
       return (
         `<div id="wall" class="wall" data-default="${bg === "art-0" || !bg}" style="${bg && bg !== "art-0" ? wStyle : ""}"></div><div class="home start-void">` +
         `<div class="voidHero">` +
-        (p.voidHomeLogo ? `<span class="voidHomeName">VOID</span>` : "") +
+        (p.voidHomeLogo ? `<span class="voidHomeName">P · A · E · S</span>` : "") +
         (p.clock ? `<div class="clockWidget"><time id="time"></time>${p.date ? `<div class="date" id="date"></div>` : ""}</div>` : "") +
         `<form class="search box voidSearch">${icons.search}<input aria-label="Поиск в интернете" autocomplete="off" placeholder="Поиск в интернете или адрес сайта"><button aria-label="Перейти">${icons["arrow-right"]}</button></form>` +
         (p.links

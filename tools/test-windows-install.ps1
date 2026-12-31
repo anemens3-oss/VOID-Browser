@@ -4,7 +4,8 @@ $root=Join-Path $env:RUNNER_TEMP 'void-stage8'
 $install=Join-Path $root 'install'
 $evidence=Join-Path $PWD 'stage8-evidence'
 New-Item -ItemType Directory -Force $root,$evidence | Out-Null
-$setup=(Resolve-Path 'stage-assets/VOID-Browser-Setup.exe').Path
+$meta=Get-Content package.json -Raw|ConvertFrom-Json
+$setup=(Resolve-Path ('stage-assets/'+$meta.build.nsis.artifactName)).Path
 function Invoke-TestProcess($exe,$arguments) {
  $p=Start-Process -FilePath $exe -ArgumentList $arguments -PassThru
  if(!$p.WaitForExit(180000)){try{$p.Kill()}catch{};throw 'Installer timeout'}
@@ -30,7 +31,7 @@ public class VoidIconExtract {
  }finally{[VoidIconExtract]::DestroyIcon($large[0])|Out-Null;if($small[0] -ne [IntPtr]::Zero){[VoidIconExtract]::DestroyIcon($small[0])|Out-Null}}
 }
 Invoke-TestProcess $setup "/S /D=$install"
-$exe=Join-Path $install 'VOID Browser.exe'
+$exe=Join-Path $install (($meta.build.win.executableName ?? $meta.productName)+'.exe')
 if(!(Test-Path -LiteralPath $exe)){throw 'Installed executable missing'}
 Save-ExeIcon $exe (Join-Path $evidence 'application-icon.png')
 Save-ExeIcon $setup (Join-Path $evidence 'installer-icon.png')

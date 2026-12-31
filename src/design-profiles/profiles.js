@@ -1,5 +1,5 @@
 /* Browser chrome profiles change layout, surfaces, menus, popups, start pages, and controls;
- * browsing state and core features remain unified in VOID Core. */
+ * browsing state and core features remain unified in P · A · E · S Core. */
 const designProfiles = Object.freeze({
   chrome: {
     id: "chrome",
@@ -243,8 +243,8 @@ const designProfiles = Object.freeze({
   },
   void: {
     id: "void",
-    name: "VOID Original",
-    shortName: "VOID",
+    name: "P · A · E · S Original",
+    shortName: "P · A · E · S",
     layout: "adaptive",
     tabShape: "quiet",
     home: "void",
@@ -260,7 +260,7 @@ const designProfiles = Object.freeze({
     bgLight: "#f5f7fa",
     activeTabDark: "#1d222b",
     activeTabLight: "#ffffff",
-    brandLogo: "branding/void-logo-1.png",
+    brandLogo: "branding/paes-mark.svg",
     privateName: "Stealth Mode",
     toolbar: ["shield", "bookmark", "downloads", "ai", "profile", "menu"],
     homeOrder: ["brand", "widgets", "search", "notice", "shortcuts", "recent", "download"],

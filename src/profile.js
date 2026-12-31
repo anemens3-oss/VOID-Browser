@@ -42,7 +42,7 @@ const hotkeys = {
   history: "Ctrl+KeyH",
   // Скриншоты
   screenshot: "Ctrl+Shift+KeyS",
-  // VOID AI
+  // P · A · E · S AI
   ai: "Ctrl+Shift+KeyI",
   aiVoice: "Ctrl+Shift+KeyV",
   // Режимы Classic и Zen
@@ -84,6 +84,11 @@ const defaults = {
   customLine: "#44494f",
   customAccent: "#b8bdc4",
   motion: true,
+  ecoMode: false,
+  globalPrivacyControl: true,
+  cleanTrackingParams: false,
+  referrerPolicy: "strict-origin",
+  protectionProfile: "standard",
   engine: "Google",
   secret: "DuckDuckGo",
   custom: "",
@@ -100,7 +105,7 @@ const defaults = {
   gestures: false,
   tracking: true,
   cookies: true,
-  thirdPartyCookies: true,
+  thirdPartyCookies: false,
   webRtcPolicy: "default_public_interface_only",
   secureDns: "automatic",
   proxyMode: "system",
@@ -130,7 +135,7 @@ const defaults = {
   adblockEnabled: true,
   adblockLevel: "standard",
   doNotTrack: true,
-  httpsOnly: false,
+  httpsOnly: true,
   blockPopups: true,
   safeBrowsing: true,
   clearOnExit: false,
@@ -400,6 +405,8 @@ function clean(p = {}) {
     }
   }
   obj.launchSplash = false;
+  if (!["default","strict-origin","no-referrer"].includes(obj.referrerPolicy)) obj.referrerPolicy="strict-origin";
+  if (!["standard","strict","custom"].includes(obj.protectionProfile)) obj.protectionProfile="custom";
   return obj;
 }
 const items = (a) =>

@@ -4,7 +4,8 @@ const fsp=fs.promises;
 const path=require("node:path");
 const compare=require("./version-order");
 const REPO="https://github.com/anemens3-oss/VOID-Browser/releases/download/";
-const INSTALLER="VOID-Browser-Setup.exe";
+const INSTALLER="PAES-Browser-Setup.exe";
+const LEGACY_INSTALLER="VOID-Browser-Setup.exe";
 const MAX=1500*1024*1024;
 function validTag(tag){return typeof tag==="string" && /^v\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?$/.test(tag);}
 function assetUrl(tag,name){return REPO+encodeURIComponent(tag)+"/"+encodeURIComponent(name);}
@@ -17,10 +18,10 @@ function verifyManifest(bytes,signature,key,tag){
  const m=JSON.parse(bytes.toString("utf8"));
  if(m.schema!==1 || m.test || m.tag!==tag || "v"+m.version!==tag || !Array.isArray(m.assets))throw Error("Неверная версия манифеста");
  compare(m.version,m.version);
- const assets=m.assets.filter(a=>a.name===INSTALLER);
+ const assets=m.assets.filter(a=>a.name===INSTALLER||a.name===LEGACY_INSTALLER);
  if(assets.length!==1)throw Error("Установщик Windows отсутствует");
  const a=assets[0];
- if(!Number.isSafeInteger(a.size)||a.size<2||a.size>MAX|| !/^[a-f0-9]{64}$/.test(a.sha256)||a.url!==assetUrl(tag,INSTALLER))
+ if(!Number.isSafeInteger(a.size)||a.size<2||a.size>MAX|| !/^[a-f0-9]{64}$/.test(a.sha256)||a.url!==assetUrl(tag,a.name))
   throw Error("Некорректные данные установщика");
  return {manifest:m,asset:a};
 }

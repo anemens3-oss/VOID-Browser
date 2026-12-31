@@ -22,7 +22,7 @@
   DeleteRegKey SHCTX "${VOID_URL}"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
   ${ifNot} ${isUpdated}
-    MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Удалить профили и настройки VOID Browser для текущего пользователя? Это действие необратимо." /SD IDNO IDNO void_keep_data
+    MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Удалить профили и настройки P · A · E · S для текущего пользователя? Это действие необратимо." /SD IDNO IDNO void_keep_data
     ${if} $installMode == "all"
       SetShellVarContext current
     ${endIf}

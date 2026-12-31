@@ -112,7 +112,7 @@ const sections = [
   ["downloads", "Downloads", "download", "downloads загрузки файлы папка звук дубликаты параллельно менеджер"],
   ["webtools", "Web Tools", "zap", "web tools инструменты тёмная тема защита зрения видео pip суперперетаскивание drag автокопирование css js"],
   ["store", "Extensions", "puzzle", "extensions расширения xpi crx mozilla chrome web store mv2 mv3"],
-  ["ai", "VOID AI", "sparkles", "ai ии ассистент openai claude gemini ollama deepseek youtube ключ api"],
+  ["ai", "P · A · E · S AI", "sparkles", "ai ии ассистент openai claude gemini ollama deepseek youtube ключ api"],
   ["perf", "Performance", "cpu", "performance производительность память ram gpu cpu gx сон вкладок"],
   ["privacy", "Privacy & Security", "shield-check", "privacy security приватность безопасность adblock реклама трекеры cookie камера микрофон https popups"],
   ["advanced", "Advanced", "settings", "advanced дополнительно клавиши hotkeys boss key chromium flags directwrite сброс"],
@@ -134,14 +134,14 @@ function detectSettingConflicts() {
   if (p.tabRightClickClose && p.gestures) {
     issues.push("«Закрытие вкладки ПКМ» может конфликтовать с контекстным меню или жестами на панели.");
   }
-  const keyVals = Object.values(p.keys || {});
+  const keyVals = Object.values(p.keys || {}).filter(Boolean);
   if (keyVals.length !== new Set(keyVals).size) {
     issues.push("Обнаружен конфликт горячих клавиш — две команды назначены на одно сочетание.");
   }
   return issues;
 }
 function control(title, body) {
-  const dp = typeof currentDesignProfile === "function" ? currentDesignProfile(p) : { name: "VOID", brandLogo: "branding/void-logo-1.png" };
+  const dp = typeof currentDesignProfile === "function" ? currentDesignProfile(p) : { name: "P · A · E · S", brandLogo: "branding/paes-mark.svg" };
   const presets = [
     ["minimal", "Minimal"],
     ["productivity", "Productivity"],
@@ -159,7 +159,7 @@ function control(title, body) {
   return (
     '<div class="control"><section class="sections">' +
     '<div style="display:flex;align-items:center;gap:8px;padding:4px 10px 10px">' +
-    '<img src="' + esc(dp.brandLogo || "branding/void-logo-1.png") + '" alt="" style="width:20px;height:20px;object-fit:contain">' +
+    '<img src="' + esc(dp.brandLogo || "branding/paes-mark.svg") + '" alt="" style="width:20px;height:20px;object-fit:contain">' +
     '<b style="padding:0">' + esc(dp.name) + '</b></div>' +
     '<input type="search" id="settingsSearch" aria-label="Поиск по настройкам" placeholder="' + (typeof tr === "function" ? tr("findSettings") : "Найти настройку") + '">' +
     sections
@@ -352,7 +352,7 @@ document.addEventListener(
   "wheel",
   (e) => {
     if (
-      !p?.smooth ||
+      !p?.smooth || p.ecoMode || p.gameMode || p.reducedMotion ||
       !p.motion ||
       matchMedia("(prefers-reduced-motion: reduce)").matches ||
       e.ctrlKey ||
@@ -383,6 +383,7 @@ document.addEventListener(
     lastPane = pane;
     cancelAnimationFrame(wheelFrame);
     function step(now) {
+      if (p.ecoMode || p.gameMode || p.reducedMotion || !p.motion || matchMedia("(prefers-reduced-motion: reduce)").matches) { wheelFrame = null; return; }
       let k = Math.min(1, (now - begin) / p.scrollMs);
       pane[prop] = start + (goal - start) * (1 - (1 - k) ** 3);
       wheelFrame = k === 1 ? null : requestAnimationFrame(step);
@@ -406,3 +407,5 @@ document.addEventListener(
   },
   true,
 );
+
+addEventListener("paes-motion-change",()=>{if(document.body.classList.contains("still")){cancelAnimationFrame(wheelFrame);wheelFrame=null;for(const a of document.getAnimations()){try{if(a.effect?.getComputedTiming().iterations!==Infinity)a.finish();else a.cancel()}catch{a.cancel()}}}});

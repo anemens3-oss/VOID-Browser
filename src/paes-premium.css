@@ -1,0 +1,60 @@
+/* P · A · E · S: shared controls, with each browser profile retaining its layout. */
+:root {
+  --paes-space-1:4px; --paes-space-2:8px; --paes-space-3:12px;
+  --paes-space-4:16px; --paes-space-6:24px; --paes-space-8:32px;
+  --paes-control:32px; --paes-radius:8px; --paes-panel-radius:12px;
+  --paes-ease:cubic-bezier(.2,.7,.2,1); --paes-fast:120ms; --paes-panel:180ms;
+}
+button,input,select,textarea { font:inherit; }
+button:disabled { opacity:.45; cursor:not-allowed; }
+button:focus-visible,summary:focus-visible,a:focus-visible { outline:2px solid var(--accent,#c7c0b4); outline-offset:3px; }
+#nav button, .p-item > svg { flex-shrink:0; }
+#nav button { display:inline-flex; align-items:center; justify-content:center; min-width:30px; min-height:30px; padding:6px; }
+#nav button > svg { width:18px; height:18px; display:block; margin:0; }
+.actionRow,.action-row { gap:8px; flex-wrap:wrap; }
+.wrap .control { line-height:1.5; }
+.wrap .row { min-height:48px; gap:20px; }
+.wrap .row > span { min-width:0; line-height:1.45; }
+.wrap .row :is(select,input:not([type=checkbox]):not([type=range]):not([type=color])) { min-height:34px; }
+.wrap .control h3 { margin:28px 0 12px; font-size:14px; font-weight:600; }
+.brandSignature { display:flex; align-items:center; gap:16px; padding:20px 0; }
+.brandSignature img { width:48px; height:48px; }
+.brandSignature strong { display:block; font-size:17px; letter-spacing:.04em; }
+.brandSignature small { display:block; margin-top:5px; color:var(--muted); line-height:1.5; }
+.securityIntro { margin:0 0 24px; max-width:65ch; color:var(--muted); line-height:1.6; }
+.securityGroup { padding:18px 0; border-top:1px solid var(--border); }
+.securityGroup > summary { cursor:pointer; font-weight:600; padding:4px 0; }
+.securityGroup p { line-height:1.6; color:var(--muted); max-width:70ch; }
+.securityGroup .row { padding-block:8px; }
+.securityStatus { color:var(--muted); font-size:12px; }
+.p-item { min-height:34px; gap:10px; }
+.p-item > svg { display:block; width:17px; height:17px; }
+#surface.landing :is(.wDock .wItem,.voidWeather .weatherWidget,.voidWeatherSetup) {
+  padding:16px !important; border-radius:12px !important; min-width:0;
+  border:0 !important; box-shadow:none !important; line-height:1.5;
+}
+#surface.landing .wDock .wItem h3 { font-size:12px; line-height:1.4; margin:0 0 12px; }
+#surface.landing > .wDock .wItem { max-width:none; }
+#surface.landing .wDock :is(.wRow,.wActions) { gap:8px; margin:8px 0; }
+#surface.landing .wDock .wItem button { min-height:32px; padding:6px 10px; border-radius:6px; }
+#surface.landing .wDock .wItem input[type=number] { width:68px; min-height:32px; }
+#surface.landing .wDock .wValue { font-size:28px; line-height:1.15; font-weight:500; font-variant-numeric:tabular-nums; min-height:33px; }
+#surface.landing .wDock .wClockFace time { font-size:28px; line-height:1.15; font-variant-numeric:tabular-nums; }
+#surface.landing .wDock .wItem textarea { min-height:88px; }
+#surface.landing:has(> .wDock) > .wDock { gap:12px; }
+#surface.landing:has(> .wDock) > .wDock.wPaged { width:min(calc(var(--w-page-size,1) * 260px + 12px),calc(100% - 32px)); }
+body.profile-void #surface .voidHero { max-width:min(780px,calc(100% - 48px)); }
+body.profile-void #surface .voidHomeName { letter-spacing:.2em; font-size:12px; }
+body.profile-void #surface .voidShortcuts { gap:24px; }
+.aiEmpty p { margin-bottom:20px !important; line-height:1.6; }
+@media(prefers-reduced-motion:no-preference) {
+  body:not(.still) :is(.p-panel,.wDialog) { animation:paesPanelIn var(--paes-panel) var(--paes-ease); }
+  body:not(.still) :is(button,input,select,textarea) { transition-property:background-color,border-color,color,opacity; transition-duration:var(--paes-fast); transition-timing-function:var(--paes-ease); }
+}
+@keyframes paesPanelIn { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:none; } }
+/* Eco is explicit and covers pseudo-elements as well as running CSS motion. */
+body.still, body.still *, body.still *::before, body.still *::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; }
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; }
+}
+@media(max-width:700px) { .wrap .row { gap:12px; flex-wrap:wrap; } .wrap .row > span { flex-basis:100%; } .brandSignature { gap:12px; } }

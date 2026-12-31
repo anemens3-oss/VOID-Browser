@@ -1,10 +1,10 @@
-/* VOID Media Session Bridge — intercepts BOTH main-world navigator.mediaSession action handlers
+/* P · A · E · S Media Session Bridge — intercepts BOTH main-world navigator.mediaSession action handlers
  * (via webFrame.executeJavaScript, respecting contextIsolation!) AND site player transport buttons
  * (YouTube, YouTube Music, Yandex Music, VK Music, Spotify, SoundCloud). */
 const { ipcRenderer, webFrame } = require("electron");
 
 if (process.isMainFrame) {
-  // Enable clickable "Установить в VOID" button right inside Chrome Web Store detail pages
+  // Enable clickable "Установить в P · A · E · S" button right inside Chrome Web Store detail pages
   if (/^(?:chromewebstore\.google\.com|chrome\.google\.com)$/i.test(location.hostname)) {
     const getCwsId = () => {
       const m = /\/detail\/[^?#]*\/([a-p]{32})(?:[/?#]|$)/i.exec(location.pathname);
@@ -19,7 +19,7 @@ if (process.isMainFrame) {
           if (el.offsetHeight > 0 && el.offsetHeight < 120) el.style.display = "none";
         }
       }
-      // Replace the disabled "Установить" / "Add to Chrome" button with a clickable VOID install button
+      // Replace the disabled "Установить" / "Add to Chrome" button with a clickable P · A · E · S install button
       const candidates = [...document.querySelectorAll("button[disabled]")].filter((b) => {
         const txt = (b.textContent || "").trim();
         return /^(Установить|Добавить в Chrome|Add to Chrome|Get)$/i.test(txt);
@@ -31,7 +31,7 @@ if (process.isMainFrame) {
         orig.removeAttribute("disabled");
         orig.removeAttribute("aria-disabled");
         orig.style.cssText = "background:#0b57d0 !important;color:#fff !important;cursor:pointer !important;opacity:1 !important;pointer-events:auto !important;border-radius:999px !important;padding:0 22px !important;height:40px !important;font-weight:600 !important;font-size:14px !important;border:0 !important;";
-        orig.textContent = "Установить в VOID";
+        orig.textContent = "Установить в P · A · E · S";
         orig.addEventListener("click", (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
@@ -43,10 +43,10 @@ if (process.isMainFrame) {
     ipcRenderer.on("cws-install-done", (_, ok, already) => {
       for (const b of document.querySelectorAll("button[data-void-patched]")) {
         if (ok) {
-          b.textContent = already ? "Установлено ✓" : "Установлено в VOID ✓";
+          b.textContent = already ? "Установлено ✓" : "Установлено в P · A · E · S ✓";
           b.style.background = "#15803d";
         } else {
-          b.textContent = "Установить в VOID";
+          b.textContent = "Установить в P · A · E · S";
         }
       }
     });
@@ -293,7 +293,7 @@ if (process.isMainFrame) {
   });
 }
 
-// --- VOID Web Tools & Super Drag & Drop (inlined for sandbox:true compatibility) ---
+// --- P · A · E · S Web Tools & Super Drag & Drop (inlined for sandbox:true compatibility) ---
 if (process.isMainFrame && /^https?:$/i.test(location.protocol)) {
   let wtCfg = {
     autoCopySelection: false,

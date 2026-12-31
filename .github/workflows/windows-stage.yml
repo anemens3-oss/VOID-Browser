@@ -111,14 +111,30 @@ jobs:
           name: VOID-Phase02-performance
           path: .tools/performance-phase02-packaged/results.json
           if-no-files-found: error
+      - name: Test PAES privacy and packaged interface
+        if: inputs.stage == '505'
+        env:
+          VOID_ELECTRON: stage-assets/win-unpacked/PAES.exe
+          VOID_PACKAGED: '1'
+        run: |
+          node tools/test-paes-privacy.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node tools/test-paes-phase05.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        if: always() && inputs.stage == '505'
+        with:
+          name: PAES-Phase05-UI-Evidence
+          path: .tools/paes-phase05-evidence/*.png
+          if-no-files-found: warn
       - name: Test Windows installation and upgrade
-        if: inputs.stage == '8' || inputs.stage == '9' || inputs.stage == '10' || inputs.stage == '11' || inputs.stage == '12' || inputs.stage == '13' || inputs.stage == '14' || inputs.stage == '15' || inputs.stage == '16' || inputs.stage == '202' || inputs.stage == '203' || (inputs.stage == '303' || inputs.stage == '404')
+        if: inputs.stage == '8' || inputs.stage == '9' || inputs.stage == '10' || inputs.stage == '11' || inputs.stage == '12' || inputs.stage == '13' || inputs.stage == '14' || inputs.stage == '15' || inputs.stage == '16' || inputs.stage == '202' || inputs.stage == '203' || (inputs.stage == '303' || (inputs.stage == '404' || inputs.stage == '505'))
         shell: pwsh
         env:
-          TEST_PACKAGED_UI: ${{ (inputs.stage == '9' || inputs.stage == '10' || inputs.stage == '11' || inputs.stage == '12' || inputs.stage == '13' || inputs.stage == '14' || inputs.stage == '15' || inputs.stage == '16' || inputs.stage == '202' || inputs.stage == '203' || (inputs.stage == '303' || inputs.stage == '404')) && 'true' || 'false' }}
+          TEST_PACKAGED_UI: ${{ (inputs.stage == '9' || inputs.stage == '10' || inputs.stage == '11' || inputs.stage == '12' || inputs.stage == '13' || inputs.stage == '14' || inputs.stage == '15' || inputs.stage == '16' || inputs.stage == '202' || inputs.stage == '203' || (inputs.stage == '303' || (inputs.stage == '404' || inputs.stage == '505'))) && 'true' || 'false' }}
         run: ./tools/test-windows-install.ps1
       - uses: actions/upload-artifact@v4
-        if: inputs.stage == '8' || inputs.stage == '9' || inputs.stage == '10' || inputs.stage == '11' || inputs.stage == '12' || inputs.stage == '13' || inputs.stage == '14' || inputs.stage == '15' || inputs.stage == '16' || inputs.stage == '202' || inputs.stage == '203' || (inputs.stage == '303' || inputs.stage == '404')
+        if: inputs.stage == '8' || inputs.stage == '9' || inputs.stage == '10' || inputs.stage == '11' || inputs.stage == '12' || inputs.stage == '13' || inputs.stage == '14' || inputs.stage == '15' || inputs.stage == '16' || inputs.stage == '202' || inputs.stage == '203' || (inputs.stage == '303' || (inputs.stage == '404' || inputs.stage == '505'))
         with:
           name: VOID-Stage-${{ inputs.stage }}-Windows-Evidence
           path: stage8-evidence/
@@ -131,7 +147,8 @@ jobs:
         run: |
           if ($env:STAGE -notmatch '^[0-9]+$') { throw 'Invalid stage' }
           $version = node -p "require('./package.json').version"
-          foreach ($name in 'VOID-Browser-Setup.exe','VOID-Browser-Portable.exe') {
+          $meta=Get-Content package.json -Raw|ConvertFrom-Json
+          foreach ($name in $meta.build.nsis.artifactName,$meta.build.portable.artifactName) {
             $file = Get-Item -LiteralPath "stage-assets/$name"
             if ($file.Length -lt 1000000) { throw "Invalid executable: $name" }
             $stream = [System.IO.File]::OpenRead($file.FullName)
@@ -139,13 +156,12 @@ jobs:
             Get-FileHash -Algorithm SHA256 $file.FullName
             Write-Output "$name $($file.Length) bytes"
           }
-          "name=VOID-Stage-$env:STAGE-$version" >> $env:GITHUB_OUTPUT
+          "name=PAES-Stage-$env:STAGE-$version" >> $env:GITHUB_OUTPUT
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.artifact.outputs.name }}
           path: |
-            stage-assets/VOID-Browser-Setup.exe
-            stage-assets/VOID-Browser-Portable.exe
+            stage-assets/*-Browser-*.exe
           if-no-files-found: error
           retention-days: 30
 
@@ -193,7 +209,7 @@ jobs:
           retention-days: 14
 
   smart-native:
-    if: (inputs.stage == '303' || inputs.stage == '404')
+    if: (inputs.stage == '303' || (inputs.stage == '404' || inputs.stage == '505'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -211,7 +227,7 @@ jobs:
             void2/Cargo.lock
           if-no-files-found: error
   smart-gecko:
-    if: (inputs.stage == '303' || inputs.stage == '404')
+    if: (inputs.stage == '303' || (inputs.stage == '404' || inputs.stage == '505'))
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
@@ -244,25 +260,25 @@ jobs:
           VOID_GECKODRIVER: .tools/driver/geckodriver.exe
         run: node tools/test-smart-tools-gecko.mjs
       - name: Test Gecko container storage and browser restart
-        if: inputs.stage == '404'
+        if: (inputs.stage == '404' || inputs.stage == '505')
         env:
           VOID_GECKODRIVER: .tools/driver/geckodriver.exe
         run: node tools/test-containers-gecko.mjs
       - name: Package Containers component
-        if: inputs.stage == '404'
+        if: (inputs.stage == '404' || inputs.stage == '505')
         shell: pwsh
         run: |
           Compress-Archive -Path src/containers/firefox/* -DestinationPath .tools/void-containers.zip
           Copy-Item .tools/void-containers.zip .tools/void-containers.xpi
       - uses: actions/upload-artifact@v4
-        if: always() && inputs.stage == '404'
+        if: always() && (inputs.stage == '404' || inputs.stage == '505')
         with:
           name: VOID-Containers-Gecko-Evidence
           include-hidden-files: true
           path: .tools/container-evidence/
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
-        if: inputs.stage == '404'
+        if: (inputs.stage == '404' || inputs.stage == '505')
         with:
           name: VOID-Containers-Prototype
           include-hidden-files: true

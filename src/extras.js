@@ -39,7 +39,7 @@ function extras(kind) {
       esc(x.name) + '</h2><small>' + esc(x.cat) + ' · v' + esc(x.version) + (x.source === "cws" ? ' · Chrome Web Store' : x.custom ? ' · Локальное Chromium' : ' · Встроенное') + ' · MV' + (x.manifestVersion || 3) + '</small></div></div>' +
       '<p>' + esc(x.desc) + '</p>' +
       (x.permissions?.some(p=>p.startsWith("declarativeNetRequest"))
-        ? '<p role="status">Расширению нужна фильтрация запросов Chrome. В этой версии VOID её работа не гарантирована. Проверьте защиту в разделе «Блокировка рекламы».</p>' : '') +
+        ? '<p role="status">Расширению нужна фильтрация запросов Chrome. В этой версии P · A · E · S её работа не гарантирована. Проверьте защиту в разделе «Блокировка рекламы».</p>' : '') +
       (x.permissions?.length
         ? '<h3>Разрешения</h3><div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:12px">' +
           x.permissions.map((pm) => '<span class="ruleTag">' + esc(pm) + '</span>').join("") +
@@ -73,7 +73,7 @@ function extras(kind) {
   return (
     '<div class="cwsBox">' +
     '<strong>Центр расширений · ' + installedCount + ' уст. · ' + enabledCount + ' вкл.</strong>' +
-    '<small>Вставьте ссылку со страницы Chrome Web Store или 32-символьный ID — VOID скачает CRX с clients2.google.com, распакует и подключит. ПКМ по иконке расширения на панели открывает его меню.</small>' +
+    '<small>Вставьте ссылку со страницы Chrome Web Store или 32-символьный ID — P · A · E · S скачает CRX с clients2.google.com, распакует и подключит. ПКМ по иконке расширения на панели открывает его меню.</small>' +
     '<div class="flex" style="margin-top:8px"><input type="text" id="cwsInput" placeholder="https://chromewebstore.google.com/detail/... или ID"><button type="button" class="primary" data-act="cwsInstallInput">Установить</button></div>' +
     '<div id="cwsStatus" class="cwsStatus"></div>' +
     '</div>' +
@@ -166,7 +166,7 @@ function modeControl() {
       .map((m, i) =>
         action(
           "mode",
-          "VOID " + m,
+          "P · A · E · S " + m,
           i ? "panel-left" : "panels-top-left",
           i,
           i === +p.zen ? "on" : "btn",

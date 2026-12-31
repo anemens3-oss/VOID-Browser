@@ -1,4 +1,4 @@
-/* VOID Browser — Interactive First-Launch Tutorial (RU + EN, 8 real-feature lessons)
+/* P · A · E · S — Interactive First-Launch Tutorial (RU + EN, 8 real-feature lessons)
  * Minimalist black-and-white Apple-style onboarding integrated into #welcome. */
 
 const VOID_TUTORIAL_VERSION = 2;
@@ -107,8 +107,8 @@ function voidTutLessons(lang, keys = {}) {
         [k("saveActiveImage", "Alt+Shift+S"), en ? "Hovered image" : "Под курсором"],
       ],
       caption: en
-        ? "Note: VOID asks for folder confirmation via native Save As rather than writing silently."
-        : "Примечание: для безопасности VOID открывает «Сохранить как», а не пишет файл вслепую.",
+        ? "Note: P · A · E · S asks for folder confirmation via native Save As rather than writing silently."
+        : "Примечание: для безопасности P · A · E · S открывает «Сохранить как», а не пишет файл вслепую.",
     },
     {
       id: "downloads",
@@ -173,25 +173,25 @@ function voidTutLessons(lang, keys = {}) {
       id: "void-ai",
       gif: "assets/tutorial/void-ai.gif",
       eyebrow: en ? "Assistant" : "Ассистент",
-      title: en ? "VOID AI" : "VOID AI",
+      title: en ? "P · A · E · S AI" : "P · A · E · S AI",
       desc: en
         ? "Connect your own key across 28 cloud and local AI providers — including Ollama — with DPAPI encryption and browser commands."
         : "Подключайте любые из 28 облачных и локальных AI-провайдеров (включая Ollama) с шифрованием ключей DPAPI и командами браузера.",
       steps: en
         ? [
-            "Open the slide-over VOID AI drawer with Ctrl+Shift+I.",
+            "Open the slide-over P · A · E · S AI drawer with Ctrl+Shift+I.",
             "Summarize, translate, or explain the active page with one click.",
             "Use built-in intents like opening sites or searching YouTube videos.",
             "Configure providers, routing, Local Only mode, and keys in Settings.",
           ]
         : [
-            "Откройте боковую панель VOID AI сочетанием Ctrl+Shift+I.",
+            "Откройте боковую панель P · A · E · S AI сочетанием Ctrl+Shift+I.",
             "Пересказывайте, переводите и разбирайте текущую страницу в один клик.",
             "Выполняйте реальные команды: открытие сайтов и поиск видео на YouTube.",
             "Настраивайте провайдеры, режим Local Only и ключи в настройках AI.",
           ],
       shortcuts: [
-        [k("ai", "Ctrl+Shift+I"), en ? "Open VOID AI" : "Открыть VOID AI"],
+        [k("ai", "Ctrl+Shift+I"), en ? "Open P · A · E · S AI" : "Открыть P · A · E · S AI"],
         [k("aiVoice", "Ctrl+Shift+V"), en ? "Voice input" : "Голосовой ввод"],
       ],
       caption: en
@@ -233,24 +233,24 @@ function voidTutLessons(lang, keys = {}) {
       eyebrow: en ? "Personalization" : "Персонализация",
       title: en ? "Customization" : "Настройка под себя",
       desc: en
-        ? "Switch between 11 browser interface modes, Classic & Zen layouts, 4 VOID logos with startup animations, wallpapers, and custom hotkeys."
-        : "Выбирайте из 11 режимов интерфейсов, режимы Classic и Zen, 4 логотипа VOID с анимациями запуска, обои и собственные горячие клавиши.",
+        ? "Switch between 11 browser interface modes, Classic & Zen layouts, a single product identity, wallpapers, and custom hotkeys."
+        : "Выбирайте из 11 режимов интерфейсов, режимы Classic и Zen, единый фирменный знак, обои и собственные горячие клавиши.",
       steps: en
         ? [
             "Switch Classic ↔ Zen layouts without losing any open tabs.",
-            "Pick one of 11 browser modes (Chrome, Firefox, Opera GX, Zen, VOID…).",
-            "Choose your VOID logo & linked startup animation in Appearance.",
+            "Pick one of 11 browser modes (Chrome, Firefox, Opera GX, Zen, P · A · E · S…).",
+            "Adjust appearance, spacing and motion in Settings.",
             "Edit primary/alternative shortcuts or add custom safe actions.",
           ]
         : [
             "Переключайте Classic ↔ Zen без потери открытых вкладок.",
-            "Выбирайте любой из 11 режимов (Chrome, Firefox, Opera GX, Zen, VOID…).",
-            "Меняйте логотип VOID и анимацию запуска во «Внешнем виде».",
+            "Выбирайте любой из 11 режимов (Chrome, Firefox, Opera GX, Zen, P · A · E · S…).",
+            "Настраивайте оформление и Eco Mode без заставки при запуске.",
             "Настраивайте основные/альтернативные хоткеи и свои безопасные действия.",
           ],
       shortcuts: [
         [k("toggleMode", "Ctrl+Shift+Z"), en ? "Classic ↔ Zen" : "Classic ↔ Zen"],
-        [k("studio", "Ctrl+,"), en ? "VOID Studio" : "VOID Studio"],
+        [k("studio", "Ctrl+,"), en ? "P · A · E · S Studio" : "P · A · E · S Studio"],
         [k("settings", "Alt+,"), en ? "Settings" : "Настройки"],
       ],
       caption: en
@@ -277,13 +277,13 @@ function renderVoidTutorial(el, state, stepIdx, langOverride) {
   el.className = "voidTut";
   el.setAttribute("role", "dialog");
   el.setAttribute("aria-modal", "true");
-  el.setAttribute("aria-label", en ? "VOID Browser Tutorial" : "Обучение VOID Browser");
+  el.setAttribute("aria-label", en ? "P · A · E · S Tutorial" : "Обучение P · A · E · S");
   el.innerHTML =
     '<div class="vtShell">' +
       '<header class="vtTop">' +
         '<div class="vtBrand">' +
-          '<img src="branding/void-logo-' + logoNum + '.png" alt="VOID" />' +
-          '<span>VOID</span>' +
+          '<img src="branding/paes-mark.svg" alt="P · A · E · S" />' +
+          '<span>P · A · E · S</span>' +
           '<span class="vtSep"></span>' +
           '<span class="vtCount">' + String(safeIdx + 1).padStart(2, "0") + " / " + String(total).padStart(2, "0") + "</span>" +
         "</div>" +
@@ -334,7 +334,7 @@ function renderVoidTutorial(el, state, stepIdx, langOverride) {
         "</div>" +
         '<div class="vtNav">' +
           '<button type="button" class="vtBtn" data-act="tutPrev"' + (safeIdx === 0 ? " disabled" : "") + ">" + (en ? "Back" : "Назад") + "</button>" +
-          '<button type="button" class="vtBtn vtPrimary" data-act="' + (isLast ? "tutFinish" : "tutNext") + '">' + (isLast ? (en ? "Start using VOID" : "Завершить") : (en ? "Next" : "Далее")) + "</button>" +
+          '<button type="button" class="vtBtn vtPrimary" data-act="' + (isLast ? "tutFinish" : "tutNext") + '">' + (isLast ? (en ? "Start using P · A · E · S" : "Завершить") : (en ? "Next" : "Далее")) + "</button>" +
         "</div>" +
       "</footer>" +
     "</div>";

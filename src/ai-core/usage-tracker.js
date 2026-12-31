@@ -1,4 +1,4 @@
-/* Usage & latency tracker for VOID AI Core (persisted in userData/ai-usage.json). */
+/* Usage & latency tracker for P · A · E · S AI Core (persisted in userData/ai-usage.json). */
 const fs = require("node:fs");
 const path = require("node:path");
 

@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict'),p=require('../src/privacy-policy'),{clean}=require('../src/profile');
+assert.equal(p.cleanTracking('https://example.com/?utm_source=x&keep=a%20b&gclid=y#x',true),'https://example.com/?keep=a%20b#x');
+for(const url of ['https://x.test/?utm_source=x&X-Amz-Signature=abc','https://x.test/?utm_source=x&code=123&state=abc','https://x.test/?keep=a+b','https://user:pass@x.test/?utm_source=x','file:///test?utm_source=x'])assert.equal(p.cleanTracking(url,true),url);
+assert.equal(p.cleanTracking('https://x.test/?gclid=x',false),'https://x.test/?gclid=x');
+const prefs={cookies:true,thirdPartyCookies:false,globalPrivacyControl:true,doNotTrack:true,referrerPolicy:'strict-origin'};
+let details={url:'https://other.test/x',resourceType:'script',webContents:{getURL:()=> 'https://site.test/path'},requestHeaders:{Cookie:'secret',Referer:'https://site.test/path?private=1'}};
+let headers=p.requestHeaders(details,prefs);assert.equal(headers['Sec-GPC'],'1');assert.equal(headers.DNT,'1');assert.equal(headers.Referer,'https://site.test/');assert(!headers.Cookie);assert.equal(details.requestHeaders.Cookie,'secret','Inputs are not mutated');
+details={...details,url:'https://site.test/asset'};headers=p.requestHeaders(details,prefs);assert.equal(headers.Cookie,'secret');assert.equal(headers.Referer,details.requestHeaders.Referer);
+assert(!p.requestHeaders({...details,url:'http://site.test/asset'},prefs).Referer);
+assert(!p.requestHeaders(details,{...prefs,referrerPolicy:'no-referrer'}).Referer);
+assert(!p.requestHeaders(details,{...prefs,globalPrivacyControl:false}).hasOwnProperty('Sec-GPC'));
+assert.equal(clean({ecoMode:true}).ecoMode,true);assert.equal(clean({referrerPolicy:'unsafe'}).referrerPolicy,'strict-origin');
+assert.equal(p.upgradeUrl('http://127.0.0.1:8000',true),'http://127.0.0.1:8000');
+console.log('PAES privacy: signed/auth URLs, query encoding, referrer, GPC, cookie boundary and settings validation passed');

@@ -53,6 +53,9 @@ const detachedProcess = process.argv.includes("--void-detached");
 const argUrl = (process.argv.find((a) => a.startsWith("--void-url=")) || "").slice(11);
 const argProfile = (process.argv.find((a) => a.startsWith("--void-profile=")) || "").slice(15);
 const argScheme = (process.argv.find((a) => a.startsWith("--void-scheme=")) || "").slice(14);
+// Preserve existing data identity across the product rename.
+if (!process.argv.some(a=>a==="--user-data-dir"||a.startsWith("--user-data-dir="))) app.setPath("userData", path.join(app.getPath("appData"), "VOID Browser"));
+app.setName("P · A · E · S");
 const privateDataRoot = privateProcess ? fs.mkdtempSync(path.join(os.tmpdir(), "void-stealth-")) : "";
 if (privateProcess) app.setPath("userData", privateDataRoot);
 if (process.env.PORTABLE_EXECUTABLE_DIR) {
@@ -227,11 +230,10 @@ function pushPageConfig() {
   }
 }
 function voidLogoIconPath(num) {
-  const n = Math.max(1, Math.min(4, Number(num) || 1));
-  const raw = path.join(__dirname, "branding", `void-logo-${n}.ico`);
+  const raw = path.join(__dirname, "branding", "paes-mark.ico");
   const unpacked = raw.replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`);
   if (fs.existsSync(unpacked)) return unpacked;
-  return fs.existsSync(raw) ? raw : path.join(__dirname, "void.ico");
+  return fs.existsSync(raw) ? raw : path.join(__dirname, "branding", "paes-mark.ico");
 }
 function applyAppLogoIcon(num) {
   try {
@@ -816,12 +818,17 @@ function configure(s, priv) {
   });
   // Strip Electron/void-browser tokens so YouTube & Google serve native Chromium desktop bundles
   try {
-    const cleanUa = s.getUserAgent().replace(/\s*Electron\/[^\s]+/i, "").replace(/\s*void-browser\/[^\s]+/i, "");
+    const appVersion=app.getVersion().replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+    const cleanUa = s.getUserAgent().replace(/\s*Electron\/[^\s]+/i, "").replace(/\s*void-browser\/[^\s]+/i, "").replace(new RegExp('\\s+[^\\s()/]+/'+appVersion+'(?=\\s|$)','g'),'');
     s.setUserAgent(cleanUa);
   } catch {}
   const TRACK_FAST_RE = /^https?:\/\/(?:[^/]+\.)?(doubleclick\.net|google-analytics\.com|googletagmanager\.com|mc\.yandex\.ru|connect\.facebook\.net)(?:[/:?#]|$)/i;
   s.webRequest.onBeforeRequest((d, cb) => {
     const reqUrl = d.url || "";
+    if(d.resourceType==='mainFrame'&&d.method==='GET'){
+      const cleanUrl=privacyPolicy.cleanTracking(reqUrl,data.prefs.cleanTrackingParams);
+      if(cleanUrl!==reqUrl)return cb({redirectURL:cleanUrl});
+    }
     if (data.prefs.safeBrowsing && privacyPolicy.blockedHost(reqUrl, data.prefs.blockedHosts)) return cb({ cancel: true });
     // Fast-path non-HTTP(S) & mainFrame requests so Ghostery engine isn't invoked needlessly
     if (d.resourceType === "mainFrame" || !reqUrl.startsWith("http")) {
@@ -841,14 +848,9 @@ function configure(s, priv) {
   });
   // Only attach header-rewriting listeners when needed — removes hundreds of empty IPC hops on YouTube!
   const applyHeaderHooks = () => {
-    if (data.prefs.doNotTrack || !data.prefs.cookies || !data.prefs.thirdPartyCookies) {
+    if (data.prefs.doNotTrack || data.prefs.globalPrivacyControl || data.prefs.referrerPolicy !== 'default' || !data.prefs.cookies || !data.prefs.thirdPartyCookies) {
       s.webRequest.onBeforeSendHeaders((d, cb) => {
-        if (data.prefs.doNotTrack) d.requestHeaders["DNT"] = "1";
-        if (!data.prefs.cookies || (!data.prefs.thirdPartyCookies && privacyPolicy.thirdParty(d))) {
-          for (let k in d.requestHeaders)
-            if (k.toLowerCase() === "cookie") delete d.requestHeaders[k];
-        }
-        cb({ requestHeaders: d.requestHeaders });
+        cb({ requestHeaders: privacyPolicy.requestHeaders(d,data.prefs) });
       });
     } else {
       s.webRequest.onBeforeSendHeaders(null);
@@ -1106,9 +1108,9 @@ function navigate(t, url) {
         items.push({ label: "Перевести выделенное…", icon: "languages", op: "translateSelection", val: String(params.selectionText).slice(0,6000) });
         if (data.prefs.aiEnabled !== false) {
           items.push({ type: "separator" });
-          items.push({ label: "Объяснить через VOID AI", icon: "sparkles", op: "aiSelection", val: JSON.stringify({ task: "selection", prompt: "Объясни этот текст простыми словами:", text: String(params.selectionText).slice(0, 6000) }) });
-          items.push({ label: "Перевести через VOID AI", icon: "globe", op: "aiSelection", val: JSON.stringify({ task: "translate", prompt: "Переведи этот текст на русский язык (или на английский, если он уже на русском):", text: String(params.selectionText).slice(0, 6000) }) });
-          items.push({ label: "Улучшить через VOID AI", icon: "sparkles", op: "aiSelection", val: JSON.stringify({ task: "write", prompt: "Улучши стиль и ясность этого текста:", text: String(params.selectionText).slice(0, 6000) }) });
+          items.push({ label: "Объяснить через P · A · E · S AI", icon: "sparkles", op: "aiSelection", val: JSON.stringify({ task: "selection", prompt: "Объясни этот текст простыми словами:", text: String(params.selectionText).slice(0, 6000) }) });
+          items.push({ label: "Перевести через P · A · E · S AI", icon: "globe", op: "aiSelection", val: JSON.stringify({ task: "translate", prompt: "Переведи этот текст на русский язык (или на английский, если он уже на русском):", text: String(params.selectionText).slice(0, 6000) }) });
+          items.push({ label: "Улучшить через P · A · E · S AI", icon: "sparkles", op: "aiSelection", val: JSON.stringify({ task: "write", prompt: "Улучши стиль и ясность этого текста:", text: String(params.selectionText).slice(0, 6000) }) });
         }
         items.push({ type: "separator" });
       }
@@ -1419,7 +1421,7 @@ async function saveWebPage(w) {
 async function pick(ext) {
   let x = await dialog.showOpenDialog(win, {
     properties: ["openFile"],
-    filters: [{ name: "VOID", extensions: ext }],
+    filters: [{ name: "P · A · E · S", extensions: ext }],
   });
   if (!x.canceled) {
     let f = x.filePaths[0];
@@ -1437,7 +1439,7 @@ function scheduleWidgetAlarm() {
     if (data.widgets.timer.status !== "running") return;
     if (widgetState.remaining(data.widgets.timer) > 0) return scheduleWidgetAlarm();
     data.widgets.timer = { ...data.widgets.timer, remaining: 0, deadline: 0, status: "done" };
-    try { if (Notification.isSupported()) new Notification({ title: "VOID Browser", body: "Таймер завершён", icon: voidLogoIconPath(1) }).show(); } catch {}
+    try { if (Notification.isSupported()) new Notification({ title: "P · A · E · S", body: "Таймер завершён", icon: voidLogoIconPath(1) }).show(); } catch {}
     emit(true);
   }, Math.min(2147483647, Math.max(0, widgetState.remaining(timer))));
 }
@@ -2044,7 +2046,10 @@ async function command(c, v) {
     case "prefs":
       if (v.designProfile && v.designProfile !== data.prefs.designProfile) closePopup();
       {
-        const next = clean({ ...p, ...v });
+        const preset=v.protectionProfile&&privacyPolicy.protectionPresets[v.protectionProfile];
+        const next = clean({ ...p, ...v, ...(preset||{}) });
+        const protectionKeys=['tracking','adblockEnabled','adblockLevel','cookies','thirdPartyCookies','globalPrivacyControl','referrerPolicy','cleanTrackingParams','blockPopups','doNotTrack','httpsOnly','webRtcPolicy'];
+        if(!preset&&protectionKeys.some(k=>k in v))next.protectionProfile='custom';
         if ("keys" in v || "altKeys" in v || "customHotkeys" in v) {
           const conflicts = require("./hotkey-conflicts").newConflicts(p, next);
           if (conflicts.length) {
@@ -2059,7 +2064,7 @@ async function command(c, v) {
         data.prefs = next;
       }
       if (adblocker) adblocker.configure({ enabled: data.prefs.adblockEnabled, level: data.prefs.adblockLevel });
-      if ("adblockEnabled" in v || "adblockLevel" in v) refreshCosmetics();
+      if ("adblockEnabled" in v || "adblockLevel" in v || "protectionProfile" in v) refreshCosmetics();
       if (v.style === "Light") data.prefs.theme = "light";
       else if (["Dark", "Graphite", "Monochrome"].includes(v.style)) data.prefs.theme = "dark";
       if (v.style === "Glass") data.prefs.glass = true;
@@ -2071,8 +2076,8 @@ async function command(c, v) {
       if (v.keys) registerBossKey();
       if (v.voidLogo) applyAppLogoIcon(data.prefs.voidLogo);
       if (v.proxyMode || "proxyAddress" in v) await Promise.all([applyProxy(normal), applyProxy(privateSession)]);
-      if (v.webRtcPolicy) for (const tab of tabs) { try { web(tab)?.setWebRTCIPHandlingPolicy(data.prefs.webRtcPolicy); } catch {} }
-      if (typeof v.doNotTrack === "boolean" || typeof v.cookies === "boolean" || typeof v.thirdPartyCookies === "boolean") {
+      if (v.webRtcPolicy || v.protectionProfile) for (const tab of tabs) { try { web(tab)?.setWebRTCIPHandlingPolicy(data.prefs.webRtcPolicy); } catch {} }
+      if (['doNotTrack','cookies','thirdPartyCookies','globalPrivacyControl','referrerPolicy','protectionProfile'].some(k=>k in v)) {
         normal?._applyHeaderHooks?.();
         privateSession?._applyHeaderHooks?.();
       }
@@ -2081,7 +2086,7 @@ async function command(c, v) {
       if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_DIR) return {ok:false,note:"Исправление ярлыков доступно для установленной версии."};
       applyAppLogoIcon(1);
       const result = await require("./windows-branding").repairShortcuts(process.execPath);
-      return {...result,note:result.ok ? "Проверено ярлыков VOID. Обновлено: " + result.count + ". При необходимости обновите рабочий стол клавишей F5." : "Не удалось проверить ярлыки Windows."};
+      return {...result,note:result.ok ? "Проверено ярлыков P · A · E · S. Обновлено: " + result.count + ". При необходимости обновите рабочий стол клавишей F5." : "Не удалось проверить ярлыки Windows."};
     }
     case "aiStatus":
       return ai ? ai.getStatus() : { enabled: false, providers: [], catalog: [], models: [], messages: [], actionLog: [] };
@@ -2098,7 +2103,7 @@ async function command(c, v) {
       const selected=result.filePaths[0];
       if (v==="exe" && path.basename(selected).toLowerCase()!=="whisper-cli.exe") return {ok:false,error:"Выберите whisper-cli.exe"};
       if (v==="exe" && (await dialog.showMessageBox(win,{message:"Доверять выбранной программе?",
-        detail:"VOID будет запускать этот файл для распознавания. Выбирайте только проверенную сборку whisper.cpp.",
+        detail:"P · A · E · S будет запускать этот файл для распознавания. Выбирайте только проверенную сборку whisper.cpp.",
         buttons:["Отмена","Доверять"],cancelId:0,defaultId:0})).response!==1) return {ok:false};
       const cfg=readSpeechConfig(); cfg[v]=selected;
       fs.writeFileSync(speechConfigFile,JSON.stringify(cfg));
@@ -2112,13 +2117,13 @@ async function command(c, v) {
       finally { speechBusy=false; }
     }
     case "aiSend":
-      if (!ai) return { ok: false, error: "VOID AI не инициализирован" };
+      if (!ai) return { ok: false, error: "P · A · E · S AI не инициализирован" };
       if (v && typeof v === "object") return await ai.send(v.prompt, { task: v.task, selectedText: v.selectedText });
       return await ai.send(v);
     case "aiStop":
       return ai ? ai.stop() : { ok: false };
     case "aiTest":
-      if (!ai) return { ok: false, error: "VOID AI не инициализирован" };
+      if (!ai) return { ok: false, error: "P · A · E · S AI не инициализирован" };
       if (v && typeof v === "object") return await ai.testConnection(v.providerId, v.model);
       return await ai.testConnection(v);
     case "aiSetKey":
@@ -2311,7 +2316,7 @@ async function command(c, v) {
     case "snapshot": {
       const targetWin = w || win.webContents;
       const img = await targetWin.capturePage();
-      const savePath = path.join(folder || app.getPath("downloads"), `VOID-snap-${Date.now()}.png`);
+      const savePath = path.join(folder || app.getPath("downloads"), `PAES-snap-${Date.now()}.png`);
       fs.writeFileSync(savePath, img.toPNG());
       shell.showItemInFolder(savePath);
       return { path: savePath };
@@ -2485,7 +2490,7 @@ async function command(c, v) {
     case "backup": {
       let html = c === "export",
         x = await dialog.showSaveDialog(win, {
-          defaultPath: html ? "VOID.html" : "VOID.json",
+          defaultPath: html ? "PAES.html" : "PAES.json",
         });
       if (!x.canceled) {
         const esc = (s) =>
@@ -2772,7 +2777,7 @@ else
     });
     startupMark("windowCreatedMs");
     if (process.platform === "win32" && app.isPackaged && !process.env.PORTABLE_EXECUTABLE_DIR) {
-      const marker=path.join(app.getPath("userData"),"branding-repair-v1.json");
+      const marker=path.join(app.getPath("userData"),"branding-repair-paes-v1.json");
       const identity=process.execPath+"|"+app.getVersion()+"|"+fs.statSync(process.execPath).mtimeMs;
       let previous=""; try { previous=fs.readFileSync(marker,"utf8"); } catch {}
       if(previous!==identity) require("./windows-branding").repairShortcuts(process.execPath).then(r=>{
@@ -2825,7 +2830,7 @@ else
     });
     ipcMain.on("startup-failed", e => {
       if (e.sender !== win.webContents || e.senderFrame !== win.webContents.mainFrame || startupShown) return;
-      dialog.showErrorBox("VOID Browser", "Не удалось подготовить интерфейс. Перезапустите браузер.");
+      dialog.showErrorBox("P · A · E · S", "Не удалось подготовить интерфейс. Перезапустите браузер.");
       app.quit();
     });
     ipcMain.handle("command", async (e, c, v) => {
@@ -3174,13 +3179,13 @@ else
       wc===win.webContents && wc.getURL().startsWith("file:") && permission==="media" && details.mediaType==="audio");
     win.webContents.on("render-process-gone", () => {
       if (!startupShown && !quitting) {
-        dialog.showErrorBox("VOID Browser", "Не удалось запустить интерфейс. Перезапустите браузер.");
+        dialog.showErrorBox("P · A · E · S", "Не удалось запустить интерфейс. Перезапустите браузер.");
         app.quit();
       }
     });
     win.loadFile(path.join(__dirname, "ui.html")).catch(() => {
       if (!quitting) {
-        dialog.showErrorBox("VOID Browser", "Не удалось загрузить интерфейс.");
+        dialog.showErrorBox("P · A · E · S", "Не удалось загрузить интерфейс.");
         app.quit();
       }
     });

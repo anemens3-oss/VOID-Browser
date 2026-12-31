@@ -170,7 +170,7 @@ const lessons = [
     "Пространства",
     "Переключайтесь между работой и личными страницами.",
   ],
-  ["style", "VOID Studio", "Выберите тему и фон для каждого пространства."],
+  ["style", "P · A · E · S Studio", "Выберите тему и фон для каждого пространства."],
   [
     "privacy",
     "Приватность",
@@ -327,8 +327,8 @@ function toolbarButton(key, design) {
     menu: ["panel", menuIcon, "Меню", "menu"],
     verticalToggle: ["toggleVertical", "panel-left", "Вертикальные вкладки"],
     split: ["splitToggle", "columns-2", "Разделить экран"],
-    copilot: ["aiToggleDrawer", "sparkles", "VOID AI"],
-    ai: ["aiToggleDrawer", "sparkles", "VOID AI (Ctrl+Shift+I)"],
+    copilot: ["aiToggleDrawer", "sparkles", "P · A · E · S AI"],
+    ai: ["aiToggleDrawer", "sparkles", "P · A · E · S AI (Ctrl+Shift+I)"],
     share: ["qr", "share", "Поделиться"],
     new: ["new", "plus", "Новая вкладка"],
     tabs: ["panel", "layout-grid", "Вкладки", "tabs"],
@@ -439,9 +439,9 @@ const CUSTOM_VOID_CMDS = [
   ["downloads", "Открыть загрузки"],
   ["history", "Открыть историю"],
   ["bookmarks", "Открыть закладки"],
-  ["ai", "Открыть VOID AI"],
+  ["ai", "Открыть P · A · E · S AI"],
   ["settings", "Открыть настройки"],
-  ["studio", "Открыть VOID Studio"],
+  ["studio", "Открыть P · A · E · S Studio"],
   ["privacy", "Открыть приватность"],
   ["snapshot", "Сделать скриншот"],
   ["split", "Разделить экран"],
@@ -490,18 +490,18 @@ function openCustomHotkeyModal(editId = "") {
     '<div class="aiDlgHead"><h3>' + (ex ? "Изменить пользовательское действие" : "Добавить собственное действие") + '</h3>' +
     '<button type="button" class="btn sm" id="chkClose" aria-label="Закрыть">✕</button></div>' +
     '<form method="dialog" class="aiDlgBody">' +
-    '<p class="muted" style="margin-top:0;font-size:11.5px">Поддерживаются только безопасные действия браузера (URL, новая вкладка, номер вкладки, команды VOID). Произвольные команды ОС и скрипты запрещены.</p>' +
+    '<p class="muted" style="margin-top:0;font-size:11.5px">Поддерживаются только безопасные действия браузера (URL, новая вкладка, номер вкладки, команды P · A · E · S). Произвольные команды ОС и скрипты запрещены.</p>' +
     '<div class="aiFormGrid">' +
     '<label class="aiSpan2">Название действия<input id="chkLabel" type="text" maxlength="60" placeholder="Например: Открыть YouTube" value="' + esc(ex?.label || "") + '" required></label>' +
     '<label class="aiSpan2">Тип действия<select id="chkType">' +
     '<option value="openUrl"' + (curType === "openUrl" ? " selected" : "") + '>Открыть сайт (URL)</option>' +
     '<option value="newTab"' + (curType === "newTab" ? " selected" : "") + '>Открыть новую вкладку</option>' +
     '<option value="switchTabIndex"' + (curType === "switchTabIndex" ? " selected" : "") + '>Переключить на вкладку (1–9)</option>' +
-    '<option value="voidCommand"' + (curType === "voidCommand" ? " selected" : "") + '>Команда VOID</option>' +
+    '<option value="voidCommand"' + (curType === "voidCommand" ? " selected" : "") + '>Команда P · A · E · S</option>' +
     '</select></label>' +
     '<label class="aiSpan2" id="chkUrlWrap">Адрес (https://… или http://localhost…)<input id="chkUrl" type="text" placeholder="https://www.youtube.com" value="' + esc(curType === "openUrl" ? (ex?.target || "") : "") + '"></label>' +
     '<label class="aiSpan2" id="chkIdxWrap">Номер вкладки (1–9)<input id="chkIdx" type="number" min="1" max="9" value="' + esc(curType === "switchTabIndex" ? (ex?.target || "1") : "1") + '"></label>' +
-    '<label class="aiSpan2" id="chkCmdWrap">Команда VOID<select id="chkCmd">' + CUSTOM_VOID_CMDS.map(([id, lbl]) => '<option value="' + esc(id) + '"' + (curType === "voidCommand" && ex?.target === id ? " selected" : "") + '>' + esc(lbl) + '</option>').join("") + '</select></label>' +
+    '<label class="aiSpan2" id="chkCmdWrap">Команда P · A · E · S<select id="chkCmd">' + CUSTOM_VOID_CMDS.map(([id, lbl]) => '<option value="' + esc(id) + '"' + (curType === "voidCommand" && ex?.target === id ? " selected" : "") + '>' + esc(lbl) + '</option>').join("") + '</select></label>' +
     '<label>Основное сочетание<div class="hkCtrl"><input id="chkKey1" readonly data-bind-custom="primary" data-raw="' + esc(ex?.shortcut || "") + '" placeholder="Нажмите клавиши" value="' + esc(fmtKeyLabel(ex?.shortcut || "")) + '"><button type="button" class="btn sm" id="chkKey1Clear" title="Очистить">×</button></div></label>' +
     '<label>Альтернативное сочетание<div class="hkCtrl"><input id="chkKey2" readonly data-bind-custom="alt" data-raw="' + esc(ex?.altShortcut || "") + '" placeholder="Необязательно" value="' + esc(fmtKeyLabel(ex?.altShortcut || "")) + '"><button type="button" class="btn sm" id="chkKey2Clear" title="Очистить">×</button></div></label>' +
     '</div>' +
@@ -691,7 +691,7 @@ function render(next, force = false) {
     p.designProfile === "zen" && p.collapsed ? "zenCompact" : "",
     p.designProfile === "zen" && p.collapsed && zenPeeking ? "zenPeek" : "",
     p.designProfile === "zen" && t.url && !s.panel && !t.error ? "zenWeb" : "",
-    p.motion && !p.reducedMotion && !p.gameMode ? "" : "still",
+    p.motion && !p.reducedMotion && !p.gameMode && !p.ecoMode && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "" : "still",
     p.highContrast ? "highContrast" : "",
     String(s.material || "").startsWith("Acrylic") ? "acrylic" : "",
     t.private ? "stealth" : "",
@@ -733,7 +733,8 @@ function render(next, force = false) {
     "--void-font": p.voidHomeFont === "serif" ? "Georgia, serif" : p.voidHomeFont === "mono" ? "Consolas, monospace" : '"Segoe UI Variable", "Segoe UI", sans-serif',
     "--void-home-radius": p.voidHomeShape === "round" ? "999px" : p.voidHomeShape === "soft" ? "12px" : "2px",
   };
-  document.body.classList.toggle("voidOutlineMotion", !!(p.voidOutlineMotion && p.motion && !p.reducedMotion));
+  document.body.classList.toggle("voidOutlineMotion", !!(p.voidOutlineMotion && p.motion && !p.reducedMotion && !p.ecoMode && !p.gameMode && !matchMedia("(prefers-reduced-motion: reduce)").matches));
+  window.dispatchEvent(new Event("paes-motion-change"));
   document.body.classList.toggle("voidOutlineEnabled", !!p.voidOutlineEnabled);
   for (let k in css) document.body.style.setProperty(k, css[k]);
   $("welcome").hidden = s.welcomed;
@@ -749,8 +750,8 @@ function render(next, force = false) {
   }
   $("welcome").innerHTML = "";
   let logo =
-    '<button class="logo" data-act="' + (p.designProfile === "zen" ? "panel" : "home") + '"' + (p.designProfile === "zen" ? ' data-val="menu" aria-label="Меню"' : "") + '><img src="branding/void-logo-' + (p.voidLogo || 1) + '.png" alt="VOID">' +
-    (mini ? "" : "VOID" + (t.private ? '<small class="stealthBadge">STEALTH</small>' : "")) +
+    '<button class="logo" data-act="' + (p.designProfile === "zen" ? "panel" : "home") + '"' + (p.designProfile === "zen" ? ' data-val="menu" aria-label="Меню"' : "") + '><img src="branding/paes-mark.svg" alt="P · A · E · S">' +
+    (mini ? "" : "P · A · E · S" + (t.private ? '<small class="stealthBadge">STEALTH</small>' : "")) +
     "</button>";
   let spaces =
     '<div class="space">' +
@@ -833,11 +834,11 @@ function render(next, force = false) {
         (mini
           ? btn("collapse", "panel-left-open", "Развернуть")
           : miniPlayer() + '<div class="railExtStrip" id="railExtStrip"></div><div class="railFoot">' +
-            btn("aiToggleDrawer", "sparkles", "VOID AI (Ctrl+Shift+I)") +
+            btn("aiToggleDrawer", "sparkles", "P · A · E · S AI (Ctrl+Shift+I)") +
             btn("panel", "audio-lines", "Media Center", "", "media") +
             btn("panel", "history", "История", "", "history") +
             btn("panel", "bookmark", "Закладки", "", "bookmarks") +
-            btn("panel", "palette", "VOID Studio", "", "studio") +
+            btn("panel", "palette", "P · A · E · S Studio", "", "studio") +
             btn("panel", "settings", "Настройки", "", "settings") +
             "</div>")
       : btn("panel", "chevron-down", "Поиск по вкладкам", "", "tabs") +
@@ -948,8 +949,8 @@ function render(next, force = false) {
         icons.puzzle +
         '<span class="grow cut">Chrome Web Store · ID <code>' + esc(extId) + '</code> — официальная кнопка Chrome недоступна в Electron</span>' +
         (installed
-          ? '<span class="storeBarDone">' + (s.extensions.find(x=>x.id==="cws-"+extId)?.permissions?.some(pm=>pm.startsWith("declarativeNetRequest")) ? "Установлено · фильтрация не подтверждена" : "✓ Установлено в VOID") + '</span>'
-          : '<button type="button" class="storeBarBtn" data-act="cwsInstall" data-val="' + esc(extId) + '">Установить в VOID</button>');
+          ? '<span class="storeBarDone">' + (s.extensions.find(x=>x.id==="cws-"+extId)?.permissions?.some(pm=>pm.startsWith("declarativeNetRequest")) ? "Установлено · фильтрация не подтверждена" : "✓ Установлено в P · A · E · S") + '</span>'
+          : '<button type="button" class="storeBarBtn" data-act="cwsInstall" data-val="' + esc(extId) + '">Установить в P · A · E · S</button>');
     } else {
       storeBar.innerHTML = "";
     }
@@ -1110,7 +1111,7 @@ function tick() {
 async function weatherNow() {
   const el = $("weather");
   if (!el) return;
-  if (!p.weatherCity) { el.textContent = "Укажите город в VOID Studio"; return; }
+  if (!p.weatherCity) { el.textContent = "Укажите город в P · A · E · S Studio"; return; }
   el.textContent = "Проверяем погоду…";
   const result = await cmd("weather");
   if (!el.isConnected) return;
@@ -1172,7 +1173,7 @@ async function loadBrowserImporter(box) {
 function openPasswordVault() {
   document.querySelector("dialog.passwordVaultDlg")?.remove();
   const dlg=document.createElement("dialog");dlg.className="aiDlg narrow passwordVaultDlg";
-  dlg.innerHTML='<div class="aiDlgBody"><h3>Пароли VOID</h3><input type="search" placeholder="Поиск сайта или имени"><div class="vaultRows" style="max-height:45vh;overflow:auto"></div><p role="status"></p><button type="button" class="btn">Закрыть</button></div>';
+  dlg.innerHTML='<div class="aiDlgBody"><h3>Пароли P · A · E · S</h3><input type="search" placeholder="Поиск сайта или имени"><div class="vaultRows" style="max-height:45vh;overflow:auto"></div><p role="status"></p><button type="button" class="btn">Закрыть</button></div>';
   const search=dlg.querySelector("input"),rows=dlg.querySelector(".vaultRows"),status=dlg.querySelector("[role=status]");
   let generation=0,timer;
   async function refresh(){
@@ -1220,7 +1221,7 @@ function panels() {
     security: tr("security"),
     language: tr("language"),
     accessibility: tr("accessibility"),
-    menu: "VOID",
+    menu: "P · A · E · S",
     studio: tr("appearance"),
     tabs: tr("tabs"),
     spaces: "Пространства",
@@ -1246,11 +1247,11 @@ function panels() {
     ai: "AI HUB",
     webtools: "Веб-инструменты и Super Drag",
     sync: "Синхронизация и резервные копии",
-  }[s.panel] || "VOID";
+  }[s.panel] || "P · A · E · S";
   let body = "";
   switch (s.panel) {
     case "ai":
-      body = typeof renderAiSettingsPanel === "function" ? renderAiSettingsPanel() : "<p>VOID AI недоступен</p>";
+      body = typeof renderAiSettingsPanel === "function" ? renderAiSettingsPanel() : "<p>P · A · E · S AI недоступен</p>";
       break;
     case "webtools":
       body =
@@ -1282,7 +1283,7 @@ function panels() {
       break;
     case "sync":
       body =
-        '<div class="adblockHero"><div><strong>Синхронизация профиля (локальные копии)</strong><br><small style="color:var(--muted)">Облачной учётной записи VOID пока нет — ваши данные никуда не отправляются. Используйте JSON-резервные копии, автокопии или импорт из других браузеров.</small></div></div>' +
+        '<div class="adblockHero"><div><strong>Синхронизация профиля (локальные копии)</strong><br><small style="color:var(--muted)">Облачной учётной записи P · A · E · S пока нет — ваши данные никуда не отправляются. Используйте JSON-резервные копии, автокопии или импорт из других браузеров.</small></div></div>' +
         '<div class="actionRow">' +
         action("backup", "Сохранить настройки без вкладок", "download") +
         action("backupTabs", "Сохранить полную копию с вкладками", "download", "", "primary") +
@@ -1295,7 +1296,7 @@ function panels() {
         action("import", tr("importHtml"), "folder-open") +
         action("export", tr("exportHtml"), "share") +
         action("vaultImport", "Импорт паролей CSV", "lock-keyhole") +
-        action("vaultView", "Пароли VOID", "lock-keyhole") +
+        action("vaultView", "Пароли P · A · E · S", "lock-keyhole") +
         panel("bookmarks", "Открыть закладки", "bookmark") +
         '</div>';
       break;
@@ -1326,7 +1327,7 @@ function panels() {
         field("tabStyle", "Форма вкладок", p.designProfile === "void" ? ["standard", "floating", "square"] : ["standard", "floating"]) +
         field("tabRadius", "Скругление вкладок, px", [0, 18]) +
         field("tabCompact", "Компактный режим вкладок") +
-        field("tabPosition", "Положение полосы вкладок (VOID Classic)", ["top", "bottom"]) +
+        field("tabPosition", "Положение полосы вкладок (P · A · E · S Classic)", ["top", "bottom"]) +
         field("hideTabSearch", "Скрыть кнопку поиска вкладок") +
         field("hideTabSeparators", "Скрыть разделители вкладок") +
         field("verticalTabs", "Вертикальные вкладки (Edge)") +
@@ -1377,17 +1378,41 @@ function panels() {
     }
     case "security":
       body =
+        '<p class="securityIntro">Управляйте защитой запросов, данными сайтов и разрешениями. Изменения действуют в обычных и приватных вкладках. Настройки движка Gecko появятся после его подключения; сейчас работает Electron.</p>' +
+        field("protectionProfile", "Профиль защиты", ["standard", "strict", "custom"]) +
+        '<p class="securityStatus">Standard: совместимость сайтов. Strict: усиленная блокировка, меньше данных Referrer и очистка tracking-параметров; отдельные сайты могут работать некорректно. Ручное изменение защиты включает Custom.</p>' +
+        '<details class="securityGroup" open><summary>Общая защита и HTTPS</summary>' +
         field("httpsOnly", "Переходить на HTTPS вместо HTTP") +
         field("blockPopups", "Блокировать всплывающие окна") +
-        field("safeBrowsing", "Предупреждать о подозрительных адресах") +
+        '<p>Проверка TLS-сертификатов обязательна. Обход ошибок сертификатов не предусмотрен. Полный HTTPS-Only interstitial и предупреждение о mixed content в собственном UI ещё не реализованы.</p></details>' +
+        '<details class="securityGroup" open><summary>Реклама, трекеры и сигналы приватности</summary>' +
+        field("globalPrivacyControl", "Отправлять Global Privacy Control (Sec-GPC)") +
+        field("cleanTrackingParams", "Удалять известные tracking-параметры из адреса") +
+        field("referrerPolicy", "Данные об исходной странице (Referrer)", ["default", "strict-origin", "no-referrer"]) +
+        field("doNotTrack", "Отправлять заголовок Do Not Track") +
+        panel("adblock", "Фильтры, исключения и статистика", "shield") +
+        '<p>GPC — сигнал серверу, а не гарантия его соблюдения. Очистка адреса действует только на GET-навигацию; ссылки с авторизационными параметрами и подписями сохраняются.</p></details>' +
+        '<details class="securityGroup"><summary>Cookies и хранилища</summary>' +
+        field("cookies", "Разрешать cookies сайтов") +
+        field("thirdPartyCookies", "Разрешать сторонние cookies") +
+        '<p>Блокировка сторонних cookies основана на контексте верхней страницы. Контейнеры Gecko пока работают отдельным компонентом и не подменяются этими переключателями.</p>' +
+        panel("privacy", "Разрешения и данные сайтов", "shield-check") + '</details>' +
+        '<details class="securityGroup"><summary>WebRTC, DNS и прокси</summary>' +
         field("webRtcPolicy", "WebRTC: доступ к сетевым интерфейсам", ["default", "default_public_interface_only", "disable_non_proxied_udp"]) +
         field("secureDns", "DNS over HTTPS (после перезапуска)", ["system", "automatic", "secure"]) +
-        field("blockedHosts", "Локальный список опасных доменов через запятую") +
         field("proxyMode", "Прокси (system учитывает VPN)", ["system", "direct", "custom"]) +
-        field("proxyAddress", "Прокси URL без пароля, например socks5://host:1080") +
-        field("doNotTrack", "Отправлять заголовок Do Not Track") +
+        field("proxyAddress", "Прокси URL без пароля, например socks5://host:1080") + '</details>' +
+        '<details class="securityGroup"><summary>Подозрительные адреса и загрузки</summary>' +
+        field("safeBrowsing", "Предупреждать о подозрительных адресах и учитывать локальный список") +
+        field("blockedHosts", "Локальный список опасных доменов через запятую") +
+        '<p>Проверяются учётные данные в URL, IDN и локальный список доменов. Это не подключённая база Google Safe Browsing, не антивирус и не полная защита загрузок.</p></details>' +
+        '<details class="securityGroup"><summary>Очистка данных</summary>' +
         field("clearOnExit", "Очищать кэш при выходе") +
-        panel("privacy", "Разрешения сайтов и cookie", "shield-check");
+        panel("privacy", "Очистить выбранные данные", "trash-2") +
+        '<p>Очистка при закрытии отдельной вкладки и расписание в основном приложении ещё не поддерживаются.</p></details>' +
+        '<details class="securityGroup"><summary>Fingerprinting и cross-site tracking</summary><p>Изоляция сайтов обеспечивается движком. Отдельная защита Canvas, WebGL, AudioContext и bounce tracking в этом приложении не реализована. Случайная подмена параметров устройства не применяется.</p></details>' +
+        '<details class="securityGroup"><summary>Расширения и обновления</summary><p>Для расширений магазина проверяются подпись CRX и целостность установленной версии; доступны разрешения и отключение. Обновления браузера проверяются по подписи манифеста и SHA-256. Ключи подписи сохранены. Отзыв каждого permission и база уязвимых расширений ещё не подключены.</p>' +
+        panel("store", "Управление расширениями", "puzzle") + '</details>';
       break;
     case "language":
       body =
@@ -1412,6 +1437,7 @@ function panels() {
     case "perf":
       body =
         '<div id="metrics"></div>' +
+        field("ecoMode", "Eco Mode — полностью отключить движение интерфейса") +
         field("gameMode", "Игровой режим: меньше анимаций, сон фоновых вкладок через 5 минут") +
         field("gxRamLimit", "Лимит RAM (Opera GX Control), ГБ (0 — выкл)", [0, 16]) +
         field("gxCpuLimit", "Лимит CPU (Opera GX Control), % (0 — выкл)", [0, 100]) +
@@ -1440,9 +1466,9 @@ function panels() {
           ["history", "История", "history"],
           ["bookmarks", "Закладки", "bookmark"],
           ["downloads", "Загрузки", "download"],
-          ["studio", "VOID Studio", "palette"],
+          ["studio", "P · A · E · S Studio", "palette"],
           ["walls", "Обои", "image"],
-          ["store", "VOID Store", "puzzle"],
+          ["store", "P · A · E · S Store", "puzzle"],
           ["privacy", "Privacy Center", "shield-check"],
           ["settings", "Настройки", "settings"],
           ["keys", "Сочетания клавиш", "list-filter"],
@@ -1512,9 +1538,9 @@ function panels() {
         ["Скриншоты", [
           ["screenshot", "Скриншот страницы"],
         ]],
-        ["VOID AI", [
-          ["ai", "Открыть VOID AI"],
-          ["aiVoice", "Голосовой ввод VOID AI"],
+        ["P · A · E · S AI", [
+          ["ai", "Открыть P · A · E · S AI"],
+          ["aiVoice", "Голосовой ввод P · A · E · S AI"],
         ]],
         ["Режимы Classic и Zen", [
           ["toggleMode", "Переключить Classic ↔ Zen"],
@@ -1522,7 +1548,7 @@ function panels() {
           ["modeZen", "Включить режим Zen"],
           ["spacePrev", "Предыдущее пространство"],
           ["spaceNext", "Следующее пространство"],
-          ["studio", "VOID Studio (темы и логотип)"],
+          ["studio", "P · A · E · S Studio (темы и логотип)"],
         ]],
         ["Приватность", [
           ["private", "Новое приватное окно"],
@@ -1550,7 +1576,7 @@ function panels() {
         if (c.actionType === "newTab") return "Новая вкладка";
         if (c.actionType === "switchTabIndex") return "Вкладка #" + c.target;
         const found = CUSTOM_VOID_CMDS.find(([id]) => id === c.target);
-        return "VOID · " + (found ? found[1] : c.target);
+        return "P · A · E · S · " + (found ? found[1] : c.target);
       };
       const customVis = customList.filter((c) => !hkQ || `${c.label} ${c.target} ${fmtKeyLabel(c.shortcut)} ${fmtKeyLabel(c.altShortcut)}`.toLowerCase().includes(hkQ));
       body =
@@ -1586,7 +1612,7 @@ function panels() {
                 '<button type="button" class="btn sm" data-act="delCustomHotkey" data-val="' + esc(c.id) + '" title="Удалить">×</button>' +
                 '</div></div>';
             }).join("")
-          : '<p class="muted" style="font-size:12px;margin:0 0 8px">Пока нет собственных действий. Нажмите «+ Добавить собственное действие», чтобы привязать сайт, вкладку или команду VOID.</p>') +
+          : '<p class="muted" style="font-size:12px;margin:0 0 8px">Пока нет собственных действий. Нажмите «+ Добавить собственное действие», чтобы привязать сайт, вкладку или команду P · A · E · S.</p>') +
         keyGroups.map(([cat, rows]) => {
           const vis = rows.filter(([id, lbl]) => !hkQ || `${cat} ${lbl} ${id} ${fmtKeyLabel(p.keys[id])} ${fmtKeyLabel(p.altKeys?.[id])}`.toLowerCase().includes(hkQ));
           if (!vis.length) return "";
@@ -1629,37 +1655,10 @@ function panels() {
         ["nord", "Nord", "#88c0d0"],
         ["paper-light", "Светлая бумага", "#6366f1"],
       ];
-      const logoChoices = [
-        [1, "VOID Logo 1", "Ribbon V · Anim 1"],
-        [2, "VOID Logo 2", "Orbit V · Anim 2"],
-        [3, "VOID Logo 3", "Aperture · Anim 3"],
-        [4, "VOID Logo 4", "Obsidian Sphere · Anim 4"],
-      ];
-      const curLogo = Math.max(1, Math.min(4, Number(p.voidLogo || 1)));
-      const curAnim = Math.max(1, Math.min(4, Number(p.launchAnim || curLogo)));
-      const launchAnimOpts = [1, 2, 3, 4].map((n) => '<option value="' + n + '"' + (curAnim === n ? ' selected' : '') + '>Animation ' + n + ' (VOID Logo ' + n + ')</option>').join("");
-      body =
-        modeControl() +
-        '<h3>Логотип и запуск</h3>' +
-        '<p class="muted">Выбор меняет логотип интерфейса. Ролики доступны только в предпросмотре. Windows использует фирменную иконку VOID Logo 1.</p>' +
-        '<div class="brandLogoGrid">' +
-        logoChoices.map(([num, title, sub]) =>
-          '<button type="button" class="brandLogoCard' + (curLogo === num ? ' on' : '') + '" data-act="setVoidLogo" data-val="' + num + '">' +
-          '<img src="branding/void-logo-' + num + '.png" alt="' + title + '">' +
-          '<strong>' + title + '</strong><small>' + sub + '</small></button>'
-        ).join("") +
-        '</div>' +
-        '<div class="actionRow" style="margin-bottom:10px">' +
-        '<button type="button" class="btn sm" data-act="updateShortcutIcon">Обновить иконку ярлыка Windows</button>' +
-        '<button type="button" class="btn sm primary" data-act="previewLaunchAnim">Предпросмотр ролика ' + curAnim + '</button>' +
-        '</div>' +
-        '<div id="shortcutIconStatus" class="muted" style="font-size:12px;margin-bottom:8px"></div>' +
-        '<div id="brandPreviewBox" class="brandPreviewStage" hidden><video id="brandPreviewVideo" playsinline controls preload="none"></video></div>' +
-        '<label class="row"><span>Ролик для предпросмотра</span><select data-pref="launchAnim" aria-label="Ролик для предпросмотра">' +
-        [1, 2, 3, 4].map((n) => '<option value="' + n + '"' + (curAnim === n ? ' selected' : '') + '>Animation ' + n + ' (VOID Logo ' + n + ')</option>').join("") +
-        '</select></label>' +
-        field("launchSound", "Звук предпросмотра") +
-        field("launchVolume", "Громкость предпросмотра, %", [0, 100]) +
+      body = modeControl() +
+        '<div class="brandSignature"><img src="branding/paes-mark.svg" alt=""><div><strong>P · A · E · S</strong><small>Ваш интернет. Ваше пространство.</small></div></div>' +
+        '<p class="muted">Без заставки и ролика при запуске. Единый знак во всех элементах приложения.</p>' +
+        '<button type="button" class="btn" data-act="updateShortcutIcon">Обновить значок ярлыка Windows</button><div id="shortcutIconStatus" role="status"></div>' +
         '<h3>Цветовая гамма</h3><div class="schemeGrid">' +
         schemes.map(([id, label, color]) =>
           '<button type="button" class="schemeChip' + ((p.colorScheme || "default") === id ? ' on' : '') + '" data-act="colorScheme" data-val="' + id + '">' +
@@ -1698,21 +1697,21 @@ function panels() {
         field("fit", "Масштаб", ["cover", "contain", "auto"]) +
         "<h3>Стартовая страница</h3>" +
         '<button type="button" class="btn" data-w-action="settings">Настроить виджеты</button>' +
-        field("voidHomeFont", "Шрифт VOID Original", ["system", "serif", "mono"]) +
-        field("voidTabWidth", "Ширина вкладок VOID Original, px", [110, 320]) +
-        field("voidTabHeight", "Высота вкладок VOID Original, px", [24, 36]) +
-        field("voidHomeShape", "Форма поиска и быстрых кнопок VOID", ["round", "soft", "square"]) +
-        field("voidHomeScale", "Размер элементов VOID, %", [70, 130]) +
-        field("voidHomeDensity", "Плотность фона VOID, %", [50, 150]) +
-        field("voidHomeLogo", "Название VOID на стартовой странице") +
-        field("voidWeatherVisible", "Показывать погоду в VOID Original") +
-        field("voidOutlineEnabled", "Контур поиска VOID") +
-        field("voidOutlineWidth", "Толщина контура VOID, px", [0, 4]) +
-        field("voidOutlineBright", "Яркость контура VOID, %", [0, 100]) +
-        field("voidOutlineAngle", "Угол контура VOID", [0, 360]) +
-        field("voidOutlineMotion", "Анимация контура VOID") +
-        field("voidOutlineSpeed", "Период анимации VOID, с", [2, 20]) +
-        field("voidOutlineDirection", "Направление анимации VOID", ["forward", "reverse"]) +
+        field("voidHomeFont", "Шрифт P · A · E · S Original", ["system", "serif", "mono"]) +
+        field("voidTabWidth", "Ширина вкладок P · A · E · S Original, px", [110, 320]) +
+        field("voidTabHeight", "Высота вкладок P · A · E · S Original, px", [24, 36]) +
+        field("voidHomeShape", "Форма поиска и быстрых кнопок P · A · E · S", ["round", "soft", "square"]) +
+        field("voidHomeScale", "Размер элементов P · A · E · S, %", [70, 130]) +
+        field("voidHomeDensity", "Плотность фона P · A · E · S, %", [50, 150]) +
+        field("voidHomeLogo", "Название P · A · E · S на стартовой странице") +
+        field("voidWeatherVisible", "Показывать погоду в P · A · E · S Original") +
+        field("voidOutlineEnabled", "Контур поиска P · A · E · S") +
+        field("voidOutlineWidth", "Толщина контура P · A · E · S, px", [0, 4]) +
+        field("voidOutlineBright", "Яркость контура P · A · E · S, %", [0, 100]) +
+        field("voidOutlineAngle", "Угол контура P · A · E · S", [0, 360]) +
+        field("voidOutlineMotion", "Анимация контура P · A · E · S") +
+        field("voidOutlineSpeed", "Период анимации P · A · E · S, с", [2, 20]) +
+        field("voidOutlineDirection", "Направление анимации P · A · E · S", ["forward", "reverse"]) +
         field("clock", "Время и дата") +
         field("clock24", "24-часовой формат") +
         field("date", "Показывать дату") +
@@ -1780,7 +1779,7 @@ function panels() {
         action("resetCat", "Web Tools", "rotate-cw", "webtools") +
         action("resetCat", "Загрузки", "rotate-cw", "downloads") +
         action("resetCat", "Приватность", "rotate-cw", "privacy") +
-        action("resetCat", "VOID AI", "rotate-cw", "ai") +
+        action("resetCat", "P · A · E · S AI", "rotate-cw", "ai") +
         '</div>' +
         '<h3>Резервные копии и полный сброс</h3>' +
         '<div class="actionRow">' +
@@ -1950,7 +1949,7 @@ function panels() {
         action("import", tr("importHtml"), "folder-open") +
         action("export", tr("exportHtml"), "share") +
         action("vaultImport", "Импорт паролей CSV", "lock-keyhole") +
-        action("vaultView", "Пароли VOID", "lock-keyhole") +
+        action("vaultView", "Пароли P · A · E · S", "lock-keyhole") +
         '</div>' +
         '<div id="browserImportList"></div>' +
         '<div class="bmCards">' +
@@ -2167,34 +2166,11 @@ document.onclick = async (e) => {
     }
     return;
   }
-  if (a === "setVoidLogo") {
-    const n = Math.max(1, Math.min(4, Number(v) || 1));
-    await cmd("prefs", { voidLogo: n, launchAnim: n });
-    const box = $("brandPreviewBox");
-    if (box && !box.hidden) {
-      const pv = $("brandPreviewVideo");
-      if (pv) { pv.src = `branding/void-startup-${n}.mp4`; pv.muted = !p.launchSound; pv.play().catch(() => {}); }
-    }
-    render(await cmd("state"), true);
-    return;
-  }
   if (a === "updateShortcutIcon") {
     const out = $("shortcutIconStatus");
     if (out) out.textContent = "Обновление иконки…";
     const res = await cmd("updateShortcutIcon", p.voidLogo || 1);
     if (out) out.textContent = res?.note || (res?.ok ? "Иконка обновлена." : "Не удалось обновить ярлык.");
-    return;
-  }
-  if (a === "previewLaunchAnim") {
-    const box = $("brandPreviewBox"), pv = $("brandPreviewVideo");
-    if (!box || !pv) return;
-    const n = Math.max(1, Math.min(4, Number(p.launchAnim || p.voidLogo || 1)));
-    box.hidden = false;
-    pv.src = `branding/void-startup-${n}.mp4`;
-    pv.muted = !p.launchSound;
-    pv.volume = Math.max(0, Math.min(1, Number(p.launchVolume ?? 70) / 100));
-    pv.currentTime = 0;
-    pv.play().catch(() => {});
     return;
   }
   if (a === "hkClear") {

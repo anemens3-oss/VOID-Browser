@@ -39,7 +39,7 @@ const PROVIDER_CATALOG = Object.freeze([
     modelsEndpoint: "/models",
     defaultModel: "openrouter/free",
     needsKey: true,
-    extraHeaders: { "X-Title": "VOID Browser" },
+    extraHeaders: { "X-Title": "P · A · E · S" },
     docsUrl: "https://openrouter.ai/docs",
   },
   {

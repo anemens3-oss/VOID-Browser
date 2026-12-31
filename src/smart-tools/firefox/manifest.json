@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
-  "name": "VOID Smart Tools",
+  "name": "P · A · E · S Smart Tools",
   "version": "0.1.0",
-  "description": "Встроенные инструменты VOID. Все модули изначально выключены.",
+  "description": "Встроенные инструменты P · A · E · S. Все модули изначально выключены.",
   "browser_specific_settings": {
     "gecko": {
       "id": "smart-tools@voidbrowser.space",
@@ -32,7 +32,7 @@
     "persistent": false
   },
   "browser_action": {
-    "default_title": "VOID Smart Tools",
+    "default_title": "P · A · E · S Smart Tools",
     "default_popup": "panel.html",
     "default_icon": "icon.png"
   },
