@@ -1,6 +1,8 @@
-# VOID Browser — текущий статус
+# P · A · E · S — текущий статус
 
 Статус продукта: **IN_PROGRESS**. Финальная приёмка всех платформ не проводилась.
+
+- Phase 05 — `codex/paes-phase05`, проверенный код `74dce809`, Actions 52912953962 SUCCESS. Ребрендинг P · A · E · S, SVG/PNG/ICO, обновлённый Electron 45.8.3, дизайн-токены, читаемые widgets/pagination, Eco для CSS/pseudo/JS wheel/waveform, GPC/Referrer/GET tracking cleanup и Standard/Strict/Custom. Сохранённые widget edits проверены и включены, ничего не отброшено. Windows packaged QA + установка/обновление/удаление, 11 profiles, Rust/Gecko regressions прошли. EXE: `.tools/phase05-74dce809/windows/`, SHA-256/7-Zip, ASAR и локальный portable проверены. Старые logos/videos не включены, из key files только update-public-key.pem. Runtime npm audit 0 известных advisories. EXE без Authenticode. Все security/visual gaps и точная точка продолжения — `PAES_PREMIUM_UI_SECURITY.md`; Gecko host и полный Brave parity не реализованы. E: недоступен. Production Release не создавался.
 
 - Текущий блок VOID 2.0 Phase 04 — `codex/void2-containers`, проверенный код `8fc2eaed`, Actions 52907596387 SUCCESS. Rust policy + отдельный Firefox-компонент используют настоящие contextualIdentities. Прошли 35 web assertions, restart и read-only проверка удаления cookies/IDB/localStorage/cache records/bodies с сохранением другого контейнера. Пустая cache schema/quota metadata остаётся; forensic стирание не обещается. NSIS 293693665 bytes и portable 584652709 bytes сохранены в `.tools/phase04-8fc2eaed/windows/`; SHA-256/7-Zip, CI install/update/uninstall и локальный portable window с отдельным профилем прошли. EXE без Authenticode. Main desktop остаётся Electron, контейнеры не подключены к 11 VOID интерфейсам. Состояние и ограничения — `VOID_CONTAINERS_ARCHITECTURE.md`. Незавершённые правки виджетов не включены в этот блок.
 

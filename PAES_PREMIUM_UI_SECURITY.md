@@ -59,3 +59,26 @@ Skills: frontend-design, ui-ux-pro-max, modern-web-guidance (`motion`), electron
 - [Brave debouncing](https://brave.com/privacy-updates/11-debouncing/) — bounce tracking отличается от удаления UTM; этот механизм не объявляется реализованным.
 - [Electron Session API](https://www.electronjs.org/docs/latest/api/session) — существующие session/request handlers и permissions.
 - Modern Web Guidance `motion` — retrieved via CLI; применены compositor-friendly transitions и проверка reduced motion. Требование полного отсутствия переходов в Eco имеет приоритет над сохранением цветовых переходов из общей рекомендации.
+
+## Проверенная поставка
+
+Код `74dce809df3999c535b2fed89ea7a92a306c04ae`, ветка `codex/paes-phase05`, version 0.8.0-alpha.2. [Actions 52912953962](https://github.com/anemens3-oss/VOID-Browser/actions/runs/52912953962) — SUCCESS: Windows, Rust/Linux и настоящий Firefox. Последующий documentation-only commit не меняет EXE. Public Production Release не создавался, PR не объединялся, signing keys не изменялись.
+
+| Файл относительно проекта | Bytes | SHA-256 |
+|---|---:|---|
+| `.tools/phase05-74dce809/windows/PAES-Browser-Setup.exe` | 290483798 | `38C03B0B492518A41132797C8103D3B8D9B9C62E8346C06CCBDCE7263E59AFAB` |
+| `.tools/phase05-74dce809/windows/PAES-Browser-Portable.exe` | 580585841 | `A32F64DEF87404640FC4E896085C5140467ECBD84D4FFC78A6A3E43434F39521` |
+
+[Windows download artifact](https://github.com/anemens3-oss/VOID-Browser/actions/runs/52912953962/artifacts/18307849422), [UI evidence](https://github.com/anemens3-oss/VOID-Browser/actions/runs/52912953962/artifacts/18308516681). Архив скачан целиком и проверен по digest `e26ef18115653228f47b376ee8728a02b69bdc67a6f4af0d7ec788f3fd97e126`; hashes EXE совпали с CI, `7z t` обоих файлов прошёл. EXE не имеют Authenticode, поэтому возможен SmartScreen.
+
+Windows CI подтвердил новую установку, видимое окно до первого взаимодействия, обновление этой же версии, uninstall и сохранение тестового профиля. Shortcut evidence: `P · A · E · S.lnk` → `PAES.exe`, icons application/installer просмотрены и соответствуют новой P-монограмме. Полный upgrade от старого VOID installer с прежним именем EXE отдельно не проверен. Очистка legacy profile выполняется в NSIS только при явном Yes и вне update; эту интерактивную ветку в пользовательском профиле не запускали.
+
+Локальный portable запущен с новым независимым профилем: running/windowCreated/isolatedProfileCreated=true. Результат `.tools/portable-smoke-cc8ff259-dde1-4928-865a-57c999865b40/result.json`. Основной пользовательский экземпляр не закрывался, локальная установка поверх его регистрации не выполнялась.
+
+Из установщика извлечён и прочитан настоящий ASAR: 1364 entries, productName P · A · E · S, отсутствуют старые logo/startup media. В key/config filename scan найден только публичный `src/update-public-key.pem`, crypto key type public. `.tools/phase05-74dce809/package-inspection.json` фиксирует результат; это не заявление об исчерпывающем аудите всех данных. `npm audit --omit=dev` сообщил 0 известных уязвимостей, raw result `.tools/paes-runtime-audit.json`; это не покрывает всё engine/security состояние.
+
+Packaged UI raw results подтверждают 11 реально выбранных profile IDs, 0 horizontal overflow, 0 page errors, Eco running animations=0/transition=0s, настоящий Sec-GPC=1 и `/page?keep=a%20b` без UTM. Snapshots каждого профиля просмотрены; полная оригинальная geometry/menu/state parity не объявляется достигнутой. Widget regression проверил 11 layouts без border/shadow/scroll и погоду при минимальном размере окна. Containers regression повторно прошёл 35 web assertions/restart и logical cleanup; данные другого контейнера сохранены.
+
+Изменены `package.json`/lock, `main`/`profile`/`privacy-policy`/`update-security`, renderer/popup/tutorial/AI display text, `paes-premium.css`, `widgets`, Gecko display resources, NSIS/Windows stage workflow, icon generation и QA scripts. Подробный перечень — `git diff --name-only f9735d11..74dce809`. Другие пользовательские untracked документы и reference tools сохранены без включения в коммиты.
+
+Следующее действие: продолжить gaps из матрицы и полный visual audit, не повторять этот build/audit блок без изменения кода. Phase 05 остаётся IN_PROGRESS; current desktop не стал Gecko и не получил заявленную абсолютную защиту.

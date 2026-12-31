@@ -1,4 +1,6 @@
-# Следующие задачи VOID Browser
+# Следующие задачи P · A · E · S
+
+- Phase 05, `codex/paes-phase05`: код `74dce809`, Actions 52912953962 SUCCESS; итоговые NSIS/portable и evidence в `.tools/phase05-74dce809/`. Не повторять пройденные тесты без изменения кода. Продолжить полный visual audit меню/диалогов/всех состояний по восстановленным E: references, отдельно переход с прежнего VOID installer на новое имя, и security gaps из `PAES_PREMIUM_UI_SECURITY.md`. Приоритет архитектуры — desktop Gecko host перед engine-level fingerprinting/TCP/bounce protection. Нужны Safe Browsing/download reputation, per-site policies, очистка по расписанию и длительные CPU/RAM. Старые исходные logo media не удалены с диска; исключение из дистрибутива проверено. Не публиковать production release и не менять ключи.
 
 - Phase 04 — `codex/void2-containers`, код `8fc2eaed`, Actions 52907596387 SUCCESS. Проверка удаления содержимого хранилищ и stage 404 EXE завершена, артефакты `.tools/phase04-8fc2eaed/`. Следующий блок — собственный desktop Gecko host и подключение Containers к VOID UI, scoped history/bookmarks/permissions/extension broker. Дополнительно проверить реальные Google accounts, registry очистку SW, отзыв разрешений/upgrade/сбой восстановления и длительные CPU/RAM. Не повторять пройденные storage и Windows install проверки без изменения кода. См. `VOID_CONTAINERS_ARCHITECTURE.md`.
 

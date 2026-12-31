@@ -1,11 +1,11 @@
 <!--
-  VOID Browser — project README
+  P · A · E · S — project README
   When the official website is launched, replace the "Website coming soon" link below.
 -->
 
 <div align="center">
 
-# ◈ VOID Browser
+# P · A · E · S
 
 ### Your web. Your space.
 
@@ -22,17 +22,21 @@
 
 ---
 
+## Текущая разработка
+
+Phase 05 остаётся **IN_PROGRESS**. Проверенный Windows-код: "74dce809", Electron 45.8.3. [Установщик и portable — GitHub Actions](https://github.com/anemens3-oss/VOID-Browser/actions/runs/52912953962/artifacts/18307849422). Production Release этого блока не публиковался. [Что работает и что ещё не реализовано](PAES_PREMIUM_UI_SECURITY.md). Внутренние IDs и каталоги прежнего VOID сохранены для совместимости данных.
+
 ## Загрузки
 
 Опубликованные сборки доступны на [странице GitHub Releases](https://github.com/anemens3-oss/VOID-Browser/releases). Шаблон центра загрузок находится в [docs/downloads.html](docs/downloads.html). При размещении на статическом сайте он получает реальные файлы и размеры из GitHub API. iOS пока не распространяется.
 
 Workflow Release по умолчанию только собирает артефакты. Публикация выпуска требует отдельного запуска с параметром `publish` и настроенных ключей подписи. Для тестовых Windows-сборок используйте Windows stage artifacts.
 
-> **Статус проекта: Alpha.** VOID Browser активно разрабатывается. Интерфейсы и платформенные версии находятся на разных этапах готовности. Не все функции могут быть доступны или стабильно работать во всех сборках.
+> **Статус проекта: Alpha.** P · A · E · S активно разрабатывается. Интерфейсы и платформенные версии находятся на разных этапах готовности. Не все функции могут быть доступны или стабильно работать во всех сборках.
 
-## ✦ Что такое VOID Browser?
+## ✦ Что такое P · A · E · S?
 
-VOID Browser — экспериментальный браузер, который объединяет разные подходы к работе с интернетом в одном приложении. Выбирай интерфейс, который тебе нравится, и настраивай браузер под себя.
+P · A · E · S — экспериментальный браузер, который объединяет разные подходы к работе с интернетом в одном приложении. Выбирай интерфейс, который тебе нравится, и настраивай браузер под себя.
 
 В проекте предусмотрено **11 дизайн-профилей**:
 
@@ -74,7 +78,7 @@ VOID Browser — экспериментальный браузер, которы
 Ниже — скриншоты мобильных профилей из проекта.
 
 <div align="center">
-  <img src="android-profile-screenshots/profile-picker.png" alt="VOID Browser — выбор профиля" width="31%">
+  <img src="android-profile-screenshots/profile-picker.png" alt="P · A · E · S — выбор профиля" width="31%">
   <img src="android-profile-screenshots/profile-safari.png" alt="Safari-inspired profile" width="31%">
   <img src="android-profile-screenshots/profile-chrome.png" alt="Chrome-inspired profile" width="31%">
 </div>
@@ -84,7 +88,7 @@ VOID Browser — экспериментальный браузер, которы
   <img src="android-profile-screenshots/profile-void.png" alt="VOID Original profile" width="31%">
 </div>
 
-## ↓ Скачать VOID Browser
+## ↓ Скачать P · A · E · S
 
 Все готовые публичные сборки будут размещаться на GitHub в разделе **Releases**.
 
@@ -100,7 +104,7 @@ VOID Browser — экспериментальный браузер, которы
 
 Для Windows планируются два варианта:
 
-- **Installer (.exe)** — обычная установка VOID Browser в Windows.
+- **Installer (.exe)** — обычная установка P · A · E · S в Windows.
 - **Portable (.exe)** — запуск без стандартной установки.
 
 **Как установить:**
@@ -109,7 +113,7 @@ VOID Browser — экспериментальный браузер, которы
 2. Найди последнюю стабильную или предварительную версию.
 3. В разделе Assets скачай `VOID-Browser-Setup.exe`.
 4. Запусти установщик и следуй инструкциям.
-5. После установки открой VOID Browser через меню «Пуск».
+5. После установки открой P · A · E · S через меню «Пуск».
 
 Если хочешь вариант без установки, скачай `VOID-Browser-Portable.exe` и запусти его.
 
@@ -122,13 +126,13 @@ VOID Browser — экспериментальный браузер, которы
 **Как установить APK:**
 
 1. Открой [страницу Releases](https://github.com/anemens3-oss/VOID-Browser/releases) на телефоне.
-2. Скачай файл мобильной версии VOID Browser с пометкой **Android / Mobile APK**.
+2. Скачай файл мобильной версии P · A · E · S с пометкой **Android / Mobile APK**.
 3. Открой скачанный APK.
 4. Если Android попросит разрешение, разреши установку приложений из этого источника.
 5. Нажми «Установить» и дождись завершения.
-6. Запусти VOID Browser.
+6. Запусти P · A · E · S.
 
-**Важно:** скачивай APK только из официального репозитория VOID Browser. Android может показать предупреждение для приложения, установленного не через Google Play.
+**Важно:** скачивай APK только из официального репозитория P · A · E · S. Android может показать предупреждение для приложения, установленного не через Google Play.
 
 ### 📺 Android TV — телевизор и TV-приставка
 
@@ -220,7 +224,7 @@ Debug-сборки предназначены для тестирования. �
 
 ## ✦ Официальный сайт
 
-**Сайт VOID Browser находится в планах.**
+**Сайт P · A · E · S находится в планах.**
 
 Позже здесь появится ссылка на официальный сайт с:
 - описанием браузера и его возможностей;
@@ -243,9 +247,9 @@ Debug-сборки предназначены для тестирования. �
 
 <div align="center">
 
-**VOID Browser**  
+**P · A · E · S**  
 *Your web. Your space.*
 
-© VOID Browser — проект находится в активной разработке.
+© P · A · E · S — проект находится в активной разработке.
 
 </div>
