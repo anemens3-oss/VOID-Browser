@@ -78,7 +78,7 @@ if(cmd==='publish'){
  }
  console.log('Manifest signature, asset sizes and SHA-256 verified');
  const sha=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
- const release=await request(api+'/releases','POST',{tag_name:tag,target_commitish:sha,name:test?'Automation test '+tag:'VOID Browser '+config.version,draft:true,prerelease:test||config.version.includes('-'),body:(test?'Automation test. Not an installable product release.\n\n':'')+fs.readFileSync('CHANGELOG.md','utf8')});
+ const release=await request(api+'/releases','POST',{tag_name:tag,target_commitish:sha,name:test?'Automation test '+tag:'P · A · E · S '+config.version,draft:true,prerelease:test||config.version.includes('-'),body:(test?'Automation test. Not an installable product release.\n\n':'')+fs.readFileSync('CHANGELOG.md','utf8')});
  for(const name of fs.readdirSync(dir)){
    const data=fs.readFileSync(path.join(dir,name));
    const res=await fetch(release.upload_url.split('{')[0]+'?name='+encodeURIComponent(name),{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/octet-stream'},body:data});

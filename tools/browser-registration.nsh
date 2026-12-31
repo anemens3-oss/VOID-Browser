@@ -33,6 +33,9 @@
     !ifdef APP_PACKAGE_NAME
       RMDir /r "$APPDATA\${APP_PACKAGE_NAME}"
     !endif
+    ; The renamed app deliberately retains the original profile directory.
+    ; This branch is reached only after explicit Yes, never during an update.
+    RMDir /r "$APPDATA\VOID Browser"
     ${if} $installMode == "all"
       SetShellVarContext all
     ${endIf}
