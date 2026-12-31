@@ -242,7 +242,7 @@ function applyAppLogoIcon(num) {
     if (process.platform === "win32") app.setAppUserModelId("space.void.browser");
     return ico;
   } catch {
-    return path.join(__dirname, "void.ico");
+    return path.join(__dirname, "branding", "paes-mark.ico");
   }
 }
 function toElectronAccel(combo) {
