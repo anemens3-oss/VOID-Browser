@@ -93,8 +93,8 @@ const VoidContainers=(()=>{
  function route(host){return routeRule(host)?.id||null}
  function exemption(storeId,url){const host=safe(url)?.hostname||"",rule=routeRule(host);return {storeId,host,scope:rule?.subdomains?rule.host:host,subdomains:rule?.subdomains===true}}
  async function requestChoice(details,target,reason){
-  cleanSession();if(Object.keys(pending).length>=100)return {cancel:true};
-  const old=Object.entries(pending).find(([,x])=>x.tabId===details.tabId&&x.url===details.url);if(old)return {cancel:true};
+  cleanSession();if(Object.keys(pending).length>=100||details.url.length>32768)return {cancel:true};
+  const old=Object.entries(pending).find(([,x])=>x.tabId===details.tabId);if(old)return {cancel:true};
   const token=crypto.randomUUID();pending[token]={tabId:details.tabId,url:details.url,method:details.method,target,reason,created:Date.now()};await sessionSave();
   // Return the network cancellation before UI creation. A form navigation must
   // not wait for a tab-creation operation that itself waits for that navigation.
