@@ -16,7 +16,7 @@ const VoidWidgets = (() => {
   const receive = result => { if (result) s.widgets = result; return result; };
   const patch = value => cmd("widgetUpdate", value).then(receive);
   const act = (action, value) => cmd("widgetAction", {action, value}).then(receive);
-  let observedSurface, placementFrame = 0, expandedDock = false, dockPage = 0;
+  let observedSurface, placementFrame = 0, expandedDock = false, dismissedDock = false, dockPage = 0;
   const placementObserver = new ResizeObserver(() => schedulePlacement());
   function schedulePlacement() {
     cancelAnimationFrame(placementFrame);
@@ -29,14 +29,16 @@ const VoidWidgets = (() => {
     if (!toggle) {
       toggle = document.createElement("button");
       toggle.type = "button"; toggle.className = "wDockToggle"; toggle.textContent = "Виджеты";
-      toggle.addEventListener("click", () => { expandedDock = !expandedDock; schedulePlacement(); });
+      toggle.addEventListener("click", () => { dismissedDock = false; expandedDock = true; schedulePlacement(); });
       surface.append(toggle);
     }
     dock.hidden = false; toggle.hidden = true;
+    delete dock.dataset.overlay;
     dock.classList.remove("wSingle");
+    dock.classList.remove("wPaged");
     dock.querySelector(".wPageNav")?.remove();
     const items = [...dock.querySelectorAll(".wItem")];
-    items.forEach(item => item.classList.remove("wSelected"));
+    items.forEach(item => item.classList.remove("wSelected", "wPageHidden"));
     const box = surface.getBoundingClientRect();
     const protectedRects = [...surface.querySelectorAll(".home form, .home button, .home a, .home input, .home time, .home .date, .home h1, .home h2, .voidWeather, .wSettingsButton")]
       .filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== "hidden")
@@ -58,31 +60,41 @@ const VoidWidgets = (() => {
       el.style.top = (y+surface.scrollTop)+"px";
     };
     const w = dock.offsetWidth, h = dock.offsetHeight;
+    if(dismissedDock){dock.hidden=true;toggle.hidden=false;const pos=positions(toggle.offsetWidth,toggle.offsetHeight).find(([x,y])=>free(x,y,toggle.offsetWidth,toggle.offsetHeight));place(toggle,...(pos||[pad,pad]));return;}
     const fullPosition = positions(w,h).find(([x,y])=>x+w<=width && y+h<=height && free(x,y,w,h));
     if (fullPosition) { place(dock,...fullPosition); expandedDock = false; return; }
-    {
+    for (const capacity of [2, 1]) {
+      if (items.length <= capacity) continue;
+      dock.classList.add("wPaged");
+      const ordered = [...items].sort((a,b) => Number(b.dataset.wKind === "weather") - Number(a.dataset.wKind === "weather"));
+      const pages = Math.ceil(ordered.length / capacity);
+      dockPage = Math.max(0, Math.min(dockPage, pages-1));
+      const visible = new Set(ordered.slice(dockPage*capacity, (dockPage+1)*capacity));
+      items.forEach(item => item.classList.toggle("wPageHidden", !visible.has(item)));
+      dock.style.setProperty("--w-page-size", capacity);
       dock.classList.add("wSingle");
-      dockPage = Math.max(0, Math.min(dockPage, items.length-1));
-      items[dockPage]?.classList.add("wSelected");
       const nav = document.createElement("div"); nav.className = "wPageNav";
       const control = (label, action) => {
         const b = document.createElement("button"); b.type = "button"; b.textContent = label;
         b.addEventListener("click", action); return b;
       };
-      nav.append(control("‹",()=>{dockPage=(dockPage+items.length-1)%items.length;schedulePlacement();}),
-        document.createTextNode((dockPage+1)+" / "+items.length),
-        control("›",()=>{dockPage=(dockPage+1)%items.length;schedulePlacement();}),
-        control("Закрыть",()=>{expandedDock=false;schedulePlacement();}));
+      nav.append(control("‹",()=>{dockPage=(dockPage+pages-1)%pages;schedulePlacement();}),
+        document.createTextNode((dockPage+1)+" / "+pages),
+        control("›",()=>{dockPage=(dockPage+1)%pages;schedulePlacement();}),
+        control("Закрыть",()=>{expandedDock=false;dismissedDock=true;schedulePlacement();}));
       dock.append(nav);
       const singleWidth = dock.offsetWidth, singleHeight = dock.offsetHeight;
       const pos = positions(singleWidth,singleHeight).find(([x,y])=>x+singleWidth<=width && y+singleHeight<=height && free(x,y,singleWidth,singleHeight));
-      if (pos || expandedDock) {
+      if (pos) {
         place(dock,...(pos || [pad,pad]));
         return;
       }
+      if(expandedDock&&capacity===1&&singleWidth<=width-pad*2&&singleHeight<=height-pad*2){dock.dataset.overlay='true';place(dock,pad,pad);return;}
       dock.querySelector(".wPageNav")?.remove();
-      dock.classList.remove("wSingle");
+      dock.classList.remove("wSingle", "wPaged");
+      items.forEach(item => item.classList.remove("wPageHidden"));
     }
+    if (expandedDock) { place(dock,pad,pad); return; }
     dock.hidden = true; toggle.hidden = false;
     const pos = positions(toggle.offsetWidth,toggle.offsetHeight).find(([x,y])=>free(x,y,toggle.offsetWidth,toggle.offsetHeight));
     place(toggle,...(pos || [pad,pad]));
@@ -207,7 +219,7 @@ const VoidWidgets = (() => {
       dock.className = "wDock";
       dock.dataset.position = state.position;
       dock.classList.toggle("wNoFill", !state.fill);
-      dock.classList.toggle("wMotion", state.animations && !p.reducedMotion && !p.gameMode);
+      dock.classList.toggle("wMotion", state.animations && p.motion && !p.ecoMode && !p.reducedMotion && !p.gameMode);
       dock.style.setProperty("--w-scale", state.scale / 100);
       dock.style.setProperty("--w-opacity", state.opacity / 100);
       dock.style.setProperty("--w-bg", state.background);

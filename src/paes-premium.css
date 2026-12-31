@@ -43,7 +43,10 @@ button:focus-visible,summary:focus-visible,a:focus-visible { outline:2px solid v
 #surface.landing .wDock [data-w-kind="world"] time { font-size:28px; line-height:1.15; font-variant-numeric:tabular-nums; }
 #surface.landing .wDock .wItem textarea { min-height:88px; }
 #surface.landing:has(> .wDock) > .wDock { gap:12px; }
+#surface.landing:has(> .wDock) > .wDock:not(.wPaged) { grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr)); }
 #surface.landing:has(> .wDock) > .wDock.wPaged { width:min(calc(var(--w-page-size,1) * 260px + 12px),calc(100% - 32px)); }
+#surface.landing:has(> .wDock) > .wDock[data-overlay="true"] { background:var(--w-bg,#25282b) !important; border-radius:12px; }
+#surface.landing .wDock[data-overlay="true"] .wPageNav { padding:8px 12px; box-sizing:border-box; }
 body.profile-void #surface .voidHero { max-width:min(780px,calc(100% - 48px)); }
 body.profile-void #surface .voidHomeName { letter-spacing:.2em; font-size:12px; }
 body.profile-void #surface .voidShortcuts { gap:24px; }

@@ -23,8 +23,9 @@ try{
  await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(800,650));await page.waitForTimeout(150);await page.screenshot({path:path.join(out,'narrow.png')});
  const layouts=[];
  await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(1280,820));
- for(const id of ['chrome','firefox','edge','safari','opera','brave','vivaldi','operagx','arc','zen','void']){
-  await cmd('prefs',{designProfile:id});await page.waitForTimeout(100);
+ for(const id of ['chrome','firefox','edge','safari','opera','brave','vivaldi','opera-gx','arc','zen','void']){
+  await cmd('prefs',{designProfile:id});assert.equal((await cmd('state')).prefs.designProfile,id);await page.waitForFunction(x=>document.body.classList.contains('profile-'+x),id);
+  await page.evaluate(()=>Promise.all(document.getAnimations().filter(a=>a.effect?.getComputedTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{}))));
   await page.screenshot({path:path.join(out,id+'-widgets.png')});
   await cmd('panel','security');await page.waitForTimeout(70);await page.screenshot({path:path.join(out,id+'-security.png')});
   layouts.push({id,horizontalOverflow:await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)});await cmd('panel','');

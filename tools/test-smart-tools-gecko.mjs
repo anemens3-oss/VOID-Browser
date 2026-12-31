@@ -270,7 +270,7 @@ try{
    await api("/session/"+session.sessionId+"/actions",{actions:[{type:"pointer",id:"mouse",parameters:{pointerType:"mouse"},actions:[{type:"pointerMove",origin:"viewport",x:gesture?400:100,y:150,duration:0},{type:"pointerDown",button:0},{type:"pointerMove",origin:"viewport",x:gesture?100:350,y:gesture?150:260,duration:250},{type:"pointerUp",button:0}]}]});
    if(gesture)await api("/session/"+session.sessionId+"/actions",{actions:[{type:"key",id:"keyboard",actions:[{type:"keyUp",value:"\uE00A"}]}]});
   }
-  try{const text=await api("/session/"+session.sessionId+"/alert/text");if(text.startsWith("VOID Smart Tools:")){await api("/session/"+session.sessionId+"/alert/accept",{});consentPrompts++}}catch{}
+  try{const text=await api("/session/"+session.sessionId+"/alert/text");if(text.startsWith("P · A · E · S Smart Tools:")){await api("/session/"+session.sessionId+"/alert/accept",{});consentPrompts++}}catch{}
   await new Promise(r=>setTimeout(r,100));
  }
  if(!report)throw Error("Gecko tool tests timed out");

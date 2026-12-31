@@ -121,11 +121,16 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node tools/test-paes-phase05.cjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node tools/test-stage16-widgets.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         if: always() && inputs.stage == '505'
         with:
           name: PAES-Phase05-UI-Evidence
-          path: .tools/paes-phase05-evidence/*.png
+          path: |
+            .tools/paes-phase05-evidence/*.png
+            .tools/paes-phase05-evidence/results.json
+            .tools/stage16-visual/*.png
           if-no-files-found: warn
       - name: Test Windows installation and upgrade
         if: inputs.stage == '8' || inputs.stage == '9' || inputs.stage == '10' || inputs.stage == '11' || inputs.stage == '12' || inputs.stage == '13' || inputs.stage == '14' || inputs.stage == '15' || inputs.stage == '16' || inputs.stage == '202' || inputs.stage == '203' || (inputs.stage == '303' || (inputs.stage == '404' || inputs.stage == '505'))

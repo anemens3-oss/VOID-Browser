@@ -101,6 +101,13 @@ body.profile-void .wItem { border-color: #b69b7559; }
   backdrop-filter: none !important; color: var(--ink);
 }
 #surface.landing .wDock.wNoFill .wItem { background: none !important; }
+#surface.landing .wDock .wItem {
+  line-height: 1.25;
+}
+#surface.landing .wDock .wItem h3 { margin: 0 0 5px; }
+#surface.landing .wDock :is(.wRow,.wActions) { margin: 3px 0; gap: 4px; }
+#surface.landing .wDock .wItem button { padding: 3px 6px; }
+#surface.landing .wDock .wValue { font-size: 1.55em; }
 #surface.landing .voidWeather {
   width: min(210px, 100%); background: none !important;
   border: 0 !important; box-shadow: none !important; backdrop-filter: none !important;
@@ -117,8 +124,12 @@ body.profile-void .wItem { border-color: #b69b7559; }
 }
 #surface.landing .voidWeather .voidCity { padding: 5px 0; }
 #surface.landing .voidWeather .voidForecast { padding-top: 4px; }
-#surface.landing:has(> .wDock) > .wDock.wSingle { grid-template-columns: minmax(0, 210px); width: min(210px, calc(100% - 24px)); }
-#surface.landing > .wDock.wSingle .wItem:not(.wSelected) { display: none; }
+#surface.landing:has(> .wDock) > .wDock.wPaged {
+  grid-template-columns: repeat(var(--w-page-size, 1), minmax(0, 1fr));
+  width: min(calc(var(--w-page-size, 1) * 145px + 6px), calc(100% - 24px));
+}
+#surface.landing > .wDock.wPaged .wPageHidden { display: none !important; }
+.wPaged .wPageNav { grid-column: 1 / -1; }
 .wPageNav { display: flex; align-items: center; gap: 6px; justify-content: space-between; }
 .wPageNav button { border: 0; border-radius: 6px; background: var(--card); color: var(--ink); padding: 4px 8px; }
 @media (prefers-reduced-motion: reduce) { .wMotion .wItem { animation: none; } }
@@ -141,12 +152,12 @@ body.profile-void .wItem { border-color: #b69b7559; }
 
 /* Bound the overlay to compact tiles, including at the bottom of the page. */
 #surface.landing:has(> .wDock) > .wDock {
-  width: min(420px, calc(100% - 36px));
+  width: min(660px, calc(100% - 24px));
   grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
   gap: 6px;
 }
 #surface.landing:has(> .wDock) > .wDock[data-position="bottom"] {
-  width: min(420px, calc(100% - 36px));
+  width: min(660px, calc(100% - 24px));
   left: auto;
 }
 #surface.landing > .wDock .wItem {
@@ -162,8 +173,8 @@ body.profile-void .wItem { border-color: #b69b7559; }
 }
 @media (max-width: 760px) {
   #surface.landing:has(> .wDock) > .wDock {
-    width: min(180px, calc(100% - 24px));
+    width: min(660px, calc(100% - 24px));
     max-height: 20%; right: 12px; top: 8px;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
   }
 }

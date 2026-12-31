@@ -12,7 +12,7 @@ try {
   const cmd=(n,v)=>page.evaluate(([a,b])=>window.void.command(a,b),[n,v]);
   await cmd("welcome",{reason:"skipped"}); await cmd("prefs",{launchSplash:false});
   await page.keyboard.press("Escape"); await cmd("new");
-  await cmd("widgetUpdate",{enabled:{world:true,timer:true,stopwatch:true,calendar:true,notes:true},fill:true,opacity:90});
+  await cmd("widgetUpdate",{enabled:{world:true,timer:true,stopwatch:true,calendar:true,notes:true},dockNative:true,fill:true,opacity:90});
   await cmd("prefs",{weather:true});
   for(const id of ["chrome","firefox","edge","safari","opera","brave","vivaldi","opera-gx","arc","zen","void"]){
     await cmd("prefs",{designProfile:id}); await page.waitForFunction(x=>document.body.classList.contains("profile-"+x),id);
@@ -30,9 +30,18 @@ try {
   }
   await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith("/ui.html"))?.setSize(800,600));
   await page.waitForTimeout(350);
+  if(!(await page.locator('.wDock').isVisible()))await page.locator('.wDockToggle').click();
+  await page.waitForFunction(()=>document.querySelector('.wDock')?.offsetHeight>0);
   const r=await page.locator(".wDock").evaluate(e=>({overflow:getComputedStyle(e).overflow,height:e.clientHeight,scroll:e.scrollHeight}));
   assert.equal(r.overflow,"visible");
   assert(r.height>0,"Widgets should remain accessible on small windows");
+  await cmd("widgetUpdate",{enabled:{world:true,timer:true,stopwatch:false,calendar:false,notes:false}});
+  await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith("/ui.html"))?.setSize(790,520));
+  await page.waitForTimeout(500);
+  if(!(await page.locator('.wDock').isVisible()))await page.locator('.wDockToggle').click();
+  const weather=await page.locator('.wItem[data-w-kind="weather"]');
+  assert.equal(await weather.count(),1,"Enabled weather must be rendered");
+  assert(await weather.isVisible(),"Weather should be visible with three widgets on a narrow window");
   fs.mkdirSync(".tools/stage16-visual",{recursive:true});
   await page.screenshot({path:".tools/stage16-visual/void-small.png"});
   console.log("Stage 16 widget style and layout passed",r);
